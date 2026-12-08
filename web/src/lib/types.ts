@@ -234,3 +234,10 @@ export interface Certificate {
   expiresAt: string
   server: string
 }
+
+export interface ClusterAccess {
+  user: string
+  rolePermission: string
+  source: string
+  expiresAt?: string
+}
