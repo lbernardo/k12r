@@ -28,6 +28,13 @@ type loginPage struct {
 	OIDCEnabled bool
 }
 
+type mfaPage struct {
+	Enroll bool
+	Secret string
+	URI    template.URL
+	Error  string
+}
+
 type homePage struct {
 	Username    string
 	DisplayName string
@@ -79,18 +86,81 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	username := strings.TrimSpace(r.PostForm.Get("username"))
 	next := safeNext(r.PostForm.Get("next"))
-	user, err := s.checkLocalLogin(r.Context(), username, r.PostForm.Get("password"))
+	step, err := s.passwordStep(r, username, r.PostForm.Get("password"), next)
 	if err != nil {
-		s.record(r, audit.TypeLoginFailed, username, http.StatusUnauthorized, map[string]any{"method": "local", "reason": err.Error()})
-		s.renderLogin(w, http.StatusUnauthorized, next, "Invalid username or password.")
+		status, _, msg := s.failLogin(r, username, "local", err)
+		s.renderLogin(w, status, next, msg)
 		return
 	}
-	if err := s.startSession(w, r, user, "local", nil); err != nil {
-		s.cfg.Log.Error(err, "Failed to start session", "user", user.Name)
+	if step.challenge != nil {
+		if err := s.setMFACookie(w, *step.challenge); err != nil {
+			s.cfg.Log.Error(err, "Failed to start MFA step", "user", username)
+			s.renderLogin(w, http.StatusInternalServerError, next, "Sign-in failed, try again.")
+			return
+		}
+		http.Redirect(w, r, "/login/mfa", http.StatusSeeOther)
+		return
+	}
+	if err := s.startSession(w, r, step.user, "local", nil); err != nil {
+		s.cfg.Log.Error(err, "Failed to start session", "user", step.user.Name)
 		s.renderLogin(w, http.StatusInternalServerError, next, "Sign-in failed, try again.")
 		return
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
+}
+
+func (s *Server) renderMFA(w http.ResponseWriter, status int, ch mfaChallenge, msg string) {
+	p := mfaPage{Enroll: ch.Mode == mfaEnroll, Error: msg}
+	if p.Enroll {
+		e := s.enrollment(ch.User, ch.Secret)
+		p.Secret = e.Secret
+		p.URI = template.URL(e.URI) //nolint:gosec // otpauth URI built by the server from a random secret
+	}
+	s.render(w, status, "mfa.html", p)
+}
+
+// signInChallenge returns the pending sign-in challenge, if any.
+func (s *Server) signInChallenge(r *http.Request) (mfaChallenge, bool) {
+	ch, err := s.readMFACookie(r)
+	return ch, err == nil && ch.Mode != mfaSelfEnroll
+}
+
+func (s *Server) handleMFAPage(w http.ResponseWriter, r *http.Request) {
+	ch, ok := s.signInChallenge(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	s.renderMFA(w, http.StatusOK, ch, "")
+}
+
+func (s *Server) handleMFAForm(w http.ResponseWriter, r *http.Request) {
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin sign-in refused", http.StatusForbidden)
+		return
+	}
+	ch, ok := s.signInChallenge(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid form", http.StatusBadRequest)
+		return
+	}
+	user, err := s.mfaStep(r, ch, r.PostForm.Get("code"))
+	if err != nil {
+		status, _, msg := s.failLogin(r, ch.User, "totp", err)
+		s.renderMFA(w, status, ch, msg)
+		return
+	}
+	s.clearMFACookie(w)
+	if err := s.startSession(w, r, user, "local+totp", nil); err != nil {
+		s.cfg.Log.Error(err, "Failed to start session", "user", user.Name)
+		s.renderLogin(w, http.StatusInternalServerError, ch.Next, "Sign-in failed, try again.")
+		return
+	}
+	http.Redirect(w, r, safeNext(ch.Next), http.StatusSeeOther)
 }
 
 // checkLocalLogin always runs bcrypt so response time does not reveal which

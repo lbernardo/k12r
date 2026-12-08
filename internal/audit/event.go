@@ -19,6 +19,7 @@ const (
 	TypeLogout            = "auth.logout"
 	TypeCertificateIssued = "auth.certificate_issued"
 	TypePasswordChanged   = "auth.password_changed"
+	TypeMFAEnabled        = "auth.mfa_enabled"
 )
 
 // Event is one audit record (table audit_events).

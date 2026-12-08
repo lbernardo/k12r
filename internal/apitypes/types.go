@@ -68,3 +68,41 @@ type CLIExchange struct {
 	Verifier string `json:"verifier"`
 	CSR      string `json:"csr"`
 }
+
+// LoginRequest signs in with a local password.
+type LoginRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// Login statuses.
+const (
+	LoginOK                    = "ok"
+	LoginMFARequired           = "mfa_required"
+	LoginMFAEnrollmentRequired = "mfa_enrollment_required"
+)
+
+// LoginResponse tells whether the sign-in is complete or needs a TOTP code
+// (POST /api/v1/auth/mfa). Enrollment is set when the user must first add the
+// secret to an authenticator app.
+type LoginResponse struct {
+	Status     string         `json:"status"`
+	Enrollment *MFAEnrollment `json:"enrollment,omitempty"`
+}
+
+// MFAEnrollment is a new TOTP secret and its otpauth:// URI (for a QR code).
+type MFAEnrollment struct {
+	Secret string `json:"secret"`
+	URI    string `json:"uri"`
+}
+
+// MFACode carries a 6-digit TOTP code.
+type MFACode struct {
+	Code string `json:"code"`
+}
+
+// AuthProviders lists the sign-in methods offered by the login screen.
+type AuthProviders struct {
+	Local bool `json:"local"`
+	OIDC  bool `json:"oidc"`
+}

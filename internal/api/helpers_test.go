@@ -194,3 +194,58 @@ func decode[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
 	}
 	return v
 }
+
+// jsonReq builds a request with a JSON body.
+func jsonReq(t *testing.T, method, path string, v any) *http.Request {
+	t.Helper()
+	r := httptest.NewRequest(method, path, jsonBody(t, v))
+	r.Header.Set("Content-Type", "application/json")
+	return r
+}
+
+// withCookies sends back the cookies a previous response set.
+func withCookies(r *http.Request, prev *httptest.ResponseRecorder) *http.Request {
+	for _, c := range prev.Result().Cookies() {
+		if c.MaxAge >= 0 && c.Value != "" {
+			r.AddCookie(c)
+		}
+	}
+	return r
+}
+
+// cookie returns the cookie a response set, or nil.
+func cookie(rec *httptest.ResponseRecorder, name string) *http.Cookie {
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == name && c.MaxAge >= 0 && c.Value != "" {
+			return c
+		}
+	}
+	return nil
+}
+
+// totp returns the code of secret at a time.
+func totp(t *testing.T, secret string, at time.Time) string {
+	t.Helper()
+	code, err := auth.TOTPCode(secret, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return code
+}
+
+// enableTOTP gives the user a TOTP secret whose code at `now` is still unused.
+func (e *env) enableTOTP(name string) string {
+	e.t.Helper()
+	var u v1alpha1.User
+	if err := e.client.Get(context.Background(), types.NamespacedName{Name: name}, &u); err != nil {
+		e.t.Fatal(err)
+	}
+	secret, err := auth.NewTOTPSecret()
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.creds.EnableTOTP(context.Background(), &u, secret, now.Unix()/30-2); err != nil {
+		e.t.Fatal(err)
+	}
+	return secret
+}

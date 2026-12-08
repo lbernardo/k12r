@@ -30,10 +30,12 @@ type Config struct {
 	ExternalURL *url.URL
 	CertTTL     time.Duration // default 8h
 	OIDC        *auth.OIDC    // nil disables single sign-on
-	Audit       audit.Recorder
-	Proxy       http.Handler // mounted on /k8s/
-	Now         func() time.Time
-	Log         logr.Logger
+	// RequireAdminMFA makes local admins enroll and use TOTP.
+	RequireAdminMFA bool
+	Audit           audit.Recorder
+	Proxy           http.Handler // mounted on /k8s/
+	Now             func() time.Time
+	Log             logr.Logger
 }
 
 // Server is the manager's HTTP handler.
@@ -44,6 +46,9 @@ type Server struct {
 
 	aead  cipher.AEAD
 	codes *codeStore
+
+	userLimiter *auth.Limiter
+	ipLimiter   *auth.Limiter
 }
 
 func New(cfg Config) (*Server, error) {
@@ -64,6 +69,9 @@ func New(cfg Config) (*Server, error) {
 		auth:  &auth.Authenticator{Reader: cfg.Client, Sessions: cfg.Sessions},
 		mux:   http.NewServeMux(),
 		codes: newCodeStore(),
+
+		userLimiter: auth.NewLimiter(5, 5*time.Minute),
+		ipLimiter:   auth.NewLimiter(30, 5*time.Minute),
 	}
 	aead, err := newAEAD()
 	if err != nil {
@@ -84,6 +92,11 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/me", s.authenticated(s.handleMe))
 	s.mux.HandleFunc("GET /api/v1/clusters", s.authenticated(s.handleClusters))
 	s.mux.HandleFunc("POST /api/v1/auth/logout", s.authenticated(s.handleLogout))
+	s.mux.HandleFunc("GET /api/v1/auth/providers", s.handleProviders)
+	s.mux.HandleFunc("POST /api/v1/auth/login", s.jsonPost(s.handleAPILogin))
+	s.mux.HandleFunc("POST /api/v1/auth/mfa", s.jsonPost(s.handleAPIMFA))
+	s.mux.HandleFunc("GET /login/mfa", s.handleMFAPage)
+	s.mux.HandleFunc("POST /login/mfa", s.handleMFAForm)
 	s.mux.HandleFunc("PUT /api/v1/users/{name}/password", s.authenticated(s.handlePassword))
 	s.mux.HandleFunc("GET /{$}", s.handleHome)
 	s.mux.HandleFunc("GET /login", s.handleLoginPage)
