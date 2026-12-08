@@ -3,6 +3,7 @@ package agent_test
 import (
 	"context"
 	"fmt"
+	"k8s.io/client-go/rest"
 	"os"
 	"strings"
 	"testing"
@@ -22,7 +23,10 @@ import (
 	"github.com/k12r/k12r/internal/rbac"
 )
 
-var target client.Client
+var (
+	target    client.Client
+	targetCfg *rest.Config
+)
 
 func TestMain(m *testing.M) {
 	env := &envtest.Environment{}
@@ -31,6 +35,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "start envtest:", err)
 		os.Exit(1)
 	}
+	targetCfg = cfg
 	scheme := runtime.NewScheme()
 	_ = clientgoscheme.AddToScheme(scheme)
 	target, err = client.New(cfg, client.Options{Scheme: scheme})

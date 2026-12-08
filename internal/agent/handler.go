@@ -19,8 +19,16 @@ type RBACApplier interface {
 // InfoFunc reports the agent and cluster versions.
 type InfoFunc func(ctx context.Context) (agentapi.Info, error)
 
+// HandlerOption extends the agent's HTTP API.
+type HandlerOption func(mux *http.ServeMux)
+
+// WithKubeProxy serves the local API server under agentapi.KubePathPrefix.
+func WithKubeProxy(h http.Handler) HandlerOption {
+	return func(mux *http.ServeMux) { mux.Handle(agentapi.KubePathPrefix+"/", h) }
+}
+
 // NewHandler returns the HTTP API the manager calls over the tunnel.
-func NewHandler(applier RBACApplier, info InfoFunc) http.Handler {
+func NewHandler(applier RBACApplier, info InfoFunc, opts ...HandlerOption) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+agentapi.InfoPath, func(w http.ResponseWriter, r *http.Request) {
 		i, err := info(r.Context())
@@ -38,6 +46,9 @@ func NewHandler(applier RBACApplier, info InfoFunc) http.Handler {
 		}
 		writeJSON(w, applier.Apply(r.Context(), state))
 	})
+	for _, opt := range opts {
+		opt(mux)
+	}
 	return mux
 }
 

@@ -79,19 +79,28 @@ func (r *Registry) Close(cluster string) {
 	}
 }
 
-// HTTPClient returns a client whose connections are streams on the cluster's
-// tunnel. The request host is ignored.
-func (r *Registry) HTTPClient(cluster string) (*http.Client, bool) {
+// Transport returns a RoundTripper whose connections are streams on the
+// cluster's tunnel. The request host is ignored.
+func (r *Registry) Transport(cluster string) (http.RoundTripper, bool) {
 	r.mu.RLock()
 	s, ok := r.sessions[cluster]
 	r.mu.RUnlock()
 	if !ok || s.IsClosed() {
 		return nil, false
 	}
-	return &http.Client{Transport: &http.Transport{
+	return &http.Transport{
 		DialContext: func(context.Context, string, string) (net.Conn, error) {
 			return s.Open()
 		},
 		DisableKeepAlives: true,
-	}}, true
+	}, true
+}
+
+// HTTPClient returns a client that talks to the cluster's agent.
+func (r *Registry) HTTPClient(cluster string) (*http.Client, bool) {
+	rt, ok := r.Transport(cluster)
+	if !ok {
+		return nil, false
+	}
+	return &http.Client{Transport: rt}, true
 }

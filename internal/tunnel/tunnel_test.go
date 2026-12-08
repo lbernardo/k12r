@@ -156,3 +156,26 @@ func TestHooksAndReconnect(t *testing.T) {
 	expect(disconnected, "disconnect")
 	expect(connected, "reconnect")
 }
+func TestTransportOnlyForConnectedClusters(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	e := startServer(t, ctx)
+	if _, ok := e.registry.Transport("dev"); ok {
+		t.Fatal("transport for a disconnected cluster")
+	}
+	go func() { _ = tunnel.Serve(ctx, e.client, pong(), logr.Discard()) }()
+	var rt http.RoundTripper
+	waitFor(t, "session", func() bool {
+		var ok bool
+		rt, ok = e.registry.Transport("dev")
+		return ok
+	})
+	resp, err := (&http.Client{Transport: rt}).Get("http://agent/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+}

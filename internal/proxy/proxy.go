@@ -1,0 +1,244 @@
+package proxy
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httputil"
+	"strings"
+	"time"
+
+	"github.com/go-logr/logr"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	"github.com/k12r/k12r/internal/agentapi"
+	"github.com/k12r/k12r/internal/apitypes"
+	"github.com/k12r/k12r/internal/audit"
+	"github.com/k12r/k12r/internal/auth"
+	"github.com/k12r/k12r/internal/rbac"
+)
+
+const (
+	PathPrefix      = "/k8s/"
+	RequestIDHeader = "X-K12r-Request-Id"
+)
+
+// Tunnels gives access to connected clusters (*tunnel.Registry).
+type Tunnels interface {
+	Transport(cluster string) (http.RoundTripper, bool)
+}
+
+// Handler serves /k8s/<cluster>/... for kubectl.
+type Handler struct {
+	Auth    *auth.Authenticator
+	Tunnels Tunnels
+	Audit   audit.Recorder
+	// AuditHealthy, when set, makes the proxy fail closed: requests are refused
+	// while it returns false.
+	AuditHealthy func() bool
+	Now          func() time.Time
+	Log          logr.Logger
+}
+
+func (h *Handler) now() time.Time {
+	if h.Now != nil {
+		return h.Now()
+	}
+	return time.Now()
+}
+
+func (h *Handler) log() logr.Logger {
+	if h.Log.GetSink() == nil {
+		return logr.Discard()
+	}
+	return h.Log
+}
+
+func splitClusterPath(p string) (cluster, rest string, ok bool) {
+	trimmed, found := strings.CutPrefix(p, PathPrefix)
+	if !found {
+		return "", "", false
+	}
+	cluster, rest, _ = strings.Cut(trimmed, "/")
+	if cluster == "" {
+		return "", "", false
+	}
+	return cluster, "/" + rest, true
+}
+
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	start := h.now()
+	cluster, rest, ok := splitClusterPath(r.URL.Path)
+	if !ok {
+		writeStatus(w, http.StatusNotFound, metav1.StatusReasonNotFound, "expected /k8s/<cluster>/<kubernetes API path>")
+		return
+	}
+	id, err := h.Auth.Authenticate(r)
+	switch {
+	case errors.Is(err, auth.ErrUserDisabled):
+		writeStatus(w, http.StatusForbidden, metav1.StatusReasonForbidden, "user is disabled")
+		return
+	case err != nil || id.Method != auth.MethodCertificate:
+		writeStatus(w, http.StatusUnauthorized, metav1.StatusReasonUnauthorized, "a valid k12r client certificate is required: run `k12r login`")
+		return
+	}
+	user := id.User
+
+	info := ParseRequestInfo(r.Method, rest, r.URL.Query())
+	ev := audit.Event{
+		Time: start, Type: audit.TypeKubeRequest, Username: user.Name, Groups: user.Status.Groups,
+		Cluster: cluster, Verb: info.Verb, Resource: info.Resource, Subresource: info.Subresource,
+		Namespace: info.Namespace, Name: info.Name, SourceIP: audit.SourceIP(r),
+		UserAgent: r.UserAgent(), RequestID: newRequestID(),
+	}
+	if !info.IsResourceRequest {
+		ev.Details = map[string]any{"path": rest}
+	}
+	w.Header().Set(RequestIDHeader, ev.RequestID)
+
+	if !auth.HasClusterAccess(user, cluster, start) {
+		ev.StatusCode = http.StatusForbidden
+		h.Audit.Record(ev)
+		writeStatus(w, http.StatusForbidden, metav1.StatusReasonForbidden, fmt.Sprintf("user %q has no access to cluster %q", user.Name, cluster))
+		return
+	}
+	if h.AuditHealthy != nil && !h.AuditHealthy() {
+		writeStatus(w, http.StatusServiceUnavailable, metav1.StatusReasonServiceUnavailable, "the audit log is unavailable and k12r is configured to fail closed")
+		return
+	}
+	rt, ok := h.Tunnels.Transport(cluster)
+	if !ok {
+		ev.StatusCode = http.StatusServiceUnavailable
+		h.Audit.Record(ev)
+		writeStatus(w, http.StatusServiceUnavailable, metav1.StatusReasonServiceUnavailable, fmt.Sprintf("cluster %q is not connected", cluster))
+		return
+	}
+
+	upgrade := agentapi.IsUpgrade(r.Header)
+	long := upgrade || info.Verb == "watch"
+	if long {
+		open := ev
+		open.Type = audit.TypeKubeWatchOpen
+		if upgrade {
+			open.Type = audit.TypeKubeSessionStart
+		}
+		open.Details = sessionDetails(r, rest, upgrade)
+		h.Audit.Record(open)
+	}
+
+	rec := &statusRecorder{ResponseWriter: w}
+	(&httputil.ReverseProxy{
+		Rewrite:       func(pr *httputil.ProxyRequest) { rewrite(pr, rest, user) },
+		Transport:     rt,
+		FlushInterval: -1,
+		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+			h.log().Error(err, "Failed to reach cluster through the tunnel", "cluster", cluster)
+			writeStatus(w, http.StatusBadGateway, metav1.StatusReasonServiceUnavailable, fmt.Sprintf("cluster %q did not answer: %v", cluster, err))
+		},
+	}).ServeHTTP(rec, r)
+
+	ev.StatusCode = rec.code(upgrade)
+	ev.Latency = h.now().Sub(start)
+	if long {
+		ev.Type = audit.TypeKubeWatchClose
+		if upgrade {
+			ev.Type = audit.TypeKubeSessionEnd
+		}
+		ev.Details = sessionDetails(r, rest, upgrade)
+	}
+	h.Audit.Record(ev)
+}
+
+// rewrite targets the agent's kube endpoint and replaces any client-supplied
+// identity with the authenticated user's impersonation headers.
+func rewrite(pr *httputil.ProxyRequest, rest string, user *v1alpha1.User) {
+	pr.Out.URL.Scheme = "http"
+	pr.Out.URL.Host = "agent"
+	pr.Out.URL.Path = agentapi.KubePathPrefix + rest
+	pr.Out.URL.RawPath = ""
+	pr.Out.URL.RawQuery = pr.In.URL.RawQuery
+	pr.Out.Host = "agent"
+	for key := range pr.Out.Header {
+		if strings.HasPrefix(key, "Impersonate-") {
+			pr.Out.Header.Del(key)
+		}
+	}
+	pr.Out.Header.Del("Authorization")
+	pr.Out.Header.Del("Cookie")
+	pr.Out.Header.Del(apitypes.CSRFHeader)
+	pr.Out.Header.Set("Impersonate-User", rbac.SubjectPrefix+user.Name)
+	for _, g := range user.Status.Groups {
+		pr.Out.Header.Add("Impersonate-Group", rbac.SubjectPrefix+g)
+	}
+}
+
+func sessionDetails(r *http.Request, rest string, upgrade bool) map[string]any {
+	d := map[string]any{"path": rest}
+	if upgrade {
+		q := r.URL.Query()
+		if c := q.Get("container"); c != "" {
+			d["container"] = c
+		}
+		if cmd := q["command"]; len(cmd) > 0 {
+			d["command"] = cmd
+		}
+	}
+	return d
+}
+
+func newRequestID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// writeStatus answers kubectl with a metav1.Status it can display.
+func writeStatus(w http.ResponseWriter, code int, reason metav1.StatusReason, message string) {
+	st := metav1.Status{
+		TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"},
+		Status:   metav1.StatusFailure, Message: message, Reason: reason, Code: int32(code), //nolint:gosec // HTTP status
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(st)
+}
+
+// statusRecorder captures the response status; Unwrap lets ReverseProxy hijack
+// the connection for upgrades.
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (s *statusRecorder) WriteHeader(code int) {
+	if s.status == 0 {
+		s.status = code
+	}
+	s.ResponseWriter.WriteHeader(code)
+}
+
+func (s *statusRecorder) Write(b []byte) (int, error) {
+	if s.status == 0 {
+		s.status = http.StatusOK
+	}
+	return s.ResponseWriter.Write(b)
+}
+
+func (s *statusRecorder) Flush() { _ = http.NewResponseController(s.ResponseWriter).Flush() }
+
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
+func (s *statusRecorder) code(upgrade bool) int {
+	switch {
+	case s.status != 0:
+		return s.status
+	case upgrade:
+		return http.StatusSwitchingProtocols // hijacked: the 101 was written on the raw connection
+	default:
+		return http.StatusOK
+	}
+}
