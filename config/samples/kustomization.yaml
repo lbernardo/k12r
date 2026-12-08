@@ -1,0 +1,8 @@
+## Append samples of your project ##
+resources:
+- k12r_v1alpha1_cluster.yaml
+- k12r_v1alpha1_user.yaml
+- k12r_v1alpha1_group.yaml
+- k12r_v1alpha1_rolepermission.yaml
+- k12r_v1alpha1_accessrequest.yaml
+# +kubebuilder:scaffold:manifestskustomizesamples
