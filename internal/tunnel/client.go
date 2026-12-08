@@ -76,10 +76,9 @@ func Dial(ctx context.Context, cfg ClientConfig) (*yamux.Session, error) {
 		return nil, err
 	}
 
-	sc := newStreamConn(stream, func() {
-		_ = stream.CloseSend()
-		cleanup()
-	})
+	// Cancelling the stream context ends the stream; CloseSend is not safe to
+	// call concurrently with SendMsg.
+	sc := newStreamConn(stream, cleanup)
 	sess, err := yamux.Server(sc, yamuxConfig())
 	if err != nil {
 		cleanup()

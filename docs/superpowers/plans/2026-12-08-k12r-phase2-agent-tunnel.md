@@ -1204,7 +1204,9 @@ func (s *Server) Connect(stream grpc.ServerStream) error {
 	case <-ctx.Done():
 	case <-done:
 	}
-	_ = sess.Close()
+	// Close asynchronously: yamux's Close waits for its receive loop, which
+	// only ends once this handler returns and the gRPC stream is torn down.
+	go func() { _ = sess.Close() }()
 	s.Log.Info("agent disconnected", "cluster", cluster)
 	return nil
 }
@@ -1291,10 +1293,9 @@ func Dial(ctx context.Context, cfg ClientConfig) (*yamux.Session, error) {
 		return nil, err
 	}
 
-	sc := newStreamConn(stream, func() {
-		_ = stream.CloseSend()
-		cleanup()
-	})
+	// Cancelling the stream context ends the stream; CloseSend is not safe to
+	// call concurrently with SendMsg.
+	sc := newStreamConn(stream, cleanup)
 	sess, err := yamux.Server(sc, yamuxConfig())
 	if err != nil {
 		cleanup()

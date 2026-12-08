@@ -102,7 +102,9 @@ func (s *Server) Connect(stream grpc.ServerStream) error {
 	case <-ctx.Done():
 	case <-done:
 	}
-	_ = sess.Close()
+	// Close asynchronously: yamux's Close waits for its receive loop, which
+	// only ends once this handler returns and the gRPC stream is torn down.
+	go func() { _ = sess.Close() }()
 	s.Log.Info("agent disconnected", "cluster", cluster)
 	return nil
 }
