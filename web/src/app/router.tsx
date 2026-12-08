@@ -1,4 +1,5 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
+import { LoginPage } from '@/features/auth/LoginPage'
 import { RequireAuth } from '@/lib/auth'
 import { NotFound } from './NotFound'
 import { Shell } from './Shell'
@@ -9,6 +10,7 @@ export const appRoutes: RouteObject[] = [
 ]
 
 export const routes: RouteObject[] = [
+  { path: '/login', element: <LoginPage /> },
   {
     element: (
       <RequireAuth>
