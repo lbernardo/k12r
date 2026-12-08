@@ -91,7 +91,7 @@ type stack struct {
 }
 
 // startManager runs the whole manager in-process on random ports.
-func startManager(ctx context.Context, t *testing.T) *stack {
+func startManager(ctx context.Context, t *testing.T, opts ...func(*app.Options)) *stack {
 	t.Helper()
 	scheme := runtime.NewScheme()
 	_ = clientgoscheme.AddToScheme(scheme)
@@ -122,7 +122,7 @@ func startManager(ctx context.Context, t *testing.T) *stack {
 		t.Fatal(err)
 	}
 	ext, _ := url.Parse("https://" + httpLis.Addr().String())
-	comps, err := app.Setup(ctx, mgr, k8s, db, app.Options{
+	o := app.Options{
 		Namespace:       ns,
 		TunnelListener:  tunnelLis,
 		TunnelHostnames: []string{"127.0.0.1"},
@@ -133,7 +133,11 @@ func startManager(ctx context.Context, t *testing.T) *stack {
 		SessionTTL:      time.Hour,
 		AuditRetention:  24 * time.Hour,
 		Log:             logr.Discard(),
-	})
+	}
+	for _, f := range opts {
+		f(&o)
+	}
+	comps, err := app.Setup(ctx, mgr, k8s, db, o)
 	if err != nil {
 		t.Fatal(err)
 	}
