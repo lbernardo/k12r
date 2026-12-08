@@ -1,9 +1,16 @@
 apiVersion: k12r.io/v1alpha1
 kind: User
 metadata:
-  labels:
-    app.kubernetes.io/name: k12r
-    app.kubernetes.io/managed-by: kustomize
-  name: user-sample
+  name: alice
 spec:
-  # TODO(user): Add fields here
+  email: alice@example.com
+  displayName: Alice
+  roles: [admin]
+---
+apiVersion: k12r.io/v1alpha1
+kind: User
+metadata:
+  name: bob
+spec:
+  email: bob@example.com
+  displayName: Bob

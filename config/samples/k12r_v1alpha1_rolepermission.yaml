@@ -1,9 +1,30 @@
 apiVersion: k12r.io/v1alpha1
 kind: RolePermission
 metadata:
-  labels:
-    app.kubernetes.io/name: k12r
-    app.kubernetes.io/managed-by: kustomize
-  name: rolepermission-sample
+  name: dev-edit
 spec:
-  # TODO(user): Add fields here
+  description: Edit nos namespaces dos times em clusters de dev
+  clusters:
+    selector:
+      matchLabels:
+        env: dev
+  namespaces: [team-a, team-b]
+  clusterRoleRef: edit
+---
+apiVersion: k12r.io/v1alpha1
+kind: RolePermission
+metadata:
+  name: prod-view
+spec:
+  description: Leitura de pods e logs em produção
+  clusters:
+    names: [prod-us]
+  namespaces: ["*"]
+  rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, events]
+    verbs: [get, list, watch]
+  requestable: true
+  maxRequestDuration: 8h
+  approvers:
+    groups: [sre]

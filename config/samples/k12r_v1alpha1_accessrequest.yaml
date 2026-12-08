@@ -1,9 +1,9 @@
 apiVersion: k12r.io/v1alpha1
 kind: AccessRequest
 metadata:
-  labels:
-    app.kubernetes.io/name: k12r
-    app.kubernetes.io/managed-by: kustomize
-  name: accessrequest-sample
+  name: alice-prod-view
 spec:
-  # TODO(user): Add fields here
+  user: alice
+  rolePermission: prod-view
+  duration: 2h
+  reason: "INC-1234 investigação"

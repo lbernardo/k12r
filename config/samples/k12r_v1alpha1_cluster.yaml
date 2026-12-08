@@ -1,9 +1,17 @@
 apiVersion: k12r.io/v1alpha1
 kind: Cluster
 metadata:
+  name: dev-br
   labels:
-    app.kubernetes.io/name: k12r
-    app.kubernetes.io/managed-by: kustomize
-  name: cluster-sample
+    env: dev
 spec:
-  # TODO(user): Add fields here
+  displayName: Desenvolvimento BR
+---
+apiVersion: k12r.io/v1alpha1
+kind: Cluster
+metadata:
+  name: prod-us
+  labels:
+    env: prod
+spec:
+  displayName: Produção US

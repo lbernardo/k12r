@@ -1,135 +1,44 @@
 # k12r
-// TODO(user): Add simple overview of use/purpose
 
-## Description
-// TODO(user): An in-depth paragraph about your project and overview of use
+Plataforma open source para gerenciar o acesso de usuários a clusters Kubernetes —
+uma alternativa ao Teleport focada em Kubernetes. Roda como operator num *cluster manager*
+(CRDs `Cluster`, `User`, `Group`, `RolePermission` e `AccessRequest`), com proxy,
+agentes com túnel reverso e interface web.
 
-## Getting Started
+Design: [docs/superpowers/specs/2026-12-08-k12r-design.md](docs/superpowers/specs/2026-12-08-k12r-design.md).
 
-### Prerequisites
-- go version v1.24.6+
-- docker version 17.03+.
-- kubectl version v1.11.3+.
-- Access to a Kubernetes v1.11.3+ cluster.
+> Estado atual: **Fase 1 — Fundação** (CRDs, cálculo de permissões, controllers e PostgreSQL).
+> Agente/túnel, proxy, CLI e web chegam nas próximas fases.
 
-### To Deploy on the cluster
-**Build and push your image to the location specified by `IMG`:**
+## Desenvolvimento
 
-```sh
-make docker-build docker-push IMG=<some-registry>/k12r:tag
+Requisitos: Go 1.26, Docker, kubectl e um cluster local (kind recomendado).
+
+```bash
+kind create cluster --name k12r-dev
+make install                         # instala os CRDs no contexto atual
+eval "$(./hack/dev-postgres.sh)"     # sobe Postgres e exporta K12R_DATABASE_URL
+kubectl create namespace k12r-system
+make run                             # roda o manager localmente
 ```
 
-**NOTE:** This image ought to be published in the personal registry you specified.
-And it is required to have access to pull the image from the working environment.
-Make sure you have the proper permission to the registry if the above commands don’t work.
+Em outro terminal:
 
-**Install the CRDs into the cluster:**
-
-```sh
-make install
+```bash
+kubectl apply -k config/samples
+kubectl get clusters.k12r.io,users.k12r.io,rolepermissions.k12r.io,accessrequests.k12r.io
+kubectl get users.k12r.io alice -o jsonpath='{.status.effectivePermissions}'
 ```
 
-**Deploy the Manager to the cluster with the image specified by `IMG`:**
+Aprovar uma AccessRequest (até a API existir):
 
-```sh
-make deploy IMG=<some-registry>/k12r:tag
+```bash
+kubectl patch accessrequests.k12r.io alice-prod-view --subresource=status --type=merge \
+  -p '{"status":{"state":"Approved","reviewedBy":"bob"}}'
 ```
 
-> **NOTE**: If you encounter RBAC errors, you may need to grant yourself cluster-admin
-privileges or be logged in as admin.
+Testes: `make test` (envtest + Docker para o Postgres).
 
-**Create instances of your solution**
-You can apply the samples (examples) from the config/sample:
+## Licença
 
-```sh
-kubectl apply -k config/samples/
-```
-
->**NOTE**: Ensure that the samples has default values to test it out.
-
-### To Uninstall
-**Delete the instances (CRs) from the cluster:**
-
-```sh
-kubectl delete -k config/samples/
-```
-
-**Delete the APIs(CRDs) from the cluster:**
-
-```sh
-make uninstall
-```
-
-**UnDeploy the controller from the cluster:**
-
-```sh
-make undeploy
-```
-
-## Project Distribution
-
-Following the options to release and provide this solution to the users.
-
-### By providing a bundle with all YAML files
-
-1. Build the installer for the image built and published in the registry:
-
-```sh
-make build-installer IMG=<some-registry>/k12r:tag
-```
-
-**NOTE:** The makefile target mentioned above generates an 'install.yaml'
-file in the dist directory. This file contains all the resources built
-with Kustomize, which are necessary to install this project without its
-dependencies.
-
-2. Using the installer
-
-Users can just run 'kubectl apply -f <URL for YAML BUNDLE>' to install
-the project, i.e.:
-
-```sh
-kubectl apply -f https://raw.githubusercontent.com/<org>/k12r/<tag or branch>/dist/install.yaml
-```
-
-### By providing a Helm Chart
-
-1. Build the chart using the optional helm plugin
-
-```sh
-kubebuilder edit --plugins=helm/v2-alpha
-```
-
-2. See that a chart was generated under 'dist/chart', and users
-can obtain this solution from there.
-
-**NOTE:** If you change the project, you need to update the Helm Chart
-using the same command above to sync the latest changes. Furthermore,
-if you create webhooks, you need to use the above command with
-the '--force' flag and manually ensure that any custom configuration
-previously added to 'dist/chart/values.yaml' or 'dist/chart/manager/manager.yaml'
-is manually re-applied afterwards.
-
-## Contributing
-// TODO(user): Add detailed information on how you would like others to contribute to this project
-
-**NOTE:** Run `make help` for more information on all potential `make` targets
-
-More information can be found via the [Kubebuilder Documentation](https://book.kubebuilder.io/introduction.html)
-
-## License
-
-Copyright 2026 The k12r Authors.
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-
+Apache License 2.0.

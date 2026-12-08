@@ -1,9 +1,17 @@
 apiVersion: k12r.io/v1alpha1
 kind: Group
 metadata:
-  labels:
-    app.kubernetes.io/name: k12r
-    app.kubernetes.io/managed-by: kustomize
-  name: group-sample
+  name: devs
 spec:
-  # TODO(user): Add fields here
+  displayName: Developers
+  members: [alice]
+  rolePermissions: [dev-edit]
+---
+apiVersion: k12r.io/v1alpha1
+kind: Group
+metadata:
+  name: sre
+spec:
+  displayName: SRE
+  members: [bob]
+  rolePermissions: [prod-view]
