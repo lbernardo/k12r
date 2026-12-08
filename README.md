@@ -88,6 +88,36 @@ SSO: `--oidc-issuer-url`, `--oidc-client-id` e `K12R_OIDC_CLIENT_SECRET`; callba
 Audit: tabela `audit_events` no Postgres, retida por `--audit-retention` (90 dias). Por padrão o
 proxy continua funcionando se o audit falhar; `--audit-fail-closed` faz ele responder 503.
 
+MFA: admins locais precisam de TOTP (`--require-mfa-for-admins`, padrão ligado). No próximo login
+o k12r mostra a chave (e o link `otpauth://`) para cadastrar num app autenticador e pede o código.
+Usuários sem papel de admin podem ativar o TOTP pela API (`POST /api/v1/me/mfa`). Um admin
+reseta o TOTP de outro usuário com `DELETE /api/v1/users/<nome>/mfa`. Usuários OIDC usam o MFA do IdP.
+
+### API de gestão
+
+A interface web (Fase 4b) usa a API REST em `/api/v1`, que também serve para automação com o
+certificado da CLI (`~/.k12r/`):
+
+| Recurso | Rotas | Quem |
+|---|---|---|
+| Login | `POST /api/v1/auth/login`, `POST /api/v1/auth/mfa`, `GET /api/v1/auth/providers` | todos |
+| Perfil | `GET /api/v1/me`, `/api/v1/me/mfa*`, `/api/v1/me/sessions` | todos (sessão web para MFA) |
+| Users, Groups, RolePermissions | `GET/POST /api/v1/<recurso>`, `GET/PUT/DELETE /api/v1/<recurso>/<nome>` | leitura: admin/viewer; escrita: admin |
+| Clusters | `GET /api/v1/clusters` (todos), `POST`, `GET/PUT/DELETE /api/v1/clusters/<nome>`, `.../agent` (admin), `.../access` | |
+| Prévia de RBAC | `POST /api/v1/rolepermissions/preview` | admin/viewer |
+| Audit | `GET /api/v1/audit?user=&cluster=&type=&status=4xx&since=&limit=&cursor=`, `GET /api/v1/audit/<id>` | todos (sem papel: só os próprios eventos) |
+| Configurações | `GET /api/v1/settings` | admin |
+
+Atualizações (`PUT`) exigem `metadata.resourceVersion`; um conflito responde `409`. Toda escrita
+gera um evento `crd.create`/`crd.update`/`crd.delete` no audit. Instale o agente com o token e a
+CA de `GET /api/v1/clusters/<nome>/agent`; o endereço do túnel vem de `--tunnel-external-address`.
+
+```bash
+CERT=~/.k12r
+curl --cacert $CERT/server-ca.crt --cert $CERT/client.crt --key $CERT/client.key \
+  https://localhost:8443/api/v1/audit?type=crd.update
+```
+
 Testes: `make test` (envtest + Docker para o Postgres).
 
 ## Licença
