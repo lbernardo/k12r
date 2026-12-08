@@ -12,12 +12,22 @@ spec:
     listKind: RolePermissionList
     plural: rolepermissions
     singular: rolepermission
-  scope: Namespaced
+  scope: Cluster
   versions:
-  - name: v1alpha1
+  - additionalPrinterColumns:
+    - jsonPath: .spec.requestable
+      name: Requestable
+      type: boolean
+    - jsonPath: .status.matchedClusters
+      name: Clusters
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: RolePermission is the Schema for the rolepermissions API
+        description: RolePermission is a reusable permission on a set of target clusters.
         properties:
           apiVersion:
             description: |-
@@ -37,27 +47,163 @@ spec:
           metadata:
             type: object
           spec:
-            description: spec defines the desired state of RolePermission
+            description: RolePermissionSpec is the desired state of a RolePermission.
             properties:
-              foo:
-                description: foo is an example field of RolePermission. Edit rolepermission_types.go
-                  to remove/update
+              approvers:
+                description: Approvers may approve AccessRequests for a RolePermission.
+                properties:
+                  groups:
+                    items:
+                      type: string
+                    type: array
+                  users:
+                    items:
+                      type: string
+                    type: array
+                type: object
+              clusterRoleRef:
+                description: ClusterRoleRef reuses an existing ClusterRole in the
+                  target cluster.
+                minLength: 1
                 type: string
+              clusters:
+                description: Clusters selects the target clusters.
+                properties:
+                  names:
+                    items:
+                      type: string
+                    type: array
+                  selector:
+                    description: |-
+                      A label selector is a label query over a set of resources. The result of matchLabels and
+                      matchExpressions are ANDed. An empty label selector matches all objects. A null
+                      label selector matches no objects.
+                    properties:
+                      matchExpressions:
+                        description: matchExpressions is a list of label selector
+                          requirements. The requirements are ANDed.
+                        items:
+                          description: |-
+                            A label selector requirement is a selector that contains values, a key, and an operator that
+                            relates the key and values.
+                          properties:
+                            key:
+                              description: key is the label key that the selector
+                                applies to.
+                              type: string
+                            operator:
+                              description: |-
+                                operator represents a key's relationship to a set of values.
+                                Valid operators are In, NotIn, Exists and DoesNotExist.
+                              type: string
+                            values:
+                              description: |-
+                                values is an array of string values. If the operator is In or NotIn,
+                                the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                                the values array must be empty. This array is replaced during a strategic
+                                merge patch.
+                              items:
+                                type: string
+                              type: array
+                              x-kubernetes-list-type: atomic
+                          required:
+                          - key
+                          - operator
+                          type: object
+                        type: array
+                        x-kubernetes-list-type: atomic
+                      matchLabels:
+                        additionalProperties:
+                          type: string
+                        description: |-
+                          matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                          map is equivalent to an element of matchExpressions, whose key field is "key", the
+                          operator is "In", and the values array contains only "value". The requirements are ANDed.
+                        type: object
+                    type: object
+                    x-kubernetes-map-type: atomic
+                type: object
+                x-kubernetes-validations:
+                - message: clusters must set names or selector
+                  rule: has(self.names) || has(self.selector)
+              description:
+                type: string
+              maxRequestDuration:
+                type: string
+              namespaces:
+                description: Namespaces in the target clusters; ["*"] means cluster-wide.
+                items:
+                  type: string
+                minItems: 1
+                type: array
+              requestable:
+                description: Requestable allows users to request this permission temporarily.
+                type: boolean
+              rules:
+                description: Rules define an inline role, materialized as ClusterRole
+                  "k12r:<name>".
+                items:
+                  description: |-
+                    PolicyRule holds information that describes a policy rule, but does not contain information
+                    about who the rule applies to or which namespace the rule applies to.
+                  properties:
+                    apiGroups:
+                      description: |-
+                        APIGroups is the name of the APIGroup that contains the resources.  If multiple API groups are specified, any action requested against one of
+                        the enumerated resources in any API group will be allowed. "" represents the core API group and "*" represents all API groups.
+                      items:
+                        type: string
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    nonResourceURLs:
+                      description: |-
+                        NonResourceURLs is a set of partial urls that a user should have access to.  *s are allowed, but only as the full, final step in the path
+                        Since non-resource URLs are not namespaced, this field is only applicable for ClusterRoles referenced from a ClusterRoleBinding.
+                        Rules can either apply to API resources (such as "pods" or "secrets") or non-resource URL paths (such as "/api"),  but not both.
+                      items:
+                        type: string
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    resourceNames:
+                      description: ResourceNames is an optional white list of names
+                        that the rule applies to.  An empty set means that everything
+                        is allowed.
+                      items:
+                        type: string
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    resources:
+                      description: Resources is a list of resources this rule applies
+                        to. '*' represents all resources.
+                      items:
+                        type: string
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    verbs:
+                      description: Verbs is a list of Verbs that apply to ALL the
+                        ResourceKinds contained in this rule. '*' represents all verbs.
+                      items:
+                        type: string
+                      type: array
+                      x-kubernetes-list-type: atomic
+                  required:
+                  - verbs
+                  type: object
+                minItems: 1
+                type: array
+            required:
+            - clusters
+            - namespaces
             type: object
+            x-kubernetes-validations:
+            - message: exactly one of clusterRoleRef or rules must be set
+              rule: has(self.clusterRoleRef) != has(self.rules)
+            - message: maxRequestDuration is required when requestable is true
+              rule: '!has(self.requestable) || !self.requestable || has(self.maxRequestDuration)'
           status:
-            description: status defines the observed state of RolePermission
+            description: RolePermissionStatus is the observed state of a RolePermission.
             properties:
               conditions:
-                description: |-
-                  conditions represent the current state of the RolePermission resource.
-                  Each condition has a unique type and reflects the status of a specific aspect of the resource.
-
-                  Standard condition types include:
-                  - "Available": the resource is fully functional
-                  - "Progressing": the resource is being created or updated
-                  - "Degraded": the resource failed to reach or maintain its desired state
-
-                  The status of each condition is one of True, False, or Unknown.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
@@ -116,6 +262,10 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              matchedClusters:
+                items:
+                  type: string
+                type: array
             type: object
         required:
         - spec

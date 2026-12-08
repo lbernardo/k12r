@@ -17,74 +17,88 @@ limitations under the License.
 package v1alpha1
 
 import (
+	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
-// NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
-
-// RolePermissionSpec defines the desired state of RolePermission
-type RolePermissionSpec struct {
-	// INSERT ADDITIONAL SPEC FIELDS - desired state of cluster
-	// Important: Run "make" to regenerate code after modifying this file
-	// The following markers will use OpenAPI v3 schema to validate the value
-	// More info: https://book.kubebuilder.io/reference/markers/crd-validation.html
-
-	// foo is an example field of RolePermission. Edit rolepermission_types.go to remove/update
+// ClusterSelection selects target clusters by name and/or labels (union).
+// +kubebuilder:validation:XValidation:rule="has(self.names) || has(self.selector)",message="clusters must set names or selector"
+type ClusterSelection struct {
 	// +optional
-	Foo *string `json:"foo,omitempty"`
+	Names []string `json:"names,omitempty"`
+	// +optional
+	Selector *metav1.LabelSelector `json:"selector,omitempty"`
 }
 
-// RolePermissionStatus defines the observed state of RolePermission.
+// Approvers may approve AccessRequests for a RolePermission.
+type Approvers struct {
+	// +optional
+	Users []string `json:"users,omitempty"`
+	// +optional
+	Groups []string `json:"groups,omitempty"`
+}
+
+// RolePermissionSpec is the desired state of a RolePermission.
+// +kubebuilder:validation:XValidation:rule="has(self.clusterRoleRef) != has(self.rules)",message="exactly one of clusterRoleRef or rules must be set"
+// +kubebuilder:validation:XValidation:rule="!has(self.requestable) || !self.requestable || has(self.maxRequestDuration)",message="maxRequestDuration is required when requestable is true"
+type RolePermissionSpec struct {
+	// +optional
+	Description string `json:"description,omitempty"`
+	// Clusters selects the target clusters.
+	Clusters ClusterSelection `json:"clusters"`
+	// Namespaces in the target clusters; ["*"] means cluster-wide.
+	// +kubebuilder:validation:MinItems=1
+	Namespaces []string `json:"namespaces"`
+	// ClusterRoleRef reuses an existing ClusterRole in the target cluster.
+	// +kubebuilder:validation:MinLength=1
+	// +optional
+	ClusterRoleRef string `json:"clusterRoleRef,omitempty"`
+	// Rules define an inline role, materialized as ClusterRole "k12r:<name>".
+	// +kubebuilder:validation:MinItems=1
+	// +optional
+	Rules []rbacv1.PolicyRule `json:"rules,omitempty"`
+	// Requestable allows users to request this permission temporarily.
+	// +optional
+	Requestable bool `json:"requestable,omitempty"`
+	// +optional
+	MaxRequestDuration *metav1.Duration `json:"maxRequestDuration,omitempty"`
+	// +optional
+	Approvers Approvers `json:"approvers,omitempty"`
+}
+
+// RolePermissionStatus is the observed state of a RolePermission.
 type RolePermissionStatus struct {
-	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
-	// Important: Run "make" to regenerate code after modifying this file
-
-	// For Kubernetes API conventions, see:
-	// https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#typical-status-properties
-
-	// conditions represent the current state of the RolePermission resource.
-	// Each condition has a unique type and reflects the status of a specific aspect of the resource.
-	//
-	// Standard condition types include:
-	// - "Available": the resource is fully functional
-	// - "Progressing": the resource is being created or updated
-	// - "Degraded": the resource failed to reach or maintain its desired state
-	//
-	// The status of each condition is one of True, False, or Unknown.
+	// +optional
+	MatchedClusters []string `json:"matchedClusters,omitempty"`
+	// +optional
 	// +listType=map
 	// +listMapKey=type
-	// +optional
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
 }
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
+// +kubebuilder:resource:scope=Cluster
+// +kubebuilder:printcolumn:name="Requestable",type=boolean,JSONPath=`.spec.requestable`
+// +kubebuilder:printcolumn:name="Clusters",type=string,JSONPath=`.status.matchedClusters`
+// +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
-// RolePermission is the Schema for the rolepermissions API
+// RolePermission is a reusable permission on a set of target clusters.
 type RolePermission struct {
-	metav1.TypeMeta `json:",inline"`
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
 
-	// metadata is a standard object metadata
-	// +optional
-	metav1.ObjectMeta `json:"metadata,omitzero"`
-
-	// spec defines the desired state of RolePermission
-	// +required
-	Spec RolePermissionSpec `json:"spec"`
-
-	// status defines the observed state of RolePermission
-	// +optional
-	Status RolePermissionStatus `json:"status,omitzero"`
+	Spec   RolePermissionSpec   `json:"spec"`
+	Status RolePermissionStatus `json:"status,omitempty"`
 }
 
 // +kubebuilder:object:root=true
 
-// RolePermissionList contains a list of RolePermission
+// RolePermissionList contains a list of RolePermission.
 type RolePermissionList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata,omitzero"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 	Items           []RolePermission `json:"items"`
 }
 

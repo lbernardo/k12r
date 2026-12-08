@@ -21,70 +21,70 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
-// NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
-
-// AccessRequestSpec defines the desired state of AccessRequest
+// AccessRequestSpec is an immutable request for temporary access.
+// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="spec is immutable"
 type AccessRequestSpec struct {
-	// INSERT ADDITIONAL SPEC FIELDS - desired state of cluster
-	// Important: Run "make" to regenerate code after modifying this file
-	// The following markers will use OpenAPI v3 schema to validate the value
-	// More info: https://book.kubebuilder.io/reference/markers/crd-validation.html
-
-	// foo is an example field of AccessRequest. Edit accessrequest_types.go to remove/update
-	// +optional
-	Foo *string `json:"foo,omitempty"`
+	// +kubebuilder:validation:MinLength=1
+	User string `json:"user"`
+	// +kubebuilder:validation:MinLength=1
+	RolePermission string          `json:"rolePermission"`
+	Duration       metav1.Duration `json:"duration"`
+	// +kubebuilder:validation:MinLength=1
+	Reason string `json:"reason"`
 }
 
-// AccessRequestStatus defines the observed state of AccessRequest.
+// AccessRequestState is the lifecycle state of an AccessRequest.
+// +kubebuilder:validation:Enum=Pending;Approved;Denied;Expired;Revoked
+type AccessRequestState string
+
+const (
+	AccessRequestPending  AccessRequestState = "Pending"
+	AccessRequestApproved AccessRequestState = "Approved"
+	AccessRequestDenied   AccessRequestState = "Denied"
+	AccessRequestExpired  AccessRequestState = "Expired"
+	AccessRequestRevoked  AccessRequestState = "Revoked"
+)
+
+// AccessRequestStatus is the observed state of an AccessRequest.
 type AccessRequestStatus struct {
-	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
-	// Important: Run "make" to regenerate code after modifying this file
-
-	// For Kubernetes API conventions, see:
-	// https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#typical-status-properties
-
-	// conditions represent the current state of the AccessRequest resource.
-	// Each condition has a unique type and reflects the status of a specific aspect of the resource.
-	//
-	// Standard condition types include:
-	// - "Available": the resource is fully functional
-	// - "Progressing": the resource is being created or updated
-	// - "Degraded": the resource failed to reach or maintain its desired state
-	//
-	// The status of each condition is one of True, False, or Unknown.
-	// +listType=map
-	// +listMapKey=type
 	// +optional
-	Conditions []metav1.Condition `json:"conditions,omitempty"`
+	State AccessRequestState `json:"state,omitempty"`
+	// Message explains automatic decisions (validation failures, expiration).
+	// +optional
+	Message string `json:"message,omitempty"`
+	// +optional
+	ReviewedBy string `json:"reviewedBy,omitempty"`
+	// +optional
+	ReviewComment string `json:"reviewComment,omitempty"`
+	// +optional
+	ReviewedAt *metav1.Time `json:"reviewedAt,omitempty"`
+	// +optional
+	ExpiresAt *metav1.Time `json:"expiresAt,omitempty"`
 }
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
+// +kubebuilder:resource:scope=Cluster
+// +kubebuilder:printcolumn:name="User",type=string,JSONPath=`.spec.user`
+// +kubebuilder:printcolumn:name="Permission",type=string,JSONPath=`.spec.rolePermission`
+// +kubebuilder:printcolumn:name="State",type=string,JSONPath=`.status.state`
+// +kubebuilder:printcolumn:name="Expires",type=date,JSONPath=`.status.expiresAt`
 
-// AccessRequest is the Schema for the accessrequests API
+// AccessRequest asks for temporary (just-in-time) access to a RolePermission.
 type AccessRequest struct {
-	metav1.TypeMeta `json:",inline"`
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
 
-	// metadata is a standard object metadata
-	// +optional
-	metav1.ObjectMeta `json:"metadata,omitzero"`
-
-	// spec defines the desired state of AccessRequest
-	// +required
-	Spec AccessRequestSpec `json:"spec"`
-
-	// status defines the observed state of AccessRequest
-	// +optional
-	Status AccessRequestStatus `json:"status,omitzero"`
+	Spec   AccessRequestSpec   `json:"spec"`
+	Status AccessRequestStatus `json:"status,omitempty"`
 }
 
 // +kubebuilder:object:root=true
 
-// AccessRequestList contains a list of AccessRequest
+// AccessRequestList contains a list of AccessRequest.
 type AccessRequestList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata,omitzero"`
+	metav1.ListMeta `json:"metadata,omitempty"`
 	Items           []AccessRequest `json:"items"`
 }
 
