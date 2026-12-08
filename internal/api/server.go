@@ -73,6 +73,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/clusters", s.authenticated(s.handleClusters))
 	s.mux.HandleFunc("POST /api/v1/auth/logout", s.authenticated(s.handleLogout))
 	s.mux.HandleFunc("PUT /api/v1/users/{name}/password", s.authenticated(s.handlePassword))
+	s.mux.HandleFunc("GET /{$}", s.handleHome)
+	s.mux.HandleFunc("GET /login", s.handleLoginPage)
+	s.mux.HandleFunc("POST /login", s.handleLogin)
+	s.mux.HandleFunc("POST /logout", s.handleLogoutForm)
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}
