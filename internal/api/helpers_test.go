@@ -88,6 +88,7 @@ func defaultObjects() []client.Object {
 		}),
 		user("bob"),
 		user("root", func(u *v1alpha1.User) { u.Spec.Roles = []v1alpha1.PlatformRole{v1alpha1.RoleAdmin} }),
+		user("vera", func(u *v1alpha1.User) { u.Spec.Roles = []v1alpha1.PlatformRole{v1alpha1.RoleViewer} }),
 		user("carol", func(u *v1alpha1.User) { u.Spec.Disabled = true }),
 		user("dave", func(u *v1alpha1.User) { u.Spec.AuthProvider = v1alpha1.AuthProviderOIDC }),
 		&v1alpha1.Cluster{

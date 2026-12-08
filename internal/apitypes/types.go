@@ -25,6 +25,8 @@ type Me struct {
 	Roles        []string `json:"roles"`
 	Groups       []string `json:"groups"`
 	Clusters     []string `json:"clusters"`
+	MFAEnabled   bool     `json:"mfaEnabled"`
+	MFARequired  bool     `json:"mfaRequired"`
 	CSRFToken    string   `json:"csrfToken,omitempty"`
 }
 
@@ -105,4 +107,25 @@ type MFACode struct {
 type AuthProviders struct {
 	Local bool `json:"local"`
 	OIDC  bool `json:"oidc"`
+}
+
+// MFADisable turns off the caller's TOTP; both factors are required.
+type MFADisable struct {
+	Password string `json:"password"`
+	Code     string `json:"code"`
+}
+
+// Session is one of the caller's browser sessions.
+type Session struct {
+	ID         string    `json:"id"`
+	CreatedAt  time.Time `json:"createdAt"`
+	ExpiresAt  time.Time `json:"expiresAt"`
+	LastSeenAt time.Time `json:"lastSeenAt"`
+	SourceIP   string    `json:"sourceIP"`
+	UserAgent  string    `json:"userAgent"`
+	Current    bool      `json:"current"`
+}
+
+type SessionList struct {
+	Items []Session `json:"items"`
 }

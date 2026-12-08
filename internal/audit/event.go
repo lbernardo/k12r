@@ -20,6 +20,8 @@ const (
 	TypeCertificateIssued = "auth.certificate_issued"
 	TypePasswordChanged   = "auth.password_changed"
 	TypeMFAEnabled        = "auth.mfa_enabled"
+	TypeMFADisabled       = "auth.mfa_disabled"
+	TypeSessionsRevoked   = "auth.sessions_revoked"
 )
 
 // Event is one audit record (table audit_events).

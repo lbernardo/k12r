@@ -34,7 +34,8 @@ func (s *Server) handleMe(w http.ResponseWriter, _ *http.Request, id *auth.Ident
 		Username: u.Name, Email: u.Spec.Email, DisplayName: u.Spec.DisplayName,
 		AuthProvider: string(auth.ProviderOf(u)), AuthMethod: string(id.Method),
 		Roles: roles, Groups: orEmpty(u.Status.Groups),
-		Clusters: orEmpty(auth.AccessibleClusters(u, s.cfg.Now())),
+		Clusters:   orEmpty(auth.AccessibleClusters(u, s.cfg.Now())),
+		MFAEnabled: u.Status.MFAEnabled, MFARequired: s.mfaRequired(u),
 	}
 	if id.Method == auth.MethodSession {
 		me.CSRFToken = auth.CSRFToken(id.SessionToken)
@@ -114,6 +115,9 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request, id *auth
 		s.cfg.Log.Error(err, "Failed to store password", "user", name)
 		writeError(w, http.StatusInternalServerError, "internal", "could not store the password")
 		return
+	}
+	if !self {
+		s.revokeSessions(r, id.User.Name, name)
 	}
 	s.record(r, audit.TypePasswordChanged, id.User.Name, http.StatusNoContent, map[string]any{"target": name})
 	w.WriteHeader(http.StatusNoContent)
