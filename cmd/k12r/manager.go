@@ -95,7 +95,8 @@ func runManager(o managerOptions) error {
 	if err != nil {
 		return fmt.Errorf("create manager: %w", err)
 	}
-	if err := controller.Setup(mgr, controller.Options{Namespace: o.namespace}); err != nil {
+	// Phase 1: desired RBAC is kept in memory; Phase 2 replaces this with the agent tunnel.
+	if err := controller.Setup(mgr, controller.Options{Namespace: o.namespace, Publisher: controller.NewMemoryPublisher()}); err != nil {
 		return err
 	}
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {

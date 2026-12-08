@@ -18,6 +18,7 @@ rules:
   resources:
   - accessrequests
   - clusters
+  - groups
   - rolepermissions
   - users
   verbs:
@@ -29,6 +30,8 @@ rules:
   resources:
   - accessrequests/status
   - clusters/status
+  - rolepermissions/status
+  - users/status
   verbs:
   - get
   - patch

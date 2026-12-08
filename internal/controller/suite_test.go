@@ -29,6 +29,7 @@ var (
 	cancel    context.CancelFunc
 	testEnv   *envtest.Environment
 	k8sClient client.Client
+	publisher *MemoryPublisher
 )
 
 func TestControllers(t *testing.T) {
@@ -78,7 +79,8 @@ var _ = AfterSuite(func() {
 
 // testOptions is extended as reconcilers gain dependencies.
 func testOptions() Options {
-	return Options{Namespace: testNamespace}
+	publisher = NewMemoryPublisher()
+	return Options{Namespace: testNamespace, Publisher: publisher}
 }
 
 // createIgnoreExists creates obj, tolerating objects shared between specs.

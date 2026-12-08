@@ -17,6 +17,8 @@ type Options struct {
 	Namespace string
 	// Now returns the current time; defaults to time.Now.
 	Now func() time.Time
+	// Publisher receives the desired RBAC state of each target cluster.
+	Publisher RBACPublisher
 }
 
 // CacheOptions restricts the Secret informer to the platform namespace.
@@ -28,6 +30,9 @@ func CacheOptions(namespace string) cache.Options {
 
 // Setup registers every k12r reconciler with the manager.
 func Setup(mgr ctrl.Manager, o Options) error {
+	if o.Publisher == nil {
+		return fmt.Errorf("controller options: Publisher is required")
+	}
 	if err := (&ClusterReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Namespace: o.Namespace}).SetupWithManager(mgr); err != nil {
 		return fmt.Errorf("setup cluster controller: %w", err)
 	}
@@ -37,6 +42,9 @@ func Setup(mgr ctrl.Manager, o Options) error {
 	}
 	if err := (&AccessRequestReconciler{Client: mgr.GetClient(), Now: now}).SetupWithManager(mgr); err != nil {
 		return fmt.Errorf("setup accessrequest controller: %w", err)
+	}
+	if err := (&AccessReconciler{Client: mgr.GetClient(), Publisher: o.Publisher, Now: now}).SetupWithManager(mgr); err != nil {
+		return fmt.Errorf("setup access controller: %w", err)
 	}
 	return nil
 }
