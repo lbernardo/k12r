@@ -173,3 +173,30 @@ type RolePermissionPreview struct {
 	Grants          []PreviewGrant   `json:"grants"`
 	Objects         map[string][]any `json:"objects"`
 }
+
+// AuditEvent is an audit log entry.
+type AuditEvent struct {
+	ID          int64          `json:"id"`
+	Time        time.Time      `json:"time"`
+	Type        string         `json:"type"`
+	Username    string         `json:"username"`
+	Groups      []string       `json:"groups"`
+	Cluster     string         `json:"cluster,omitempty"`
+	Verb        string         `json:"verb,omitempty"`
+	Resource    string         `json:"resource,omitempty"`
+	Subresource string         `json:"subresource,omitempty"`
+	Namespace   string         `json:"namespace,omitempty"`
+	Name        string         `json:"name,omitempty"`
+	StatusCode  int            `json:"statusCode"`
+	LatencyMs   int64          `json:"latencyMs"`
+	SourceIP    string         `json:"sourceIP,omitempty"`
+	UserAgent   string         `json:"userAgent,omitempty"`
+	RequestID   string         `json:"requestID,omitempty"`
+	Details     map[string]any `json:"details"`
+}
+
+// AuditPage is a page of events, newest first; pass Next as ?cursor= for the next one.
+type AuditPage struct {
+	Items []AuditEvent `json:"items"`
+	Next  string       `json:"next,omitempty"`
+}

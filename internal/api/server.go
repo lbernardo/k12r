@@ -37,9 +37,11 @@ type Config struct {
 	// TunnelAddress is where agents reach the tunnel (host:port), shown in install info.
 	TunnelAddress string
 	Audit         audit.Recorder
-	Proxy         http.Handler // mounted on /k8s/
-	Now           func() time.Time
-	Log           logr.Logger
+	// AuditLog answers audit queries; nil makes them return 503.
+	AuditLog audit.Querier
+	Proxy    http.Handler // mounted on /k8s/
+	Now      func() time.Time
+	Log      logr.Logger
 }
 
 // Server is the manager's HTTP handler.
@@ -128,6 +130,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/clusters/{name}/agent", s.admin(s.handleAgentInstall))
 	s.mux.HandleFunc("GET /api/v1/clusters/{name}/access", s.reader(s.handleClusterAccess))
 	s.mux.HandleFunc("POST /api/v1/rolepermissions/preview", s.reader(s.handlePreview))
+	s.mux.HandleFunc("GET /api/v1/audit", s.authenticated(s.handleAuditQuery))
+	s.mux.HandleFunc("GET /api/v1/audit/{id}", s.authenticated(s.handleAuditEvent))
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}
