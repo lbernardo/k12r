@@ -5167,7 +5167,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Produces:
   - `type cli.Paths struct { Dir string }`; `func cli.DefaultPaths() (Paths, error)` (`$K12R_HOME` ou `~/.k12r`); métodos `Config()`, `Key()`, `Cert()`, `ServerCA()` → caminhos de `config.json`, `client.key`, `client.crt`, `server-ca.crt`.
   - `type cli.Config struct { Server, Username string; ExpiresAt time.Time }`; `func cli.LoadConfig(p Paths) (Config, error)`; `var cli.ErrNotLoggedIn`.
-  - `type cli.API struct` com `func cli.NewAPI(p Paths) (*API, Config, error)`, `Clusters(ctx) ([]apitypes.Cluster, error)`, `SetPassword(ctx, user string, change apitypes.PasswordChange) error`. Erros da API viram `*cli.APIError{Status int; apitypes.Error}`.
+  - `type cli.API struct` com `func cli.NewAPI(p Paths) (*API, Config, error)`, `Clusters(ctx) ([]apitypes.Cluster, error)`, `SetPassword(ctx, user string, change apitypes.PasswordChange) error`. Erros da API viram `*cli.APIError{Status int; Body apitypes.Error}`.
   - `type cli.LoginOptions struct { Server, CAFile string; Paths Paths; OpenBrowser func(url string) error; Out io.Writer; Timeout time.Duration }`; `func cli.Login(ctx, LoginOptions) (Config, error)`.
   - `func cli.UseCluster(kubeconfig string, p Paths, cfg Config, cluster apitypes.Cluster) (contextName string, err error)`; `func cli.RemoveFromKubeconfig(kubeconfig string, cfg Config) error`; `func cli.Logout(p Paths, kubeconfig string) error`. Nomes no kubeconfig: user `k12r@<host>`, cluster e contexto `k12r-<cluster>`; certificado e chave referenciados por caminho (renovar com `k12r login` não exige reescrever o kubeconfig).
   - Comandos: `k12r login --server URL [--ca-file F] [--no-browser]`, `k12r clusters`, `k12r use <cluster>`, `k12r logout`, `k12r passwd`, `k12r admin set-password <user>`.
@@ -5572,14 +5572,14 @@ import (
 // APIError is an error answered by the manager.
 type APIError struct {
 	Status int
-	apitypes.Error
+	Body   apitypes.Error
 }
 
 func (e *APIError) Error() string {
-	if e.Message == "" {
+	if e.Body.Message == "" {
 		return fmt.Sprintf("k12r server answered %d", e.Status)
 	}
-	return fmt.Sprintf("%s (%d)", e.Message, e.Status)
+	return fmt.Sprintf("%s (%d)", e.Body.Message, e.Status)
 }
 
 // tlsConfig trusts caFile when set (else the system roots) and presents the
@@ -5638,7 +5638,7 @@ func doJSON(ctx context.Context, c *http.Client, method, u string, in, out any) 
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		apiErr := &APIError{Status: resp.StatusCode}
-		_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&apiErr.Error)
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&apiErr.Body)
 		return apiErr
 	}
 	if out == nil {
