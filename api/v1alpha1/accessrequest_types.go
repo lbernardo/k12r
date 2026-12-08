@@ -68,7 +68,7 @@ type AccessRequestStatus struct {
 // +kubebuilder:printcolumn:name="User",type=string,JSONPath=`.spec.user`
 // +kubebuilder:printcolumn:name="Permission",type=string,JSONPath=`.spec.rolePermission`
 // +kubebuilder:printcolumn:name="State",type=string,JSONPath=`.status.state`
-// +kubebuilder:printcolumn:name="Expires",type=date,JSONPath=`.status.expiresAt`
+// +kubebuilder:printcolumn:name="Expires",type=string,JSONPath=`.status.expiresAt`
 
 // AccessRequest asks for temporary (just-in-time) access to a RolePermission.
 type AccessRequest struct {
