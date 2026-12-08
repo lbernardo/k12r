@@ -4,6 +4,9 @@ import { ClusterDetailPage } from '@/features/clusters/ClusterDetailPage'
 import { ClusterFormPage } from '@/features/clusters/ClusterFormPage'
 import { ClustersPage } from '@/features/clusters/ClustersPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
+import { UserDetailPage } from '@/features/users/UserDetailPage'
+import { UserFormPage } from '@/features/users/UserFormPage'
+import { UsersPage } from '@/features/users/UsersPage'
 import { RequireAuth, RequireRole } from '@/lib/auth'
 import { NotFound } from './NotFound'
 import { Shell } from './Shell'
@@ -15,6 +18,10 @@ export const appRoutes: RouteObject[] = [
   { path: 'clusters/new', element: <RequireRole role="admin"><ClusterFormPage /></RequireRole> },
   { path: 'clusters/:name', element: <ClusterDetailPage /> },
   { path: 'clusters/:name/edit', element: <RequireRole role="admin"><ClusterFormPage /></RequireRole> },
+  { path: 'users', element: <RequireRole role="reader"><UsersPage /></RequireRole> },
+  { path: 'users/new', element: <RequireRole role="admin"><UserFormPage /></RequireRole> },
+  { path: 'users/:name', element: <RequireRole role="reader"><UserDetailPage /></RequireRole> },
+  { path: 'users/:name/edit', element: <RequireRole role="admin"><UserFormPage /></RequireRole> },
   { path: '*', element: <NotFound /> },
 ]
 
