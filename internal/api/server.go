@@ -43,6 +43,7 @@ type Server struct {
 	mux  *http.ServeMux
 
 	flowKey []byte
+	codes   *codeStore
 }
 
 func New(cfg Config) (*Server, error) {
@@ -59,9 +60,10 @@ func New(cfg Config) (*Server, error) {
 		cfg.Log = logr.Discard()
 	}
 	s := &Server{
-		cfg:  cfg,
-		auth: &auth.Authenticator{Reader: cfg.Client, Sessions: cfg.Sessions},
-		mux:  http.NewServeMux(),
+		cfg:   cfg,
+		auth:  &auth.Authenticator{Reader: cfg.Client, Sessions: cfg.Sessions},
+		mux:   http.NewServeMux(),
+		codes: newCodeStore(),
 	}
 	s.flowKey = make([]byte, 32)
 	if _, err := rand.Read(s.flowKey); err != nil {
@@ -88,6 +90,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /logout", s.handleLogoutForm)
 	s.mux.HandleFunc("GET /auth/oidc/start", s.handleOIDCStart)
 	s.mux.HandleFunc("GET /auth/oidc/callback", s.handleOIDCCallback)
+	s.mux.HandleFunc("GET /cli/login", s.handleCLILogin)
+	s.mux.HandleFunc("POST /api/v1/cli/exchange", s.handleCLIExchange)
+	s.mux.HandleFunc("POST /api/v1/certificates", s.authenticated(s.handleCertificate))
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}
