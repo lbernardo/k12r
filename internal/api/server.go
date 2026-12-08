@@ -3,7 +3,7 @@
 package api
 
 import (
-	"crypto/rand"
+	"crypto/cipher"
 	"errors"
 	"fmt"
 	"net/http"
@@ -42,8 +42,8 @@ type Server struct {
 	auth *auth.Authenticator
 	mux  *http.ServeMux
 
-	flowKey []byte
-	codes   *codeStore
+	aead  cipher.AEAD
+	codes *codeStore
 }
 
 func New(cfg Config) (*Server, error) {
@@ -65,10 +65,11 @@ func New(cfg Config) (*Server, error) {
 		mux:   http.NewServeMux(),
 		codes: newCodeStore(),
 	}
-	s.flowKey = make([]byte, 32)
-	if _, err := rand.Read(s.flowKey); err != nil {
-		return nil, fmt.Errorf("generate OIDC state key: %w", err)
+	aead, err := newAEAD()
+	if err != nil {
+		return nil, fmt.Errorf("create state cipher: %w", err)
 	}
+	s.aead = aead
 	s.routes()
 	return s, nil
 }

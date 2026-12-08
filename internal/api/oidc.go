@@ -2,14 +2,9 @@ package api
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"golang.org/x/oauth2"
@@ -23,49 +18,15 @@ import (
 const (
 	oidcFlowCookie = "k12r_oidc"
 	oidcFlowTTL    = 10 * time.Minute
+	purposeOIDC    = "oidc"
 )
 
-// oidcFlow is kept in a signed cookie between /start and /callback.
+// oidcFlow is kept in an encrypted cookie between /start and /callback.
 type oidcFlow struct {
 	State    string `json:"s"`
 	Nonce    string `json:"n"`
 	Verifier string `json:"v"`
 	Next     string `json:"x"`
-	Expires  int64  `json:"e"`
-}
-
-func (s *Server) sign(payload string) string {
-	mac := hmac.New(sha256.New, s.flowKey)
-	mac.Write([]byte(payload))
-	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-}
-
-func (s *Server) sealFlow(f oidcFlow) (string, error) {
-	raw, err := json.Marshal(f)
-	if err != nil {
-		return "", err
-	}
-	payload := base64.RawURLEncoding.EncodeToString(raw)
-	return payload + "." + s.sign(payload), nil
-}
-
-func (s *Server) openFlow(value string) (oidcFlow, error) {
-	payload, sig, ok := strings.Cut(value, ".")
-	if !ok || !hmac.Equal([]byte(sig), []byte(s.sign(payload))) {
-		return oidcFlow{}, errors.New("invalid sign-in state")
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(payload)
-	if err != nil {
-		return oidcFlow{}, err
-	}
-	var f oidcFlow
-	if err := json.Unmarshal(raw, &f); err != nil {
-		return oidcFlow{}, err
-	}
-	if s.cfg.Now().Unix() > f.Expires {
-		return oidcFlow{}, errors.New("sign-in state expired")
-	}
-	return f, nil
 }
 
 func (s *Server) setFlowCookie(w http.ResponseWriter, value string, maxAge int) {
@@ -88,9 +49,9 @@ func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 	}
 	f := oidcFlow{
 		State: state, Nonce: nonce, Verifier: oauth2.GenerateVerifier(),
-		Next: safeNext(r.URL.Query().Get("next")), Expires: s.cfg.Now().Add(oidcFlowTTL).Unix(),
+		Next: safeNext(r.URL.Query().Get("next")),
 	}
-	sealed, err := s.sealFlow(f)
+	sealed, err := s.seal(purposeOIDC, f, oidcFlowTTL)
 	if err != nil {
 		http.Error(w, "could not start sign-in", http.StatusInternalServerError)
 		return
@@ -110,8 +71,8 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		s.renderLogin(w, http.StatusBadRequest, "/", "Your sign-in session expired, try again.")
 		return
 	}
-	f, err := s.openFlow(c.Value)
-	if err != nil || q.Get("state") != f.State {
+	var f oidcFlow
+	if err := s.unseal(purposeOIDC, c.Value, &f); err != nil || q.Get("state") != f.State {
 		s.renderLogin(w, http.StatusBadRequest, "/", "Your sign-in session expired, try again.")
 		return
 	}
