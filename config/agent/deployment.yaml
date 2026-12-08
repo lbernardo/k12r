@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k12r-agent
+  labels:
+    app.kubernetes.io/name: k12r-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: k12r-agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: k12r-agent
+    spec:
+      serviceAccountName: k12r-agent
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: agent
+        image: k12r:dev
+        command: ["/k12r"]
+        args: ["agent"]
+        env:
+        - name: K12R_CLUSTER
+          valueFrom:
+            secretKeyRef: {name: k12r-agent, key: cluster}
+        - name: K12R_MANAGER_ADDRESS
+          valueFrom:
+            secretKeyRef: {name: k12r-agent, key: manager-address}
+        - name: K12R_AGENT_TOKEN
+          valueFrom:
+            secretKeyRef: {name: k12r-agent, key: token}
+        volumeMounts:
+        - name: ca
+          mountPath: /etc/k12r
+          readOnly: true
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {memory: 128Mi}
+      volumes:
+      - name: ca
+        secret:
+          secretName: k12r-agent
+          items:
+          - key: ca.crt
+            path: ca.crt

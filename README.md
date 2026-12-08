@@ -37,6 +37,24 @@ kubectl patch accessrequests.k12r.io alice-prod-view --subresource=status --type
   -p '{"status":{"state":"Approved","reviewedBy":"bob"}}'
 ```
 
+### Conectar um cluster de destino (agente)
+
+O manager abre o túnel em `:7443` e cria a CA no Secret `k12r-ca` no primeiro boot.
+Para cada `Cluster`, o token do agente fica em `k12r-system/<cluster>-agent-token`.
+
+Rodando o agente localmente contra outro cluster (ex.: um segundo kind):
+
+```bash
+kubectl -n k12r-system get secret k12r-ca -o jsonpath='{.data.tls\.crt}' | base64 -d > /tmp/k12r-ca.crt
+export K12R_AGENT_TOKEN=$(kubectl -n k12r-system get secret dev-br-agent-token -o jsonpath='{.data.token}' | base64 -d)
+KUBECONFIG=/tmp/target.kubeconfig go run ./cmd/k12r agent \
+  --manager-address localhost:7443 --cluster dev-br --ca-file /tmp/k12r-ca.crt
+```
+
+Dentro do cluster: crie o Secret `k12r-agent` (chaves `cluster`, `manager-address`, `token`, `ca.crt`)
+em `k12r-system` e aplique `kubectl apply -k config/agent`. O agente precisa de `escalate`/`bind`
+em objetos RBAC, mas só cria, altera ou remove objetos com a label `k12r.io/managed=true`.
+
 Testes: `make test` (envtest + Docker para o Postgres).
 
 ## Licença
