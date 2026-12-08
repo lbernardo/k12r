@@ -3,7 +3,9 @@
 package api
 
 import (
+	"crypto/rand"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"time"
@@ -27,6 +29,7 @@ type Config struct {
 	ServerCA    []byte
 	ExternalURL *url.URL
 	CertTTL     time.Duration // default 8h
+	OIDC        *auth.OIDC    // nil disables single sign-on
 	Audit       audit.Recorder
 	Proxy       http.Handler // mounted on /k8s/
 	Now         func() time.Time
@@ -38,6 +41,8 @@ type Server struct {
 	cfg  Config
 	auth *auth.Authenticator
 	mux  *http.ServeMux
+
+	flowKey []byte
 }
 
 func New(cfg Config) (*Server, error) {
@@ -58,6 +63,10 @@ func New(cfg Config) (*Server, error) {
 		auth: &auth.Authenticator{Reader: cfg.Client, Sessions: cfg.Sessions},
 		mux:  http.NewServeMux(),
 	}
+	s.flowKey = make([]byte, 32)
+	if _, err := rand.Read(s.flowKey); err != nil {
+		return nil, fmt.Errorf("generate OIDC state key: %w", err)
+	}
 	s.routes()
 	return s, nil
 }
@@ -77,6 +86,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /login", s.handleLoginPage)
 	s.mux.HandleFunc("POST /login", s.handleLogin)
 	s.mux.HandleFunc("POST /logout", s.handleLogoutForm)
+	s.mux.HandleFunc("GET /auth/oidc/start", s.handleOIDCStart)
+	s.mux.HandleFunc("GET /auth/oidc/callback", s.handleOIDCCallback)
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}

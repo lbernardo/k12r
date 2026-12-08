@@ -35,7 +35,7 @@ type homePage struct {
 	Server      string
 }
 
-func (s *Server) oidcEnabled() bool { return false }
+func (s *Server) oidcEnabled() bool { return s.cfg.OIDC != nil }
 
 func (s *Server) render(w http.ResponseWriter, status int, name string, data any) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
