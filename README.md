@@ -55,6 +55,39 @@ Dentro do cluster: crie o Secret `k12r-agent` (chaves `cluster`, `manager-addres
 em `k12r-system` e aplique `kubectl apply -k config/agent`. O agente precisa de `escalate`/`bind`
 em objetos RBAC, mas só cria, altera ou remove objetos com a label `k12r.io/managed=true`.
 
+### Acesso de usuários (login, kubectl e audit)
+
+No primeiro boot o manager cria o usuário `admin` e guarda a senha em `k12r-system/k12r-initial-admin`:
+
+```bash
+kubectl -n k12r-system get secret k12r-initial-admin -o jsonpath='{.data.password}' | base64 -d
+```
+
+O manager serve HTTPS em `:8443` (`--listen-address`) com um certificado da CA do k12r para
+`--server-hostnames`; em produção use `--tls-cert-file`/`--tls-key-file` e `--external-url`.
+
+```bash
+k12r login --server https://localhost:8443 --ca-file /tmp/k12r-ca.crt   # abre o browser
+k12r clusters                       # clusters a que você tem acesso
+k12r use dev-br                     # cria o contexto k12r-dev-br no kubeconfig e troca para ele
+kubectl get pods -n team-a
+k12r passwd                         # troca a sua senha local
+k12r admin set-password alice       # admin define a senha de outro usuário local
+k12r logout
+```
+
+O certificado client vale `--cert-ttl` (8h); rode `k12r login` de novo para renová-lo (o
+kubeconfig não muda). O k12r encaminha as requisições ao cluster como `k12r:<usuário>` /
+`k12r:<grupo>` via impersonation; o RBAC continua sendo avaliado pelo apiserver do cluster de
+destino.
+
+SSO: `--oidc-issuer-url`, `--oidc-client-id` e `K12R_OIDC_CLIENT_SECRET`; callback em
+`<external-url>/auth/oidc/callback`. Grupos do IdP (claim `--oidc-groups-claim`) entram via
+`Group.spec.oidcGroups`.
+
+Audit: tabela `audit_events` no Postgres, retida por `--audit-retention` (90 dias). Por padrão o
+proxy continua funcionando se o audit falhar; `--audit-fail-closed` faz ele responder 503.
+
 Testes: `make test` (envtest + Docker para o Postgres).
 
 ## Licença
