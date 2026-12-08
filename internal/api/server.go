@@ -1,0 +1,79 @@
+// Package api serves the k12r HTTP endpoints: login pages, the REST API under
+// /api/v1 and, mounted from package proxy, the kube proxy under /k8s/.
+package api
+
+import (
+	"errors"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/go-logr/logr"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	"github.com/k12r/k12r/internal/audit"
+	"github.com/k12r/k12r/internal/auth"
+	"github.com/k12r/k12r/internal/pki"
+)
+
+// Config wires the HTTP server.
+type Config struct {
+	Client      client.Client
+	Credentials *auth.Credentials
+	Sessions    auth.SessionStore
+	CA          *pki.CA
+	// ServerCA verifies the manager's TLS certificate; it goes into kubeconfigs.
+	// Empty when the server certificate is publicly trusted.
+	ServerCA    []byte
+	ExternalURL *url.URL
+	CertTTL     time.Duration // default 8h
+	Audit       audit.Recorder
+	Proxy       http.Handler // mounted on /k8s/
+	Now         func() time.Time
+	Log         logr.Logger
+}
+
+// Server is the manager's HTTP handler.
+type Server struct {
+	cfg  Config
+	auth *auth.Authenticator
+	mux  *http.ServeMux
+}
+
+func New(cfg Config) (*Server, error) {
+	if cfg.Client == nil || cfg.Credentials == nil || cfg.Sessions == nil || cfg.CA == nil || cfg.ExternalURL == nil || cfg.Audit == nil {
+		return nil, errors.New("api: Client, Credentials, Sessions, CA, ExternalURL and Audit are required")
+	}
+	if cfg.CertTTL <= 0 {
+		cfg.CertTTL = 8 * time.Hour
+	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.Log.GetSink() == nil {
+		cfg.Log = logr.Discard()
+	}
+	s := &Server{
+		cfg:  cfg,
+		auth: &auth.Authenticator{Reader: cfg.Client, Sessions: cfg.Sessions},
+		mux:  http.NewServeMux(),
+	}
+	s.routes()
+	return s, nil
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	s.mux.ServeHTTP(w, r)
+}
+
+func (s *Server) routes() {
+	s.mux.HandleFunc("GET /ca.crt", s.handleCA)
+	s.mux.HandleFunc("GET /api/v1/me", s.authenticated(s.handleMe))
+	s.mux.HandleFunc("GET /api/v1/clusters", s.authenticated(s.handleClusters))
+	s.mux.HandleFunc("POST /api/v1/auth/logout", s.authenticated(s.handleLogout))
+	s.mux.HandleFunc("PUT /api/v1/users/{name}/password", s.authenticated(s.handlePassword))
+	if s.cfg.Proxy != nil {
+		s.mux.Handle("/k8s/", s.cfg.Proxy)
+	}
+}
