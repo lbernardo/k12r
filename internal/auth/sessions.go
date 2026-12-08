@@ -24,11 +24,28 @@ type Session struct {
 	ExpiresAt time.Time
 }
 
+// SessionInfo describes a stored session without its token.
+type SessionInfo struct {
+	ID         string
+	Username   string
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	LastSeenAt time.Time
+	SourceIP   string
+	UserAgent  string
+}
+
 // SessionStore keeps browser sessions; tokens are opaque bearer secrets.
 type SessionStore interface {
 	Create(ctx context.Context, username, sourceIP, userAgent string) (token string, s Session, err error)
 	Lookup(ctx context.Context, token string) (Session, error)
 	Delete(ctx context.Context, token string) error
+	// List returns the user's unexpired sessions, newest first.
+	List(ctx context.Context, username string) ([]SessionInfo, error)
+	// DeleteByID deletes one of the user's sessions; false when there is none.
+	DeleteByID(ctx context.Context, username, id string) (bool, error)
+	// DeleteUser deletes every session of the user.
+	DeleteUser(ctx context.Context, username string) (int64, error)
 }
 
 // NewToken returns 32 random bytes, base64url-encoded.
@@ -40,7 +57,8 @@ func NewToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-func sessionID(token string) string {
+// SessionID is the public identifier of a session: the SHA-256 of its token.
+func SessionID(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
 }
@@ -79,7 +97,7 @@ func (s *PGSessions) Create(ctx context.Context, username, sourceIP, userAgent s
 	_, err = s.Pool.Exec(ctx,
 		`INSERT INTO sessions (id, username, created_at, expires_at, last_seen_at, source_ip, user_agent)
 		 VALUES ($1, $2, $3, $4, $3, $5, $6)`,
-		sessionID(token), username, now, sess.ExpiresAt, sourceIP, userAgent)
+		SessionID(token), username, now, sess.ExpiresAt, sourceIP, userAgent)
 	if err != nil {
 		return "", Session{}, fmt.Errorf("create session: %w", err)
 	}
@@ -88,7 +106,7 @@ func (s *PGSessions) Create(ctx context.Context, username, sourceIP, userAgent s
 
 func (s *PGSessions) Lookup(ctx context.Context, token string) (Session, error) {
 	now := s.now()
-	id := sessionID(token)
+	id := SessionID(token)
 	var sess Session
 	err := s.Pool.QueryRow(ctx,
 		`SELECT username, expires_at FROM sessions WHERE id = $1 AND expires_at > $2`, id, now).
@@ -104,10 +122,45 @@ func (s *PGSessions) Lookup(ctx context.Context, token string) (Session, error) 
 }
 
 func (s *PGSessions) Delete(ctx context.Context, token string) error {
-	if _, err := s.Pool.Exec(ctx, `DELETE FROM sessions WHERE id = $1`, sessionID(token)); err != nil {
+	if _, err := s.Pool.Exec(ctx, `DELETE FROM sessions WHERE id = $1`, SessionID(token)); err != nil {
 		return fmt.Errorf("delete session: %w", err)
 	}
 	return nil
+}
+
+func (s *PGSessions) List(ctx context.Context, username string) ([]SessionInfo, error) {
+	rows, err := s.Pool.Query(ctx,
+		`SELECT id, username, created_at, expires_at, last_seen_at, source_ip, user_agent
+		 FROM sessions WHERE username = $1 AND expires_at > $2 ORDER BY created_at DESC, id`,
+		username, s.now())
+	if err != nil {
+		return nil, fmt.Errorf("list sessions: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (SessionInfo, error) {
+		var i SessionInfo
+		err := row.Scan(&i.ID, &i.Username, &i.CreatedAt, &i.ExpiresAt, &i.LastSeenAt, &i.SourceIP, &i.UserAgent)
+		return i, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list sessions: %w", err)
+	}
+	return out, nil
+}
+
+func (s *PGSessions) DeleteByID(ctx context.Context, username, id string) (bool, error) {
+	tag, err := s.Pool.Exec(ctx, `DELETE FROM sessions WHERE id = $1 AND username = $2`, id, username)
+	if err != nil {
+		return false, fmt.Errorf("delete session: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+func (s *PGSessions) DeleteUser(ctx context.Context, username string) (int64, error) {
+	tag, err := s.Pool.Exec(ctx, `DELETE FROM sessions WHERE username = $1`, username)
+	if err != nil {
+		return 0, fmt.Errorf("delete sessions of %s: %w", username, err)
+	}
+	return tag.RowsAffected(), nil
 }
 
 // DeleteExpired removes expired sessions; meant for store.Janitor.
