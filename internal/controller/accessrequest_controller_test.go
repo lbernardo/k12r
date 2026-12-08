@@ -60,9 +60,32 @@ var _ = Describe("AccessRequestReconciler", func() {
 		Eventually(getAR("ar-not-req")).Should(HaveField("Message", ContainSubstring("not requestable")))
 	})
 
-	It("denies a request for an unknown user", func() {
+	It("denies a request for an unknown user once the grace period ends", func() {
 		Expect(k8sClient.Create(ctx, newAR("ar-ghost", "ghost", "ar-prod-view", time.Minute))).To(Succeed())
-		Eventually(getAR("ar-ghost")).Should(HaveField("Message", ContainSubstring(`user "ghost" not found`)))
+		Eventually(getAR("ar-ghost")).Should(And(
+			HaveField("State", BeEmpty()),
+			HaveField("Message", ContainSubstring("waiting")),
+		))
+		Eventually(getAR("ar-ghost")).Should(And(
+			HaveField("State", v1alpha1.AccessRequestDenied),
+			HaveField("Message", ContainSubstring(`user "ghost" not found`)),
+		))
+	})
+
+	It("waits for a RolePermission created after the request", func() {
+		Expect(k8sClient.Create(ctx, newAR("ar-late", "ar-alice", "ar-late-view", time.Minute))).To(Succeed())
+		Eventually(getAR("ar-late")).Should(HaveField("Message", ContainSubstring(`rolePermission "ar-late-view" not found`)))
+		Expect(k8sClient.Create(ctx, &v1alpha1.RolePermission{
+			ObjectMeta: metav1.ObjectMeta{Name: "ar-late-view"},
+			Spec: v1alpha1.RolePermissionSpec{
+				Clusters: v1alpha1.ClusterSelection{Names: []string{"ar-prod"}}, Namespaces: []string{"*"}, ClusterRoleRef: "view",
+				Requestable: true, MaxRequestDuration: &metav1.Duration{Duration: time.Hour},
+			},
+		})).To(Succeed())
+		Eventually(getAR("ar-late")).Should(And(
+			HaveField("State", v1alpha1.AccessRequestPending),
+			HaveField("Message", BeEmpty()),
+		))
 	})
 
 	It("sets expiresAt on approval and expires the request", func() {

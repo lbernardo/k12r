@@ -17,6 +17,8 @@ type Options struct {
 	Namespace string
 	// Now returns the current time; defaults to time.Now.
 	Now func() time.Time
+	// MissingReferenceGrace overrides DefaultMissingReferenceGrace when > 0.
+	MissingReferenceGrace time.Duration
 	// Publisher receives the desired RBAC state of each target cluster.
 	Publisher RBACPublisher
 }
@@ -40,7 +42,11 @@ func Setup(mgr ctrl.Manager, o Options) error {
 	if now == nil {
 		now = time.Now
 	}
-	if err := (&AccessRequestReconciler{Client: mgr.GetClient(), Now: now}).SetupWithManager(mgr); err != nil {
+	grace := o.MissingReferenceGrace
+	if grace <= 0 {
+		grace = DefaultMissingReferenceGrace
+	}
+	if err := (&AccessRequestReconciler{Client: mgr.GetClient(), Now: now, MissingReferenceGrace: grace}).SetupWithManager(mgr); err != nil {
 		return fmt.Errorf("setup accessrequest controller: %w", err)
 	}
 	if err := (&AccessReconciler{Client: mgr.GetClient(), Publisher: o.Publisher, Now: now}).SetupWithManager(mgr); err != nil {

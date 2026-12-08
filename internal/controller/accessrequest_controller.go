@@ -15,10 +15,19 @@ import (
 	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
 )
 
+// DefaultMissingReferenceGrace is how long a new AccessRequest waits for its User
+// or RolePermission to appear before being denied. It absorbs apply-order races
+// (e.g. kubectl apply -k or GitOps creating the request before its references).
+const DefaultMissingReferenceGrace = time.Minute
+
+// missingRefRetry is how often a request waiting for a reference is re-checked.
+const missingRefRetry = 2 * time.Second
+
 // AccessRequestReconciler validates new requests and expires approved ones.
 type AccessRequestReconciler struct {
 	client.Client
-	Now func() time.Time
+	Now                   func() time.Time
+	MissingReferenceGrace time.Duration
 }
 
 // +kubebuilder:rbac:groups=k12r.io,resources=accessrequests,verbs=get;list;watch
@@ -36,15 +45,20 @@ func (r *AccessRequestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 
 	switch ar.Status.State {
 	case "":
-		msg, err := r.validate(ctx, &ar)
+		msg, missingRef, err := r.validate(ctx, &ar)
 		if err != nil {
 			return ctrl.Result{}, err
 		}
-		if msg != "" {
+		switch {
+		case missingRef && now.Sub(ar.CreationTimestamp.Time) < r.MissingReferenceGrace:
+			ar.Status.Message = "waiting: " + msg
+			result.RequeueAfter = missingRefRetry
+		case msg != "":
 			ar.Status.State = v1alpha1.AccessRequestDenied
 			ar.Status.Message = msg
-		} else {
+		default:
 			ar.Status.State = v1alpha1.AccessRequestPending
+			ar.Status.Message = ""
 		}
 	case v1alpha1.AccessRequestApproved:
 		if ar.Status.ExpiresAt == nil {
@@ -72,35 +86,36 @@ func (r *AccessRequestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 	return result, nil
 }
 
-// validate returns a human-readable denial reason, or "" when the request is valid.
-func (r *AccessRequestReconciler) validate(ctx context.Context, ar *v1alpha1.AccessRequest) (string, error) {
+// validate returns a human-readable denial reason ("" when the request is valid) and
+// whether the reason is a referenced object that does not exist (yet).
+func (r *AccessRequestReconciler) validate(ctx context.Context, ar *v1alpha1.AccessRequest) (string, bool, error) {
 	if ar.Spec.Duration.Duration <= 0 {
-		return "duration must be positive", nil
+		return "duration must be positive", false, nil
 	}
 	var rp v1alpha1.RolePermission
 	if err := r.Get(ctx, types.NamespacedName{Name: ar.Spec.RolePermission}, &rp); err != nil {
 		if apierrors.IsNotFound(err) {
-			return fmt.Sprintf("rolePermission %q not found", ar.Spec.RolePermission), nil
+			return fmt.Sprintf("rolePermission %q not found", ar.Spec.RolePermission), true, nil
 		}
-		return "", fmt.Errorf("get rolePermission: %w", err)
+		return "", false, fmt.Errorf("get rolePermission: %w", err)
 	}
 	if !rp.Spec.Requestable {
-		return fmt.Sprintf("rolePermission %q is not requestable", rp.Name), nil
+		return fmt.Sprintf("rolePermission %q is not requestable", rp.Name), false, nil
 	}
 	if rp.Spec.MaxRequestDuration != nil && ar.Spec.Duration.Duration > rp.Spec.MaxRequestDuration.Duration {
-		return fmt.Sprintf("requested duration %s exceeds maximum %s", ar.Spec.Duration.Duration, rp.Spec.MaxRequestDuration.Duration), nil
+		return fmt.Sprintf("requested duration %s exceeds maximum %s", ar.Spec.Duration.Duration, rp.Spec.MaxRequestDuration.Duration), false, nil
 	}
 	var u v1alpha1.User
 	if err := r.Get(ctx, types.NamespacedName{Name: ar.Spec.User}, &u); err != nil {
 		if apierrors.IsNotFound(err) {
-			return fmt.Sprintf("user %q not found", ar.Spec.User), nil
+			return fmt.Sprintf("user %q not found", ar.Spec.User), true, nil
 		}
-		return "", fmt.Errorf("get user: %w", err)
+		return "", false, fmt.Errorf("get user: %w", err)
 	}
 	if u.Spec.Disabled {
-		return fmt.Sprintf("user %q is disabled", u.Name), nil
+		return fmt.Sprintf("user %q is disabled", u.Name), false, nil
 	}
-	return "", nil
+	return "", false, nil
 }
 
 func (r *AccessRequestReconciler) SetupWithManager(mgr ctrl.Manager) error {

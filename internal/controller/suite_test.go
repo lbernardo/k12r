@@ -80,7 +80,7 @@ var _ = AfterSuite(func() {
 // testOptions is extended as reconcilers gain dependencies.
 func testOptions() Options {
 	publisher = NewMemoryPublisher()
-	return Options{Namespace: testNamespace, Publisher: publisher}
+	return Options{Namespace: testNamespace, Publisher: publisher, MissingReferenceGrace: 3 * time.Second}
 }
 
 // createIgnoreExists creates obj, tolerating objects shared between specs.
