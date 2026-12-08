@@ -7,6 +7,9 @@ import { OverviewPage } from '@/features/overview/OverviewPage'
 import { GroupDetailPage } from '@/features/groups/GroupDetailPage'
 import { GroupFormPage } from '@/features/groups/GroupFormPage'
 import { GroupsPage } from '@/features/groups/GroupsPage'
+import { PermissionDetailPage } from '@/features/permissions/PermissionDetailPage'
+import { PermissionFormPage } from '@/features/permissions/PermissionFormPage'
+import { PermissionsPage } from '@/features/permissions/PermissionsPage'
 import { UserDetailPage } from '@/features/users/UserDetailPage'
 import { UserFormPage } from '@/features/users/UserFormPage'
 import { UsersPage } from '@/features/users/UsersPage'
@@ -29,6 +32,10 @@ export const appRoutes: RouteObject[] = [
   { path: 'groups/new', element: <RequireRole role="admin"><GroupFormPage /></RequireRole> },
   { path: 'groups/:name', element: <RequireRole role="reader"><GroupDetailPage /></RequireRole> },
   { path: 'groups/:name/edit', element: <RequireRole role="admin"><GroupFormPage /></RequireRole> },
+  { path: 'permissions', element: <RequireRole role="reader"><PermissionsPage /></RequireRole> },
+  { path: 'permissions/new', element: <RequireRole role="admin"><PermissionFormPage /></RequireRole> },
+  { path: 'permissions/:name', element: <RequireRole role="reader"><PermissionDetailPage /></RequireRole> },
+  { path: 'permissions/:name/edit', element: <RequireRole role="admin"><PermissionFormPage /></RequireRole> },
   { path: '*', element: <NotFound /> },
 ]
 
