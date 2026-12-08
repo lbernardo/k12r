@@ -105,10 +105,6 @@ web-test: web-install ## Typecheck and unit test the web console.
 web-dev: ## Run the web console dev server against https://localhost:8443.
 	cd $(WEB_DIR) && yarn dev
 
-.PHONY: web-e2e
-web-e2e: web-build ## Run the Playwright smoke tests of the web console.
-	cd $(WEB_DIR) && yarn e2e
-
 # If you wish to build the manager image targeting other platforms you can use the --platform flag.
 # (i.e. docker build --platform linux/arm64). However, you must enable docker buildKit for it.
 # More info: https://docs.docker.com/develop/develop-images/build_enhancements/
