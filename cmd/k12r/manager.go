@@ -1,16 +1,19 @@
 package main
 
 import (
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/spf13/cobra"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
@@ -18,7 +21,10 @@ import (
 
 	k12rv1alpha1 "github.com/k12r/k12r/api/v1alpha1"
 	"github.com/k12r/k12r/internal/controller"
+	"github.com/k12r/k12r/internal/fleet"
+	"github.com/k12r/k12r/internal/pki"
 	"github.com/k12r/k12r/internal/store"
+	"github.com/k12r/k12r/internal/tunnel"
 )
 
 type managerOptions struct {
@@ -28,6 +34,8 @@ type managerOptions struct {
 	enableLeaderElection bool
 	namespace            string
 	databaseURL          string
+	tunnelAddr           string
+	tunnelHostnames      []string
 	zap                  zap.Options
 }
 
@@ -54,6 +62,8 @@ func newManagerCommand() *cobra.Command {
 	f.BoolVar(&o.enableLeaderElection, "leader-elect", false, "Enable leader election for controllers")
 	f.StringVar(&o.namespace, "namespace", envOr("POD_NAMESPACE", "k12r-system"), "Namespace holding k12r secrets")
 	f.StringVar(&o.databaseURL, "database-url", os.Getenv("K12R_DATABASE_URL"), "PostgreSQL DSN (env K12R_DATABASE_URL)")
+	f.StringVar(&o.tunnelAddr, "tunnel-bind-address", ":7443", "Address where agents open their tunnels")
+	f.StringSliceVar(&o.tunnelHostnames, "tunnel-hostnames", []string{"localhost", "127.0.0.1"}, "DNS names / IPs placed in the tunnel server certificate")
 	gfs := flag.NewFlagSet("zap", flag.ExitOnError)
 	o.zap.BindFlags(gfs)
 	f.AddGoFlagSet(gfs)
@@ -95,8 +105,36 @@ func runManager(o managerOptions) error {
 	if err != nil {
 		return fmt.Errorf("create manager: %w", err)
 	}
-	// Phase 1: desired RBAC is kept in memory; Phase 2 replaces this with the agent tunnel.
-	if err := controller.Setup(mgr, controller.Options{Namespace: o.namespace, Publisher: controller.NewMemoryPublisher()}); err != nil {
+	setupClient, err := client.New(mgr.GetConfig(), client.Options{Scheme: scheme})
+	if err != nil {
+		return fmt.Errorf("create setup client: %w", err)
+	}
+	ca, err := pki.EnsureCA(ctx, setupClient, o.namespace, time.Now())
+	if err != nil {
+		return fmt.Errorf("ensure CA: %w", err)
+	}
+	tunnelCert, err := ca.IssueServerCert(o.tunnelHostnames, 365*24*time.Hour, time.Now())
+	if err != nil {
+		return fmt.Errorf("issue tunnel certificate: %w", err)
+	}
+
+	registry := tunnel.NewRegistry()
+	fl := fleet.New(mgr.GetClient(), registry, fleet.Options{Log: ctrl.Log.WithName("fleet")})
+	registry.SetHooks(fl.OnConnect, fl.OnDisconnect)
+	if err := mgr.Add(fl); err != nil {
+		return fmt.Errorf("add fleet: %w", err)
+	}
+	if err := mgr.Add(&tunnel.Server{
+		Addr:     o.tunnelAddr,
+		TLS:      &tls.Config{Certificates: []tls.Certificate{tunnelCert}, MinVersion: tls.VersionTLS13},
+		Auth:     fleet.SecretAuthenticator{Reader: mgr.GetClient(), Namespace: o.namespace},
+		Registry: registry,
+		Log:      ctrl.Log.WithName("tunnel"),
+	}); err != nil {
+		return fmt.Errorf("add tunnel server: %w", err)
+	}
+
+	if err := controller.Setup(mgr, controller.Options{Namespace: o.namespace, Publisher: fl}); err != nil {
 		return err
 	}
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
