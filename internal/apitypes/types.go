@@ -157,3 +157,19 @@ type Session struct {
 type SessionList struct {
 	Items []Session `json:"items"`
 }
+
+// PreviewGrant is a grant the previewed RolePermission would produce.
+type PreviewGrant struct {
+	User      string     `json:"user"`
+	Cluster   string     `json:"cluster"`
+	Source    string     `json:"source"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+}
+
+// RolePermissionPreview shows what a RolePermission would do if saved:
+// matched clusters, who gets it, and the RBAC objects per cluster.
+type RolePermissionPreview struct {
+	MatchedClusters []string         `json:"matchedClusters"`
+	Grants          []PreviewGrant   `json:"grants"`
+	Objects         map[string][]any `json:"objects"`
+}
