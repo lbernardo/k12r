@@ -22,6 +22,9 @@ const (
 	TypeMFAEnabled        = "auth.mfa_enabled"
 	TypeMFADisabled       = "auth.mfa_disabled"
 	TypeSessionsRevoked   = "auth.sessions_revoked"
+	TypeCRDCreate         = "crd.create"
+	TypeCRDUpdate         = "crd.update"
+	TypeCRDDelete         = "crd.delete"
 )
 
 // Event is one audit record (table audit_events).

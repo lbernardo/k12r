@@ -19,9 +19,6 @@ rules:
   - k12r.io
   resources:
   - accessrequests
-  - clusters
-  - groups
-  - rolepermissions
   verbs:
   - get
   - list
@@ -40,9 +37,15 @@ rules:
 - apiGroups:
   - k12r.io
   resources:
+  - clusters
+  - groups
+  - rolepermissions
   - users
   verbs:
   - create
+  - delete
   - get
   - list
+  - patch
+  - update
   - watch

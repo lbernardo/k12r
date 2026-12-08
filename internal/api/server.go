@@ -114,6 +114,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /cli/login", s.handleCLILogin)
 	s.mux.HandleFunc("POST /api/v1/cli/exchange", s.handleCLIExchange)
 	s.mux.HandleFunc("POST /api/v1/certificates", s.authenticated(s.handleCertificate))
+	s.registerKind(groupKind(), true)
+	s.registerKind(rolePermissionKind(), true)
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}
