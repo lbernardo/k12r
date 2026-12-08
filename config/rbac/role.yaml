@@ -12,6 +12,8 @@ rules:
   - create
   - get
   - list
+  - patch
+  - update
   - watch
 - apiGroups:
   - k12r.io
@@ -20,7 +22,6 @@ rules:
   - clusters
   - groups
   - rolepermissions
-  - users
   verbs:
   - get
   - list
@@ -36,3 +37,12 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - k12r.io
+  resources:
+  - users
+  verbs:
+  - create
+  - get
+  - list
+  - watch

@@ -69,6 +69,8 @@ spec:
             secretKeyRef:
               name: k12r-database
               key: url
+        - name: K12R_EXTERNAL_URL
+          value: https://localhost:8443
         - name: POD_NAMESPACE
           valueFrom:
             fieldRef:
@@ -76,6 +78,12 @@ spec:
         ports:
         - containerPort: 8081
           name: health
+          protocol: TCP
+        - containerPort: 8443
+          name: https
+          protocol: TCP
+        - containerPort: 7443
+          name: tunnel
           protocol: TCP
         securityContext:
           readOnlyRootFilesystem: true

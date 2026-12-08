@@ -96,17 +96,17 @@ func Login(ctx context.Context, opts LoginOptions) (Config, error) {
 		}
 	})}
 	go func() { _ = srv.Serve(lis) }()
-	defer srv.Close()
+	defer func() { _ = srv.Close() }()
 
 	port := lis.Addr().(*net.TCPAddr).Port
 	loginURL := base.JoinPath("cli/login")
 	loginURL.RawQuery = url.Values{
 		"port": {strconv.Itoa(port)}, "challenge": {oauth2.S256ChallengeFromVerifier(verifier)}, "state": {state},
 	}.Encode()
-	fmt.Fprintf(opts.Out, "Open this URL to sign in:\n\n  %s\n\n", loginURL)
+	_, _ = fmt.Fprintf(opts.Out, "Open this URL to sign in:\n\n  %s\n\n", loginURL)
 	if opts.OpenBrowser != nil {
 		if err := opts.OpenBrowser(loginURL.String()); err != nil {
-			fmt.Fprintf(opts.Out, "Could not open a browser (%v); open the URL manually.\n", err)
+			_, _ = fmt.Fprintf(opts.Out, "Could not open a browser (%v); open the URL manually.\n", err)
 		}
 	}
 
@@ -136,10 +136,10 @@ func Login(ctx context.Context, opts LoginOptions) (Config, error) {
 		return Config{}, err
 	}
 	p := opts.Paths
-	if err := writeFile(p.Key(), pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}), 0o600); err != nil {
+	if err := writeFile(p.Key(), pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})); err != nil {
 		return Config{}, err
 	}
-	if err := writeFile(p.Cert(), []byte(cert.Certificate), 0o600); err != nil {
+	if err := writeFile(p.Cert(), []byte(cert.Certificate)); err != nil {
 		return Config{}, err
 	}
 	serverCA := []byte(cert.ServerCA)
@@ -149,7 +149,7 @@ func Login(ctx context.Context, opts LoginOptions) (Config, error) {
 		}
 	}
 	if len(serverCA) > 0 {
-		if err := writeFile(p.ServerCA(), serverCA, 0o600); err != nil {
+		if err := writeFile(p.ServerCA(), serverCA); err != nil {
 			return Config{}, err
 		}
 	} else {

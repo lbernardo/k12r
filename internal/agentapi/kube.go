@@ -15,7 +15,7 @@ func IsUpgrade(h http.Header) bool {
 		return false
 	}
 	for _, v := range h.Values("Connection") {
-		for _, token := range strings.Split(v, ",") {
+		for token := range strings.SplitSeq(v, ",") {
 			if strings.EqualFold(strings.TrimSpace(token), "upgrade") {
 				return true
 			}

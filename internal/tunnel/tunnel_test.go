@@ -88,8 +88,7 @@ func pong() http.Handler {
 }
 
 func TestAgentHandlerIsReachableThroughTunnel(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	e := startServer(t, ctx)
 	go func() { _ = tunnel.Serve(ctx, e.client, pong(), logr.Discard()) }()
 
@@ -114,8 +113,7 @@ func TestAgentHandlerIsReachableThroughTunnel(t *testing.T) {
 }
 
 func TestDialRejectsInvalidToken(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	e := startServer(t, ctx)
 	cfg := e.client
 	cfg.Token = "wrong"
@@ -129,8 +127,7 @@ func TestDialRejectsInvalidToken(t *testing.T) {
 }
 
 func TestHooksAndReconnect(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	e := startServer(t, ctx)
 	connected := make(chan string, 4)
 	disconnected := make(chan string, 4)
@@ -157,8 +154,7 @@ func TestHooksAndReconnect(t *testing.T) {
 	expect(connected, "reconnect")
 }
 func TestTransportOnlyForConnectedClusters(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	e := startServer(t, ctx)
 	if _, ok := e.registry.Transport("dev"); ok {
 		t.Fatal("transport for a disconnected cluster")

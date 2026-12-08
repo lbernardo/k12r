@@ -26,7 +26,7 @@ func NewKubeProxy(cfg *rest.Config) (http.Handler, error) {
 	// HTTP/2 cannot carry protocol upgrades: exec, attach and port-forward go
 	// through an HTTP/1.1-only transport.
 	h1 := rest.CopyConfig(cfg)
-	h1.TLSClientConfig.NextProtos = []string{"http/1.1"}
+	h1.NextProtos = []string{"http/1.1"}
 	upgrade, err := rest.TransportFor(h1)
 	if err != nil {
 		return nil, fmt.Errorf("API server upgrade transport: %w", err)

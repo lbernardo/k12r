@@ -49,7 +49,8 @@ func cliCommands() []*cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Logged in as %s; certificate valid until %s\n", cfg.Username, cfg.ExpiresAt.Local().Format("2006-01-02 15:04"))
+			expires := cfg.ExpiresAt.Local().Format("2006-01-02 15:04")
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Logged in as %s; certificate valid until %s\n", cfg.Username, expires)
 			return nil
 		},
 	}
@@ -70,9 +71,9 @@ func cliCommands() []*cobra.Command {
 				return err
 			}
 			tw := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
-			fmt.Fprintln(tw, "NAME\tSTATUS\tDISPLAY NAME")
+			_, _ = fmt.Fprintln(tw, "NAME\tSTATUS\tDISPLAY NAME")
 			for _, c := range items {
-				fmt.Fprintf(tw, "%s\t%s\t%s\n", c.Name, c.Phase, c.DisplayName)
+				_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\n", c.Name, c.Phase, c.DisplayName)
 			}
 			return tw.Flush()
 		},
@@ -101,7 +102,7 @@ func cliCommands() []*cobra.Command {
 					if err != nil {
 						return err
 					}
-					fmt.Fprintf(cmd.OutOrStdout(), "Switched to context %q\n", name)
+					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Switched to context %q\n", name)
 					return nil
 				}
 			}
@@ -120,7 +121,7 @@ func cliCommands() []*cobra.Command {
 			if err := cli.Logout(p, kubeconfig); err != nil {
 				return err
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), "Logged out")
+			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "Logged out")
 			return nil
 		},
 	}
@@ -146,10 +147,11 @@ func cliCommands() []*cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := api.SetPassword(cmd.Context(), cfg.Username, apitypes.PasswordChange{Password: next, CurrentPassword: current}); err != nil {
+			change := apitypes.PasswordChange{Password: next, CurrentPassword: current}
+			if err := api.SetPassword(cmd.Context(), cfg.Username, change); err != nil {
 				return err
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), "Password changed")
+			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "Password changed")
 			return nil
 		},
 	}
@@ -170,7 +172,7 @@ func cliCommands() []*cobra.Command {
 			if err := api.SetPassword(cmd.Context(), args[0], apitypes.PasswordChange{Password: next}); err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Password set for %s\n", args[0])
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Password set for %s\n", args[0])
 			return nil
 		},
 	}
@@ -207,9 +209,9 @@ func newPrompter(in io.Reader, out io.Writer) *prompter {
 
 func (p *prompter) secret(prompt string) (string, error) {
 	if f, ok := p.in.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
-		fmt.Fprint(p.out, prompt)
+		_, _ = fmt.Fprint(p.out, prompt)
 		b, err := term.ReadPassword(int(f.Fd()))
-		fmt.Fprintln(p.out)
+		_, _ = fmt.Fprintln(p.out)
 		return string(b), err
 	}
 	if !p.lines.Scan() {

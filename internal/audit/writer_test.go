@@ -74,8 +74,7 @@ func TestWriterBatchesAndFlushesOnStop(t *testing.T) {
 func TestWriterFlushesOnInterval(t *testing.T) {
 	sink := &fakeSink{}
 	w := audit.NewWriter(sink, audit.WriterOptions{BatchSize: 100, FlushInterval: 20 * time.Millisecond})
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go func() { _ = w.Start(ctx) }()
 	w.Record(audit.Event{Type: audit.TypeLogin})
 	eventually(t, "interval flush", func() bool { return sink.total() == 1 })
@@ -93,8 +92,7 @@ func TestWriterDropsWhenBufferIsFull(t *testing.T) {
 func TestWriterHealthFollowsSinkErrors(t *testing.T) {
 	sink := &fakeSink{err: errors.New("db down")}
 	w := audit.NewWriter(sink, audit.WriterOptions{BatchSize: 1, FlushInterval: time.Hour})
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go func() { _ = w.Start(ctx) }()
 
 	w.Record(audit.Event{Type: audit.TypeLogin})

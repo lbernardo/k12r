@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net/url"
 	"os"
 	"time"
 
@@ -20,11 +21,10 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	k12rv1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	"github.com/k12r/k12r/internal/app"
+	"github.com/k12r/k12r/internal/auth"
 	"github.com/k12r/k12r/internal/controller"
-	"github.com/k12r/k12r/internal/fleet"
-	"github.com/k12r/k12r/internal/pki"
 	"github.com/k12r/k12r/internal/store"
-	"github.com/k12r/k12r/internal/tunnel"
 )
 
 type managerOptions struct {
@@ -36,6 +36,20 @@ type managerOptions struct {
 	databaseURL          string
 	tunnelAddr           string
 	tunnelHostnames      []string
+	listenAddr           string
+	externalURL          string
+	serverHostnames      []string
+	tlsCertFile          string
+	tlsKeyFile           string
+	certTTL              time.Duration
+	sessionTTL           time.Duration
+	auditRetention       time.Duration
+	auditFailClosed      bool
+	oidcIssuerURL        string
+	oidcClientID         string
+	oidcGroupsClaim      string
+	oidcAutoProvision    bool
+	oidcScopes           []string
 	zap                  zap.Options
 }
 
@@ -56,14 +70,36 @@ func newManagerCommand() *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&o.metricsAddr, "metrics-bind-address", "0", "Metrics endpoint address (:8443 for HTTPS, :8080 for HTTP, 0 disables)")
+	f.StringVar(&o.metricsAddr, "metrics-bind-address", "0",
+		"Metrics endpoint address (:8443 for HTTPS, :8080 for HTTP, 0 disables)")
 	f.StringVar(&o.probeAddr, "health-probe-bind-address", ":8081", "Health probe endpoint address")
 	f.BoolVar(&o.secureMetrics, "metrics-secure", true, "Serve metrics over HTTPS with authn/authz")
 	f.BoolVar(&o.enableLeaderElection, "leader-elect", false, "Enable leader election for controllers")
 	f.StringVar(&o.namespace, "namespace", envOr("POD_NAMESPACE", "k12r-system"), "Namespace holding k12r secrets")
-	f.StringVar(&o.databaseURL, "database-url", os.Getenv("K12R_DATABASE_URL"), "PostgreSQL DSN (env K12R_DATABASE_URL)")
+	f.StringVar(&o.databaseURL, "database-url", os.Getenv("K12R_DATABASE_URL"),
+		"PostgreSQL DSN (env K12R_DATABASE_URL)")
 	f.StringVar(&o.tunnelAddr, "tunnel-bind-address", ":7443", "Address where agents open their tunnels")
-	f.StringSliceVar(&o.tunnelHostnames, "tunnel-hostnames", []string{"localhost", "127.0.0.1"}, "DNS names / IPs placed in the tunnel server certificate")
+	f.StringSliceVar(&o.tunnelHostnames, "tunnel-hostnames", []string{"localhost", "127.0.0.1"},
+		"DNS names / IPs placed in the tunnel server certificate")
+	f.StringVar(&o.listenAddr, "listen-address", ":8443", "HTTPS address for the web UI, API and kube proxy")
+	f.StringVar(&o.externalURL, "external-url", envOr("K12R_EXTERNAL_URL", "https://localhost:8443"),
+		"URL users reach k12r at (env K12R_EXTERNAL_URL)")
+	f.StringSliceVar(&o.serverHostnames, "server-hostnames", []string{"localhost", "127.0.0.1"},
+		"DNS names / IPs placed in the CA-issued HTTPS certificate")
+	f.StringVar(&o.tlsCertFile, "tls-cert-file", "", "HTTPS certificate (PEM); default: issued by the k12r CA")
+	f.StringVar(&o.tlsKeyFile, "tls-key-file", "", "Private key for --tls-cert-file")
+	f.DurationVar(&o.certTTL, "cert-ttl", 8*time.Hour, "Lifetime of user client certificates")
+	f.DurationVar(&o.sessionTTL, "session-ttl", 12*time.Hour, "Lifetime of browser sessions")
+	f.DurationVar(&o.auditRetention, "audit-retention", 90*24*time.Hour, "How long audit events are kept")
+	f.BoolVar(&o.auditFailClosed, "audit-fail-closed", false,
+		"Refuse kube requests while audit events cannot be written")
+	f.StringVar(&o.oidcIssuerURL, "oidc-issuer-url", os.Getenv("K12R_OIDC_ISSUER_URL"),
+		"OpenID Connect issuer; empty disables SSO (env K12R_OIDC_ISSUER_URL)")
+	f.StringVar(&o.oidcClientID, "oidc-client-id", os.Getenv("K12R_OIDC_CLIENT_ID"),
+		"OIDC client ID (env K12R_OIDC_CLIENT_ID); the secret comes from K12R_OIDC_CLIENT_SECRET")
+	f.StringVar(&o.oidcGroupsClaim, "oidc-groups-claim", "groups", "ID token claim holding the user's groups")
+	f.BoolVar(&o.oidcAutoProvision, "oidc-auto-provision", true, "Create a User on the first SSO login")
+	f.StringSliceVar(&o.oidcScopes, "oidc-scopes", []string{"openid", "email", "profile"}, "OIDC scopes")
 	gfs := flag.NewFlagSet("zap", flag.ExitOnError)
 	o.zap.BindFlags(gfs)
 	f.AddGoFlagSet(gfs)
@@ -109,32 +145,44 @@ func runManager(o managerOptions) error {
 	if err != nil {
 		return fmt.Errorf("create setup client: %w", err)
 	}
-	ca, err := pki.EnsureCA(ctx, setupClient, o.namespace, time.Now())
-	if err != nil {
-		return fmt.Errorf("ensure CA: %w", err)
+	ext, err := url.Parse(o.externalURL)
+	if err != nil || ext.Scheme != "https" || ext.Host == "" {
+		return fmt.Errorf("--external-url must be an https URL, got %q", o.externalURL)
 	}
-	tunnelCert, err := ca.IssueServerCert(o.tunnelHostnames, 365*24*time.Hour, time.Now())
-	if err != nil {
-		return fmt.Errorf("issue tunnel certificate: %w", err)
+	appOpts := app.Options{
+		Namespace:       o.namespace,
+		TunnelAddr:      o.tunnelAddr,
+		TunnelHostnames: o.tunnelHostnames,
+		ListenAddr:      o.listenAddr,
+		ExternalURL:     ext,
+		ServerHostnames: o.serverHostnames,
+		CertTTL:         o.certTTL,
+		SessionTTL:      o.sessionTTL,
+		AuditRetention:  o.auditRetention,
+		AuditFailClosed: o.auditFailClosed,
+		Log:             ctrl.Log,
 	}
-
-	registry := tunnel.NewRegistry()
-	fl := fleet.New(mgr.GetClient(), registry, fleet.Options{Log: ctrl.Log.WithName("fleet")})
-	registry.SetHooks(fl.OnConnect, fl.OnDisconnect)
-	if err := mgr.Add(fl); err != nil {
-		return fmt.Errorf("add fleet: %w", err)
+	if o.tlsCertFile != "" || o.tlsKeyFile != "" {
+		cert, err := tls.LoadX509KeyPair(o.tlsCertFile, o.tlsKeyFile)
+		if err != nil {
+			return fmt.Errorf("load --tls-cert-file/--tls-key-file: %w", err)
+		}
+		appOpts.TLSCert = &cert
 	}
-	if err := mgr.Add(&tunnel.Server{
-		Addr:     o.tunnelAddr,
-		TLS:      &tls.Config{Certificates: []tls.Certificate{tunnelCert}, MinVersion: tls.VersionTLS13},
-		Auth:     fleet.SecretAuthenticator{Reader: mgr.GetClient(), Namespace: o.namespace},
-		Registry: registry,
-		Log:      ctrl.Log.WithName("tunnel"),
-	}); err != nil {
-		return fmt.Errorf("add tunnel server: %w", err)
+	if o.oidcIssuerURL != "" {
+		if o.oidcClientID == "" {
+			return errors.New("--oidc-client-id is required with --oidc-issuer-url")
+		}
+		appOpts.OIDC = &auth.OIDCConfig{
+			IssuerURL:     o.oidcIssuerURL,
+			ClientID:      o.oidcClientID,
+			ClientSecret:  os.Getenv("K12R_OIDC_CLIENT_SECRET"),
+			Scopes:        o.oidcScopes,
+			GroupsClaim:   o.oidcGroupsClaim,
+			AutoProvision: o.oidcAutoProvision,
+		}
 	}
-
-	if err := controller.Setup(mgr, controller.Options{Namespace: o.namespace, Publisher: fl}); err != nil {
+	if _, err := app.Setup(ctx, mgr, setupClient, db, appOpts); err != nil {
 		return err
 	}
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
@@ -144,6 +192,6 @@ func runManager(o managerOptions) error {
 		return fmt.Errorf("add readyz check: %w", err)
 	}
 
-	setupLog.Info("starting manager", "namespace", o.namespace)
+	setupLog.Info("Starting manager", "namespace", o.namespace, "externalURL", ext.String())
 	return mgr.Start(ctx)
 }

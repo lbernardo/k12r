@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -50,9 +51,9 @@ func (r *recorder) Record(e audit.Event) {
 func (r *recorder) last(typ string) (audit.Event, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	for i := len(r.events) - 1; i >= 0; i-- {
-		if r.events[i].Type == typ {
-			return r.events[i], true
+	for _, v := range slices.Backward(r.events) {
+		if v.Type == typ {
+			return v, true
 		}
 	}
 	return audit.Event{}, false

@@ -43,8 +43,10 @@ func newAgentCommand() *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&o.managerAddress, "manager-address", os.Getenv("K12R_MANAGER_ADDRESS"), "Tunnel endpoint of the k12r manager, host:port (env K12R_MANAGER_ADDRESS)")
-	f.StringVar(&o.cluster, "cluster", os.Getenv("K12R_CLUSTER"), "Name of this cluster's Cluster object (env K12R_CLUSTER)")
+	f.StringVar(&o.managerAddress, "manager-address", os.Getenv("K12R_MANAGER_ADDRESS"),
+		"Tunnel endpoint of the k12r manager, host:port (env K12R_MANAGER_ADDRESS)")
+	f.StringVar(&o.cluster, "cluster", os.Getenv("K12R_CLUSTER"),
+		"Name of this cluster's Cluster object (env K12R_CLUSTER)")
 	f.StringVar(&o.tokenFile, "token-file", "", "File holding the agent token (default: env K12R_AGENT_TOKEN)")
 	f.StringVar(&o.caFile, "ca-file", "/etc/k12r/ca.crt", "PEM file with the k12r CA certificate")
 	f.StringVar(&o.serverName, "server-name", "", "Override the TLS server name of the manager")
@@ -107,7 +109,11 @@ func runAgent(o agentOptions) error {
 		}
 		return agentapi.Info{KubernetesVersion: v.GitVersion, AgentVersion: version}, nil
 	}
-	handler := agent.NewHandler(&agent.Applier{Client: c, FieldOwner: "k12r-agent"}, info)
+	kubeProxy, err := agent.NewKubeProxy(cfg)
+	if err != nil {
+		return fmt.Errorf("create kube proxy: %w", err)
+	}
+	handler := agent.NewHandler(&agent.Applier{Client: c, FieldOwner: "k12r-agent"}, info, agent.WithKubeProxy(kubeProxy))
 
 	log.Info("starting agent", "cluster", o.cluster, "manager", o.managerAddress, "version", version)
 	return tunnel.Serve(ctx, tunnel.ClientConfig{

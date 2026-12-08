@@ -5519,11 +5519,11 @@ func saveConfig(p Paths, cfg Config) error {
 	if err != nil {
 		return err
 	}
-	return writeFile(p.Config(), raw, 0o600)
+	return writeFile(p.Config(), raw)
 }
 
-// writeFile replaces path atomically.
-func writeFile(path string, data []byte, mode os.FileMode) error {
+// writeFile replaces path atomically with an owner-only (0600) file.
+func writeFile(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -5536,7 +5536,7 @@ func writeFile(path string, data []byte, mode os.FileMode) error {
 		tmp.Close()
 		return err
 	}
-	if err := tmp.Chmod(mode); err != nil {
+	if err := tmp.Chmod(0o600); err != nil {
 		tmp.Close()
 		return err
 	}
@@ -5829,10 +5829,10 @@ func Login(ctx context.Context, opts LoginOptions) (Config, error) {
 		return Config{}, err
 	}
 	p := opts.Paths
-	if err := writeFile(p.Key(), pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}), 0o600); err != nil {
+	if err := writeFile(p.Key(), pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})); err != nil {
 		return Config{}, err
 	}
-	if err := writeFile(p.Cert(), []byte(cert.Certificate), 0o600); err != nil {
+	if err := writeFile(p.Cert(), []byte(cert.Certificate)); err != nil {
 		return Config{}, err
 	}
 	serverCA := []byte(cert.ServerCA)
@@ -5842,7 +5842,7 @@ func Login(ctx context.Context, opts LoginOptions) (Config, error) {
 		}
 	}
 	if len(serverCA) > 0 {
-		if err := writeFile(p.ServerCA(), serverCA, 0o600); err != nil {
+		if err := writeFile(p.ServerCA(), serverCA); err != nil {
 			return Config{}, err
 		}
 	} else {

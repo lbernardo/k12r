@@ -8,6 +8,12 @@ rules:
 - apiGroups: [rbac.authorization.k8s.io]
   resources: [clusterroles, clusterrolebindings, rolebindings]
   verbs: [get, list, watch, create, update, patch, delete, escalate, bind]
+# The manager sends user requests with Impersonate-User: k12r:<user> and
+# Impersonate-Group: k12r:<group>; the API server then applies the RoleBindings
+# the agent created for those subjects.
+- apiGroups: [""]
+  resources: [users, groups]
+  verbs: [impersonate]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

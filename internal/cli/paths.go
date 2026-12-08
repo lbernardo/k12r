@@ -60,11 +60,11 @@ func saveConfig(p Paths, cfg Config) error {
 	if err != nil {
 		return err
 	}
-	return writeFile(p.Config(), raw, 0o600)
+	return writeFile(p.Config(), raw)
 }
 
-// writeFile replaces path atomically.
-func writeFile(path string, data []byte, mode os.FileMode) error {
+// writeFile replaces path atomically with an owner-only (0600) file.
+func writeFile(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -74,11 +74,11 @@ func writeFile(path string, data []byte, mode os.FileMode) error {
 	}
 	defer os.Remove(tmp.Name()) //nolint:errcheck // gone after the rename
 	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return err
 	}
-	if err := tmp.Chmod(mode); err != nil {
-		tmp.Close()
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
 		return err
 	}
 	if err := tmp.Close(); err != nil {

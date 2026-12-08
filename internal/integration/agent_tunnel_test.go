@@ -66,8 +66,7 @@ func eventually(t *testing.T, what string, check func() error) {
 }
 
 func TestAgentSyncsRBACThroughTunnel(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	scheme := runtime.NewScheme()
 	_ = clientgoscheme.AddToScheme(scheme)

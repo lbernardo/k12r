@@ -19,11 +19,8 @@ func UserGroups(user *v1alpha1.User, groups []v1alpha1.Group) []string {
 			out.Insert(g.Name)
 			continue
 		}
-		for _, og := range g.Spec.OIDCGroups {
-			if idp.Has(og) {
-				out.Insert(g.Name)
-				break
-			}
+		if slices.ContainsFunc(g.Spec.OIDCGroups, idp.Has) {
+			out.Insert(g.Name)
 		}
 	}
 	return sets.List(out)
