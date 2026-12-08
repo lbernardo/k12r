@@ -11,6 +11,8 @@ import { GroupsPage } from '@/features/groups/GroupsPage'
 import { PermissionDetailPage } from '@/features/permissions/PermissionDetailPage'
 import { PermissionFormPage } from '@/features/permissions/PermissionFormPage'
 import { PermissionsPage } from '@/features/permissions/PermissionsPage'
+import { ProfilePage } from '@/features/profile/ProfilePage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { UserDetailPage } from '@/features/users/UserDetailPage'
 import { UserFormPage } from '@/features/users/UserFormPage'
 import { UsersPage } from '@/features/users/UsersPage'
@@ -38,6 +40,8 @@ export const appRoutes: RouteObject[] = [
   { path: 'permissions/:name', element: <RequireRole role="reader"><PermissionDetailPage /></RequireRole> },
   { path: 'permissions/:name/edit', element: <RequireRole role="admin"><PermissionFormPage /></RequireRole> },
   { path: 'audit', element: <AuditPage /> },
+  { path: 'profile', element: <ProfilePage /> },
+  { path: 'settings', element: <RequireRole role="admin"><SettingsPage /></RequireRole> },
   { path: '*', element: <NotFound /> },
 ]
 
