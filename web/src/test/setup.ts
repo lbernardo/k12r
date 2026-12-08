@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest'
+import { setCsrfToken } from '@/lib/api'
 
 // Tests run in jsdom by default; files marked `@vitest-environment node`
 // (WebCrypto) have no window.
@@ -28,6 +29,7 @@ if (browser) {
 }
 
 afterEach(() => {
+  setCsrfToken('')
   if (browser) localStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
