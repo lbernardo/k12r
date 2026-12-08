@@ -91,7 +91,7 @@ func TestWriterDropsWhenBufferIsFull(t *testing.T) {
 
 func TestWriterHealthFollowsSinkErrors(t *testing.T) {
 	sink := &fakeSink{err: errors.New("db down")}
-	w := audit.NewWriter(sink, audit.WriterOptions{BatchSize: 1, FlushInterval: time.Hour})
+	w := audit.NewWriter(sink, audit.WriterOptions{BatchSize: 1, FlushInterval: 10 * time.Millisecond})
 	ctx := t.Context()
 	go func() { _ = w.Start(ctx) }()
 
@@ -100,4 +100,35 @@ func TestWriterHealthFollowsSinkErrors(t *testing.T) {
 	sink.setErr(nil)
 	w.Record(audit.Event{Type: audit.TypeLogin})
 	eventually(t, "healthy again", func() bool { return w.Healthy() })
+}
+
+func TestWriterRetriesFailedBatchUntilTheSinkRecovers(t *testing.T) {
+	sink := &fakeSink{err: errors.New("db down")}
+	w := audit.NewWriter(sink, audit.WriterOptions{BatchSize: 100, FlushInterval: 10 * time.Millisecond})
+	go func() { _ = w.Start(t.Context()) }()
+
+	w.Record(audit.Event{Type: audit.TypeLogin})
+	eventually(t, "unhealthy", func() bool { return !w.Healthy() })
+	// No new events: the writer alone must notice the recovery (fail-closed
+	// proxies record nothing while refusing requests).
+	sink.setErr(nil)
+	eventually(t, "healthy again", func() bool { return w.Healthy() })
+	if sink.total() != 1 {
+		t.Fatalf("events persisted = %d, want the retried event", sink.total())
+	}
+}
+
+func TestWriterBoundsRetainedEventsWhileFailing(t *testing.T) {
+	sink := &fakeSink{err: errors.New("db down")}
+	w := audit.NewWriter(sink, audit.WriterOptions{BufferSize: 3, BatchSize: 100, FlushInterval: 10 * time.Millisecond})
+	go func() { _ = w.Start(t.Context()) }()
+	for range 10 {
+		w.Record(audit.Event{Type: audit.TypeLogin})
+		time.Sleep(15 * time.Millisecond)
+	}
+	sink.setErr(nil)
+	eventually(t, "flushed", func() bool { return sink.total() > 0 })
+	if n := sink.total(); n > 3 {
+		t.Fatalf("persisted %d events, want at most the buffer size (3)", n)
+	}
 }

@@ -683,7 +683,8 @@ type WriterOptions struct {
 
 // Writer buffers events in memory and persists them in batches. Recording never
 // blocks the caller: when the buffer is full the event is dropped and counted
-// (fail-open). Healthy reports whether events are currently being persisted.
+// (fail-open). A batch that fails to persist is retried on every flush
+// interval. Healthy reports whether events are currently being persisted.
 type Writer struct {
 	sink    Sink
 	opts    WriterOptions
@@ -740,17 +741,24 @@ func (w *Writer) Start(ctx context.Context) error {
 		if err := w.sink.Insert(fctx, batch); err != nil {
 			w.failing.Store(true)
 			writeFailures.Inc()
-			w.opts.Log.Error(err, "Failed to write audit events", "count", len(batch))
-		} else {
-			w.failing.Store(false)
+			w.opts.Log.Error(err, "Failed to write audit events; will retry", "count", len(batch))
+			// Keep the batch for the next tick, bounded by the buffer size:
+			// the oldest events are dropped first.
+			if extra := len(batch) - w.opts.BufferSize; extra > 0 {
+				droppedEvents.Add(float64(extra))
+				batch = append(batch[:0], batch[extra:]...)
+			}
+			return
 		}
+		w.failing.Store(false)
 		batch = batch[:0]
 	}
 	for {
 		select {
 		case e := <-w.events:
 			batch = append(batch, e)
-			if len(batch) >= w.opts.BatchSize {
+			// While failing, retries only happen on the ticker.
+			if len(batch) >= w.opts.BatchSize && !w.failing.Load() {
 				flush(ctx)
 			}
 		case <-t.C:
