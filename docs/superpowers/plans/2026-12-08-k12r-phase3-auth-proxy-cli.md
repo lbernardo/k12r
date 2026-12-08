@@ -5027,6 +5027,21 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rec := &statusRecorder{ResponseWriter: w}
+	// ReverseProxy aborts with panic(http.ErrAbortHandler) when the client goes
+	// away mid-stream (a stopped watch, an interrupted exec), so the final event
+	// is recorded in a defer, which also runs while that panic unwinds.
+	defer func() {
+		ev.StatusCode = rec.code(upgrade)
+		ev.Latency = h.now().Sub(start)
+		if long {
+			ev.Type = audit.TypeKubeWatchClose
+			if upgrade {
+				ev.Type = audit.TypeKubeSessionEnd
+			}
+			ev.Details = sessionDetails(r, rest, upgrade)
+		}
+		h.Audit.Record(ev)
+	}()
 	(&httputil.ReverseProxy{
 		Rewrite:       func(pr *httputil.ProxyRequest) { rewrite(pr, rest, user) },
 		Transport:     rt,
@@ -5036,17 +5051,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeStatus(w, http.StatusBadGateway, metav1.StatusReasonServiceUnavailable, fmt.Sprintf("cluster %q did not answer: %v", cluster, err))
 		},
 	}).ServeHTTP(rec, r)
-
-	ev.StatusCode = rec.code(upgrade)
-	ev.Latency = h.now().Sub(start)
-	if long {
-		ev.Type = audit.TypeKubeWatchClose
-		if upgrade {
-			ev.Type = audit.TypeKubeSessionEnd
-		}
-		ev.Details = sessionDetails(r, rest, upgrade)
-	}
-	h.Audit.Record(ev)
 }
 
 // rewrite targets the agent's kube endpoint and replaces any client-supplied
@@ -7314,6 +7318,7 @@ func TestUserAccessThroughProxy(t *testing.T) {
 			{"type = 'kube.request' AND username = $1 AND cluster = 'prod' AND status_code = 403", []any{"alice"}},
 			{"type = 'kube.watch.close' AND username = $1 AND cluster = 'dev'", []any{"alice"}},
 			{"type = 'kube.session.start' AND username = $1 AND cluster = 'echo' AND details->'command' ? 'sh'", []any{"alice"}},
+			{"type = 'kube.session.end' AND username = $1 AND cluster = 'echo'", []any{"alice"}},
 		}
 		for _, c := range checks {
 			if countAudit(ctx, t, c.where, c.args...) == 0 {

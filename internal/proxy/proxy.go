@@ -131,6 +131,21 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rec := &statusRecorder{ResponseWriter: w}
+	// ReverseProxy aborts with panic(http.ErrAbortHandler) when the client goes
+	// away mid-stream (a stopped watch, an interrupted exec), so the final event
+	// is recorded in a defer, which also runs while that panic unwinds.
+	defer func() {
+		ev.StatusCode = rec.code(upgrade)
+		ev.Latency = h.now().Sub(start)
+		if long {
+			ev.Type = audit.TypeKubeWatchClose
+			if upgrade {
+				ev.Type = audit.TypeKubeSessionEnd
+			}
+			ev.Details = sessionDetails(r, rest, upgrade)
+		}
+		h.Audit.Record(ev)
+	}()
 	(&httputil.ReverseProxy{
 		Rewrite:       func(pr *httputil.ProxyRequest) { rewrite(pr, rest, user) },
 		Transport:     rt,
@@ -140,17 +155,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeStatus(w, http.StatusBadGateway, metav1.StatusReasonServiceUnavailable, fmt.Sprintf("cluster %q did not answer: %v", cluster, err))
 		},
 	}).ServeHTTP(rec, r)
-
-	ev.StatusCode = rec.code(upgrade)
-	ev.Latency = h.now().Sub(start)
-	if long {
-		ev.Type = audit.TypeKubeWatchClose
-		if upgrade {
-			ev.Type = audit.TypeKubeSessionEnd
-		}
-		ev.Details = sessionDetails(r, rest, upgrade)
-	}
-	h.Audit.Record(ev)
 }
 
 // rewrite targets the agent's kube endpoint and replaces any client-supplied
