@@ -1,12 +1,16 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"mime"
 	"net/http"
 	"strings"
 	"time"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
 	"github.com/k12r/k12r/internal/apitypes"
@@ -35,7 +39,6 @@ type mfaChallenge struct {
 	User   string `json:"u"`
 	Mode   string `json:"m"`
 	Secret string `json:"k,omitempty"` // TOTP secret being enrolled
-	Next   string `json:"x,omitempty"` // where the HTML flow goes afterwards
 }
 
 // loginStep is the outcome of a password check: a complete sign-in (user) or
@@ -60,7 +63,7 @@ func (s *Server) mfaRequired(u *v1alpha1.User) bool {
 }
 
 // passwordStep checks a local password and decides whether a TOTP step follows.
-func (s *Server) passwordStep(r *http.Request, username, password, next string) (loginStep, error) {
+func (s *Server) passwordStep(r *http.Request, username, password string) (loginStep, error) {
 	now, ip := s.cfg.Now(), audit.SourceIP(r)
 	if s.rateLimited(username, ip, now) {
 		return loginStep{}, errRateLimited
@@ -76,13 +79,13 @@ func (s *Server) passwordStep(r *http.Request, username, password, next string) 
 	}
 	switch {
 	case hasTOTP:
-		return loginStep{challenge: &mfaChallenge{User: user.Name, Mode: mfaVerify, Next: next}}, nil
+		return loginStep{challenge: &mfaChallenge{User: user.Name, Mode: mfaVerify}}, nil
 	case s.mfaRequired(user):
 		secret, err := auth.NewTOTPSecret()
 		if err != nil {
 			return loginStep{}, fmt.Errorf("%w: %w", errLoginInternal, err)
 		}
-		return loginStep{challenge: &mfaChallenge{User: user.Name, Mode: mfaEnroll, Secret: secret, Next: next}}, nil
+		return loginStep{challenge: &mfaChallenge{User: user.Name, Mode: mfaEnroll, Secret: secret}}, nil
 	}
 	s.userLimiter.Reset(username)
 	return loginStep{user: user}, nil
@@ -207,7 +210,7 @@ func (s *Server) handleAPILogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	username := strings.TrimSpace(body.Username)
-	step, err := s.passwordStep(r, username, body.Password, "")
+	step, err := s.passwordStep(r, username, body.Password)
 	if err != nil {
 		status, code, msg := s.failLogin(r, username, "local", err)
 		writeError(w, status, code, msg)
@@ -261,4 +264,57 @@ func (s *Server) finishAPILogin(w http.ResponseWriter, r *http.Request, user *v1
 		return
 	}
 	writeJSON(w, http.StatusOK, apitypes.LoginResponse{Status: apitypes.LoginOK})
+}
+
+func (s *Server) oidcEnabled() bool { return s.cfg.OIDC != nil }
+
+// safeNext only allows same-site relative redirects.
+func safeNext(next string) string {
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.HasPrefix(next, `/\`) {
+		return "/"
+	}
+	return next
+}
+
+func (s *Server) sameOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	return origin == "" || origin == s.cfg.ExternalURL.Scheme+"://"+s.cfg.ExternalURL.Host
+}
+
+// checkLocalLogin always runs bcrypt so response time does not reveal which
+// users exist.
+func (s *Server) checkLocalLogin(ctx context.Context, username, password string) (*v1alpha1.User, error) {
+	user, err := auth.LoadUser(ctx, s.cfg.Client, username)
+	verifyErr := s.cfg.Credentials.Verify(ctx, username, password)
+	switch {
+	case err != nil:
+		return nil, err
+	case auth.ProviderOf(user) != v1alpha1.AuthProviderLocal:
+		return nil, errors.New("user signs in with OIDC")
+	case verifyErr != nil:
+		return nil, verifyErr
+	}
+	return user, nil
+}
+
+// startSession logs the user in: session cookie, status.lastLogin (and
+// status.idpGroups for OIDC) and an audit event.
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user *v1alpha1.User, method string, idpGroups []string) error {
+	token, sess, err := s.cfg.Sessions.Create(r.Context(), user.Name, audit.SourceIP(r), r.UserAgent())
+	if err != nil {
+		return err
+	}
+	s.setSessionCookie(w, token, sess.ExpiresAt)
+
+	orig := user.DeepCopy()
+	lastLogin := metav1.NewTime(s.cfg.Now())
+	user.Status.LastLogin = &lastLogin
+	if idpGroups != nil {
+		user.Status.IdPGroups = idpGroups
+	}
+	if err := s.cfg.Client.Status().Patch(r.Context(), user, client.MergeFrom(orig)); err != nil {
+		s.cfg.Log.Error(err, "Failed to record last login", "user", user.Name)
+	}
+	s.record(r, audit.TypeLogin, user.Name, http.StatusOK, map[string]any{"method": method})
+	return nil
 }

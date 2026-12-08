@@ -2,17 +2,18 @@ package api_test
 
 import (
 	"context"
-	"io"
+	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
-	"strings"
+	"net/url"
 	"testing"
 
 	"k8s.io/apimachinery/pkg/types"
 
 	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
 	"github.com/k12r/k12r/internal/api"
+	"github.com/k12r/k12r/internal/apitypes"
 	"github.com/k12r/k12r/internal/audit"
 	"github.com/k12r/k12r/internal/auth"
 	"github.com/k12r/k12r/internal/auth/oidctest"
@@ -39,31 +40,47 @@ func newOIDCEnv(t *testing.T, idp *oidctest.Provider, autoProvision bool) (*env,
 	return e, base
 }
 
-// ssoLogin drives a browser through /auth/oidc/start and returns the final page.
-func ssoLogin(t *testing.T, base string) (int, string) {
+// ssoLogin drives a browser through /auth/oidc/start and returns the browser,
+// with whatever session it got, and the console URL it landed on.
+func ssoLogin(t *testing.T, base string) (*http.Client, *url.URL) {
 	t.Helper()
 	jar, _ := cookiejar.New(nil)
 	browser := &http.Client{Jar: jar}
-	resp, err := browser.Get(base + "/auth/oidc/start?next=/")
+	resp, err := browser.Get(base + "/auth/oidc/start?next=/clusters")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("landed on %s with %d", resp.Request.URL, resp.StatusCode)
+	}
+	return browser, resp.Request.URL
+}
+
+func whoAmI(t *testing.T, browser *http.Client, base string) string {
+	t.Helper()
+	resp, err := browser.Get(base + "/api/v1/me")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	return resp.StatusCode, string(body)
+	var me apitypes.Me
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&me) != nil {
+		t.Fatalf("GET /api/v1/me: %d", resp.StatusCode)
+	}
+	return me.Username
 }
 
 func TestOIDCAutoProvisionsUser(t *testing.T) {
 	idp := oidctest.New(t)
 	e, base := newOIDCEnv(t, idp, true)
 
-	if rec := e.do(httptest.NewRequest("GET", "/login", nil)); !strings.Contains(rec.Body.String(), "/auth/oidc/start") {
-		t.Fatal("login page must offer SSO when OIDC is configured")
+	if got := decode[apitypes.AuthProviders](t, e.do(httptest.NewRequest("GET", "/api/v1/auth/providers", nil))); !got.OIDC {
+		t.Fatal("providers must offer SSO when OIDC is configured")
 	}
-
-	status, body := ssoLogin(t, base)
-	if status != http.StatusOK || !strings.Contains(body, "erin-example-com") {
-		t.Fatalf("final page: %d\n%s", status, body)
+	browser, landed := ssoLogin(t, base)
+	if landed.Path != "/clusters" || whoAmI(t, browser, base) != "erin-example-com" {
+		t.Fatalf("landed on %s", landed)
 	}
 	var u v1alpha1.User
 	if err := e.client.Get(context.Background(), types.NamespacedName{Name: "erin-example-com"}, &u); err != nil {
@@ -82,38 +99,45 @@ func TestOIDCMatchesExistingUserByEmail(t *testing.T) {
 	idp := oidctest.New(t)
 	idp.Email = "DAVE@acme.com"
 	_, base := newOIDCEnv(t, idp, true)
-	if status, body := ssoLogin(t, base); status != http.StatusOK || !strings.Contains(body, "<strong>dave</strong>") {
-		t.Fatalf("dave: %d\n%s", status, body)
+	if browser, landed := ssoLogin(t, base); landed.Path != "/clusters" || whoAmI(t, browser, base) != "dave" {
+		t.Fatalf("dave landed on %s", landed)
 	}
 }
 
 func TestOIDCRefusals(t *testing.T) {
+	denied := func(t *testing.T, landed *url.URL) {
+		t.Helper()
+		q := landed.Query()
+		if landed.Path != "/login" || q.Get("error") != "sso_denied" || q.Get("next") != "/clusters" {
+			t.Fatalf("landed on %s", landed)
+		}
+	}
+
 	idp := oidctest.New(t)
 	idp.Email = "alice@acme.com" // a local account
 	e, base := newOIDCEnv(t, idp, true)
-	if status, _ := ssoLogin(t, base); status != http.StatusForbidden {
-		t.Fatalf("local account through OIDC: %d", status)
-	}
+	_, landed := ssoLogin(t, base)
+	denied(t, landed)
 	if e.sessions.Count() != 0 {
 		t.Fatal("no session may be created")
 	}
-	if _, ok := e.audit.last(audit.TypeLoginFailed); !ok {
-		t.Fatal("refusal not audited")
+	if ev, ok := e.audit.last(audit.TypeLoginFailed); !ok || ev.StatusCode != http.StatusForbidden {
+		t.Fatalf("refusal not audited: %+v", ev)
 	}
 
 	idp2 := oidctest.New(t)
 	idp2.Email = "stranger@example.com"
 	_, base2 := newOIDCEnv(t, idp2, false)
-	if status, _ := ssoLogin(t, base2); status != http.StatusForbidden {
-		t.Fatalf("unknown user without auto-provisioning: %d", status)
-	}
+	_, landed = ssoLogin(t, base2)
+	denied(t, landed)
 
-	resp, err := http.Get(base + "/auth/oidc/callback?state=forged&code=x")
+	noRedirect := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := noRedirect.Get(base + "/auth/oidc/callback?state=forged&code=x")
 	if err != nil {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("callback without flow cookie: %d", resp.StatusCode)
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/login?error=sso_expired" {
+		t.Fatalf("callback without flow cookie: %d %q", resp.StatusCode, resp.Header.Get("Location"))
 	}
 }

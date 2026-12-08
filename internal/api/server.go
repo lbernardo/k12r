@@ -1,4 +1,4 @@
-// Package api serves the k12r HTTP endpoints: login pages, the REST API under
+// Package api serves the k12r HTTP endpoints: the web console, the REST API under
 // /api/v1 and, mounted from package proxy, the kube proxy under /k8s/.
 package api
 
@@ -6,6 +6,7 @@ import (
 	"crypto/cipher"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/k12r/k12r/internal/audit"
 	"github.com/k12r/k12r/internal/auth"
 	"github.com/k12r/k12r/internal/pki"
+	webui "github.com/k12r/k12r/web"
 )
 
 // Config wires the HTTP server.
@@ -33,6 +35,8 @@ type Config struct {
 	OIDC        *auth.OIDC    // nil disables single sign-on
 	// RequireAdminMFA makes local admins enroll and use TOTP.
 	RequireAdminMFA bool
+	// Web is the built web console; nil uses the one embedded in the binary.
+	Web fs.FS
 	// Namespace holds the platform Secrets (agent tokens); default Credentials.Namespace.
 	Namespace string
 	// TunnelAddress is where agents reach the tunnel (host:port), shown in install info.
@@ -74,6 +78,9 @@ func New(cfg Config) (*Server, error) {
 	if cfg.Log.GetSink() == nil {
 		cfg.Log = logr.Discard()
 	}
+	if cfg.Web == nil {
+		cfg.Web = webui.Dist()
+	}
 	if cfg.Namespace == "" {
 		cfg.Namespace = cfg.Credentials.Namespace
 	}
@@ -108,8 +115,6 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/auth/providers", s.handleProviders)
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.jsonPost(s.handleAPILogin))
 	s.mux.HandleFunc("POST /api/v1/auth/mfa", s.jsonPost(s.handleAPIMFA))
-	s.mux.HandleFunc("GET /login/mfa", s.handleMFAPage)
-	s.mux.HandleFunc("POST /login/mfa", s.handleMFAForm)
 	s.mux.HandleFunc("PUT /api/v1/users/{name}/password", s.authenticated(s.handlePassword))
 	s.mux.HandleFunc("POST /api/v1/me/mfa", s.authenticated(s.handleMFAStart))
 	s.mux.HandleFunc("POST /api/v1/me/mfa/confirm", s.authenticated(s.handleMFAConfirm))
@@ -118,10 +123,6 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("DELETE /api/v1/me/sessions/{id}", s.authenticated(s.handleRevokeMySession))
 	s.mux.HandleFunc("DELETE /api/v1/users/{name}/mfa", s.admin(s.handleResetUserMFA))
 	s.mux.HandleFunc("DELETE /api/v1/users/{name}/sessions", s.admin(s.handleRevokeUserSessions))
-	s.mux.HandleFunc("GET /{$}", s.handleHome)
-	s.mux.HandleFunc("GET /login", s.handleLoginPage)
-	s.mux.HandleFunc("POST /login", s.handleLogin)
-	s.mux.HandleFunc("POST /logout", s.handleLogoutForm)
 	s.mux.HandleFunc("GET /auth/oidc/start", s.handleOIDCStart)
 	s.mux.HandleFunc("GET /auth/oidc/callback", s.handleOIDCCallback)
 	s.mux.HandleFunc("GET /cli/login", s.handleCLILogin)
@@ -140,4 +141,7 @@ func (s *Server) routes() {
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}
+	// Everything else is the web console. "/" is the least specific pattern,
+	// so every route above wins over it.
+	s.mux.HandleFunc("/", s.handleConsole)
 }

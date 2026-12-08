@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"time"
 
 	"golang.org/x/oauth2"
@@ -60,6 +61,16 @@ func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, s.cfg.OIDC.AuthCodeURL(f.State, f.Nonce, f.Verifier), http.StatusFound)
 }
 
+// loginError sends the browser back to the console's sign-in page, which
+// explains the error code: sso_expired, sso_denied or sso_failed.
+func loginError(w http.ResponseWriter, r *http.Request, next, code string) {
+	q := url.Values{"error": {code}}
+	if next != "" && next != "/" {
+		q.Set("next", next)
+	}
+	http.Redirect(w, r, "/login?"+q.Encode(), http.StatusSeeOther)
+}
+
 func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.OIDC == nil {
 		http.NotFound(w, r)
@@ -68,19 +79,23 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	c, err := r.Cookie(oidcFlowCookie)
 	if err != nil {
-		s.renderLogin(w, http.StatusBadRequest, "/", "Your sign-in session expired, try again.")
+		loginError(w, r, "", "sso_expired")
 		return
 	}
 	var f oidcFlow
 	if err := s.unseal(purposeOIDC, c.Value, &f); err != nil || q.Get("state") != f.State {
-		s.renderLogin(w, http.StatusBadRequest, "/", "Your sign-in session expired, try again.")
+		loginError(w, r, "", "sso_expired")
 		return
 	}
 	s.setFlowCookie(w, "", -1)
 
 	fail := func(status int, username, reason string) {
 		s.record(r, audit.TypeLoginFailed, username, status, map[string]any{"method": "oidc", "reason": reason})
-		s.renderLogin(w, status, f.Next, "Single sign-on failed: your account is not allowed to sign in.")
+		code := "sso_failed"
+		if status == http.StatusForbidden {
+			code = "sso_denied"
+		}
+		loginError(w, r, f.Next, code)
 	}
 	if e := q.Get("error"); e != "" {
 		fail(http.StatusUnauthorized, "", "identity provider error: "+e)
@@ -98,7 +113,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.startSession(w, r, user, "oidc", claims.Groups); err != nil {
 		s.cfg.Log.Error(err, "Failed to start session", "user", user.Name)
-		s.renderLogin(w, http.StatusInternalServerError, f.Next, "Sign-in failed, try again.")
+		loginError(w, r, f.Next, "sso_failed")
 		return
 	}
 	http.Redirect(w, r, f.Next, http.StatusSeeOther)

@@ -4,8 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -150,30 +148,35 @@ func TestAPILoginVerifiesTOTP(t *testing.T) {
 	}
 }
 
-func TestLoginPagesMFAStep(t *testing.T) {
-	e := newEnv(t, requireMFA)
-	e.setPassword("root", password)
+func TestAPILoginRecordsLastLogin(t *testing.T) {
+	e := newEnv(t)
+	e.setPassword("alice", password)
 
-	rec := e.do(loginForm("root", password, "/cli/login?port=9999"))
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login/mfa" || cookie(rec, auth.SessionCookie) != nil {
-		t.Fatalf("password step: %d location=%q", rec.Code, rec.Header().Get("Location"))
+	rec := e.do(loginJSON(t, "alice"))
+	c := cookie(rec, auth.SessionCookie)
+	if rec.Code != http.StatusOK || c == nil || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode {
+		t.Fatalf("login: %d cookie=%+v", rec.Code, c)
 	}
-	page := e.do(withCookies(httptest.NewRequest("GET", "/login/mfa", nil), rec))
-	body := page.Body.String()
-	m := regexp.MustCompile(`<pre class="secret">([A-Z2-7]+)</pre>`).FindStringSubmatch(body)
-	if page.Code != http.StatusOK || m == nil || !strings.Contains(body, `name="code"`) || !strings.Contains(body, "otpauth://totp/") {
-		t.Fatalf("MFA page: %d\n%s", page.Code, body)
+	var alice v1alpha1.User
+	_ = e.client.Get(context.Background(), types.NamespacedName{Name: "alice"}, &alice)
+	if alice.Status.LastLogin == nil || !alice.Status.LastLogin.Time.Equal(now) {
+		t.Fatalf("lastLogin = %v", alice.Status.LastLogin)
 	}
+	if alice.Status.Groups == nil {
+		t.Fatal("the status patch must not wipe computed fields")
+	}
+}
 
-	form := url.Values{"code": {totp(t, m[1], now)}}
-	r := httptest.NewRequest("POST", "/login/mfa", strings.NewReader(form.Encode()))
-	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	done := e.do(withCookies(r, rec))
-	if done.Code != http.StatusSeeOther || done.Header().Get("Location") != "/cli/login?port=9999" || cookie(done, auth.SessionCookie) == nil {
-		t.Fatalf("code step: %d location=%q", done.Code, done.Header().Get("Location"))
+func TestAPILoginRefusesUnusableAccounts(t *testing.T) {
+	e := newEnv(t)
+	e.setPassword("carol", password)                          // disabled
+	for _, name := range []string{"carol", "dave", "ghost"} { // disabled, OIDC, unknown
+		rec := e.do(loginJSON(t, name))
+		if rec.Code != http.StatusUnauthorized || decode[apitypes.Error](t, rec).Code != "invalid_credentials" {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
+		}
 	}
-
-	if loc := e.do(httptest.NewRequest("GET", "/login/mfa", nil)).Header().Get("Location"); loc != "/login" {
-		t.Fatalf("MFA page without a challenge redirects to %q", loc)
+	if e.sessions.Count() != 0 {
+		t.Fatal("a refused login created a session")
 	}
 }
