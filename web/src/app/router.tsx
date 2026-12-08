@@ -1,4 +1,5 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
+import { AuditPage } from '@/features/audit/AuditPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ClusterDetailPage } from '@/features/clusters/ClusterDetailPage'
 import { ClusterFormPage } from '@/features/clusters/ClusterFormPage'
@@ -36,6 +37,7 @@ export const appRoutes: RouteObject[] = [
   { path: 'permissions/new', element: <RequireRole role="admin"><PermissionFormPage /></RequireRole> },
   { path: 'permissions/:name', element: <RequireRole role="reader"><PermissionDetailPage /></RequireRole> },
   { path: 'permissions/:name/edit', element: <RequireRole role="admin"><PermissionFormPage /></RequireRole> },
+  { path: 'audit', element: <AuditPage /> },
   { path: '*', element: <NotFound /> },
 ]
 
