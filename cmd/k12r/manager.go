@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -16,6 +17,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	k12rv1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	"github.com/k12r/k12r/internal/store"
 )
 
 type managerOptions struct {
@@ -24,6 +26,7 @@ type managerOptions struct {
 	secureMetrics        bool
 	enableLeaderElection bool
 	namespace            string
+	databaseURL          string
 	zap                  zap.Options
 }
 
@@ -49,6 +52,7 @@ func newManagerCommand() *cobra.Command {
 	f.BoolVar(&o.secureMetrics, "metrics-secure", true, "Serve metrics over HTTPS with authn/authz")
 	f.BoolVar(&o.enableLeaderElection, "leader-elect", false, "Enable leader election for controllers")
 	f.StringVar(&o.namespace, "namespace", envOr("POD_NAMESPACE", "k12r-system"), "Namespace holding k12r secrets")
+	f.StringVar(&o.databaseURL, "database-url", os.Getenv("K12R_DATABASE_URL"), "PostgreSQL DSN (env K12R_DATABASE_URL)")
 	gfs := flag.NewFlagSet("zap", flag.ExitOnError)
 	o.zap.BindFlags(gfs)
 	f.AddGoFlagSet(gfs)
@@ -59,6 +63,16 @@ func runManager(o managerOptions) error {
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&o.zap)))
 	setupLog := ctrl.Log.WithName("setup")
 	ctx := ctrl.SetupSignalHandler()
+
+	if o.databaseURL == "" {
+		return errors.New("--database-url (or K12R_DATABASE_URL) is required")
+	}
+	db, err := store.Open(ctx, o.databaseURL)
+	if err != nil {
+		return fmt.Errorf("open database: %w", err)
+	}
+	defer db.Close()
+	setupLog.Info("database ready")
 
 	scheme := runtime.NewScheme()
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
