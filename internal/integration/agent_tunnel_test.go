@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
@@ -28,18 +30,29 @@ import (
 	"github.com/k12r/k12r/internal/fleet"
 	"github.com/k12r/k12r/internal/pki"
 	"github.com/k12r/k12r/internal/rbac"
+	"github.com/k12r/k12r/internal/store"
+	"github.com/k12r/k12r/internal/store/storetest"
 	"github.com/k12r/k12r/internal/tunnel"
 )
 
-var target client.Client
+var (
+	target  client.Client
+	restCfg *rest.Config
+	db      *store.Store
+)
 
 func TestMain(m *testing.M) {
-	env := &envtest.Environment{}
+	ctx := context.Background()
+	env := &envtest.Environment{
+		CRDDirectoryPaths:     []string{filepath.Join("..", "..", "config", "crd", "bases")},
+		ErrorIfCRDPathMissing: true,
+	}
 	cfg, err := env.Start()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "start envtest:", err)
 		os.Exit(1)
 	}
+	restCfg = cfg
 	scheme := runtime.NewScheme()
 	_ = clientgoscheme.AddToScheme(scheme)
 	target, err = client.New(cfg, client.Options{Scheme: scheme})
@@ -47,7 +60,15 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "create client:", err)
 		os.Exit(1)
 	}
+	var stopDB func()
+	db, stopDB, err = storetest.Start(ctx)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "start postgres:", err)
+		_ = env.Stop()
+		os.Exit(1)
+	}
 	code := m.Run()
+	stopDB()
 	_ = env.Stop()
 	os.Exit(code)
 }
