@@ -16,7 +16,10 @@ rules:
 - apiGroups:
   - k12r.io
   resources:
+  - accessrequests
   - clusters
+  - rolepermissions
+  - users
   verbs:
   - get
   - list
@@ -24,6 +27,7 @@ rules:
 - apiGroups:
   - k12r.io
   resources:
+  - accessrequests/status
   - clusters/status
   verbs:
   - get

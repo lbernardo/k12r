@@ -3,6 +3,7 @@ package controller
 
 import (
 	"fmt"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -14,6 +15,8 @@ import (
 type Options struct {
 	// Namespace holds the platform's Secrets (agent tokens, credentials, CA).
 	Namespace string
+	// Now returns the current time; defaults to time.Now.
+	Now func() time.Time
 }
 
 // CacheOptions restricts the Secret informer to the platform namespace.
@@ -27,6 +30,13 @@ func CacheOptions(namespace string) cache.Options {
 func Setup(mgr ctrl.Manager, o Options) error {
 	if err := (&ClusterReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Namespace: o.Namespace}).SetupWithManager(mgr); err != nil {
 		return fmt.Errorf("setup cluster controller: %w", err)
+	}
+	now := o.Now
+	if now == nil {
+		now = time.Now
+	}
+	if err := (&AccessRequestReconciler{Client: mgr.GetClient(), Now: now}).SetupWithManager(mgr); err != nil {
+		return fmt.Errorf("setup accessrequest controller: %w", err)
 	}
 	return nil
 }
