@@ -17,6 +17,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	k12rv1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	"github.com/k12r/k12r/internal/controller"
 	"github.com/k12r/k12r/internal/store"
 )
 
@@ -89,9 +90,13 @@ func runManager(o managerOptions) error {
 		HealthProbeBindAddress: o.probeAddr,
 		LeaderElection:         o.enableLeaderElection,
 		LeaderElectionID:       "k12r-manager.k12r.io",
+		Cache:                  controller.CacheOptions(o.namespace),
 	})
 	if err != nil {
 		return fmt.Errorf("create manager: %w", err)
+	}
+	if err := controller.Setup(mgr, controller.Options{Namespace: o.namespace}); err != nil {
+		return err
 	}
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
 		return fmt.Errorf("add healthz check: %w", err)
