@@ -84,7 +84,8 @@ func newFakeManager(t *testing.T) *fakeManager {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(apitypes.ClusterList{Items: []apitypes.Cluster{
-			{Name: "dev", Phase: "Connected", Server: m.srv.URL + "/k8s/dev"},
+			{Name: "dev", Phase: "Connected", Server: m.srv.URL + "/k8s/dev", Accessible: true},
+			{Name: "prod", Phase: "Connected", Server: m.srv.URL + "/k8s/prod"},
 		}})
 	})
 	mux.HandleFunc("PUT /api/v1/users/{name}/password", func(w http.ResponseWriter, r *http.Request) {

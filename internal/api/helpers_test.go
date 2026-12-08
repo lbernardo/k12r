@@ -132,7 +132,8 @@ func newEnv(t *testing.T, mutate ...func(*api.Config)) *env {
 	cfg := api.Config{
 		Client: c, Credentials: e.creds, Sessions: e.sessions, CA: ca, ServerCA: ca.CertPEM,
 		ExternalURL: mustURL(t, "https://k12r.example.com"), Audit: e.audit,
-		Now: func() time.Time { return now },
+		Now:       func() time.Time { return now },
+		Namespace: ns, TunnelAddress: "k12r.example.com:7443",
 	}
 	for _, m := range mutate {
 		m(&cfg)

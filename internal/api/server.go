@@ -32,10 +32,14 @@ type Config struct {
 	OIDC        *auth.OIDC    // nil disables single sign-on
 	// RequireAdminMFA makes local admins enroll and use TOTP.
 	RequireAdminMFA bool
-	Audit           audit.Recorder
-	Proxy           http.Handler // mounted on /k8s/
-	Now             func() time.Time
-	Log             logr.Logger
+	// Namespace holds the platform Secrets (agent tokens); default Credentials.Namespace.
+	Namespace string
+	// TunnelAddress is where agents reach the tunnel (host:port), shown in install info.
+	TunnelAddress string
+	Audit         audit.Recorder
+	Proxy         http.Handler // mounted on /k8s/
+	Now           func() time.Time
+	Log           logr.Logger
 }
 
 // Server is the manager's HTTP handler.
@@ -63,6 +67,9 @@ func New(cfg Config) (*Server, error) {
 	}
 	if cfg.Log.GetSink() == nil {
 		cfg.Log = logr.Discard()
+	}
+	if cfg.Namespace == "" {
+		cfg.Namespace = cfg.Credentials.Namespace
 	}
 	s := &Server{
 		cfg:   cfg,
@@ -116,6 +123,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/certificates", s.authenticated(s.handleCertificate))
 	s.registerKind(groupKind(), true)
 	s.registerKind(rolePermissionKind(), true)
+	s.registerKind(s.userKind(), true)
+	s.registerKind(clusterKind(), false)
+	s.mux.HandleFunc("GET /api/v1/clusters/{name}/agent", s.admin(s.handleAgentInstall))
+	s.mux.HandleFunc("GET /api/v1/clusters/{name}/access", s.reader(s.handleClusterAccess))
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}

@@ -25,6 +25,7 @@ const (
 	TypeCRDCreate         = "crd.create"
 	TypeCRDUpdate         = "crd.update"
 	TypeCRDDelete         = "crd.delete"
+	TypeAgentTokenViewed  = "cluster.agent_token_viewed"
 )
 
 // Event is one audit record (table audit_events).

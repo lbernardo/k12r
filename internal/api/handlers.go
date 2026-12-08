@@ -3,8 +3,6 @@ package api
 import (
 	"errors"
 	"net/http"
-	"slices"
-	"strings"
 
 	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
 	"github.com/k12r/k12r/internal/apitypes"
@@ -41,28 +39,6 @@ func (s *Server) handleMe(w http.ResponseWriter, _ *http.Request, id *auth.Ident
 		me.CSRFToken = auth.CSRFToken(id.SessionToken)
 	}
 	writeJSON(w, http.StatusOK, me)
-}
-
-func (s *Server) handleClusters(w http.ResponseWriter, r *http.Request, id *auth.Identity) {
-	var list v1alpha1.ClusterList
-	if err := s.cfg.Client.List(r.Context(), &list); err != nil {
-		s.cfg.Log.Error(err, "Failed to list Clusters")
-		writeError(w, http.StatusInternalServerError, "internal", "could not list clusters")
-		return
-	}
-	now := s.cfg.Now()
-	out := apitypes.ClusterList{Items: []apitypes.Cluster{}}
-	for _, c := range list.Items {
-		if !auth.HasClusterAccess(id.User, c.Name, now) {
-			continue
-		}
-		out.Items = append(out.Items, apitypes.Cluster{
-			Name: c.Name, DisplayName: c.Spec.DisplayName, Phase: string(c.Status.Phase),
-			Server: s.cfg.ExternalURL.JoinPath("k8s", c.Name).String(),
-		})
-	}
-	slices.SortFunc(out.Items, func(a, b apitypes.Cluster) int { return strings.Compare(a.Name, b.Name) })
-	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, id *auth.Identity) {

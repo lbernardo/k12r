@@ -30,16 +30,44 @@ type Me struct {
 	CSRFToken    string   `json:"csrfToken,omitempty"`
 }
 
-// Cluster is a cluster the caller can reach through the proxy.
+// Cluster is a cluster as listed by GET /api/v1/clusters. Admins and viewers
+// see every cluster; other users only those they can access. Accessible tells
+// whether the caller can reach it through the proxy.
 type Cluster struct {
-	Name        string `json:"name"`
-	DisplayName string `json:"displayName,omitempty"`
-	Phase       string `json:"phase"`
-	Server      string `json:"server"`
+	Name              string            `json:"name"`
+	DisplayName       string            `json:"displayName,omitempty"`
+	Description       string            `json:"description,omitempty"`
+	Labels            map[string]string `json:"labels,omitempty"`
+	Phase             string            `json:"phase"`
+	Server            string            `json:"server"`
+	Accessible        bool              `json:"accessible"`
+	LastHeartbeat     *time.Time        `json:"lastHeartbeat,omitempty"`
+	KubernetesVersion string            `json:"kubernetesVersion,omitempty"`
+	AgentVersion      string            `json:"agentVersion,omitempty"`
 }
 
 type ClusterList struct {
 	Items []Cluster `json:"items"`
+}
+
+// AgentInstall is what an agent needs to connect a cluster.
+type AgentInstall struct {
+	Cluster       string `json:"cluster"`
+	Token         string `json:"token"`
+	TunnelAddress string `json:"tunnelAddress"`
+	CACert        string `json:"caCert"`
+}
+
+// ClusterAccess is one user's grant on a cluster.
+type ClusterAccess struct {
+	User           string     `json:"user"`
+	RolePermission string     `json:"rolePermission"`
+	Source         string     `json:"source"`
+	ExpiresAt      *time.Time `json:"expiresAt,omitempty"`
+}
+
+type ClusterAccessList struct {
+	Items []ClusterAccess `json:"items"`
 }
 
 // PasswordChange sets a local user's password. CurrentPassword is required
