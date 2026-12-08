@@ -13,6 +13,7 @@ import (
 	"github.com/go-logr/logr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/k12r/k12r/internal/apitypes"
 	"github.com/k12r/k12r/internal/audit"
 	"github.com/k12r/k12r/internal/auth"
 	"github.com/k12r/k12r/internal/pki"
@@ -39,6 +40,9 @@ type Config struct {
 	Audit         audit.Recorder
 	// AuditLog answers audit queries; nil makes them return 503.
 	AuditLog audit.Querier
+	// Settings holds the values GET /api/v1/settings reports that the API
+	// does not know by itself (session TTL, retention, OIDC details).
+	Settings apitypes.Settings
 	Proxy    http.Handler // mounted on /k8s/
 	Now      func() time.Time
 	Log      logr.Logger
@@ -132,6 +136,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/rolepermissions/preview", s.reader(s.handlePreview))
 	s.mux.HandleFunc("GET /api/v1/audit", s.authenticated(s.handleAuditQuery))
 	s.mux.HandleFunc("GET /api/v1/audit/{id}", s.authenticated(s.handleAuditEvent))
+	s.mux.HandleFunc("GET /api/v1/settings", s.admin(s.handleSettings))
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}

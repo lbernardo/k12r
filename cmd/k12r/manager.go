@@ -28,29 +28,31 @@ import (
 )
 
 type managerOptions struct {
-	metricsAddr          string
-	probeAddr            string
-	secureMetrics        bool
-	enableLeaderElection bool
-	namespace            string
-	databaseURL          string
-	tunnelAddr           string
-	tunnelHostnames      []string
-	listenAddr           string
-	externalURL          string
-	serverHostnames      []string
-	tlsCertFile          string
-	tlsKeyFile           string
-	certTTL              time.Duration
-	sessionTTL           time.Duration
-	auditRetention       time.Duration
-	auditFailClosed      bool
-	oidcIssuerURL        string
-	oidcClientID         string
-	oidcGroupsClaim      string
-	oidcAutoProvision    bool
-	oidcScopes           []string
-	zap                  zap.Options
+	metricsAddr           string
+	probeAddr             string
+	secureMetrics         bool
+	enableLeaderElection  bool
+	namespace             string
+	databaseURL           string
+	tunnelAddr            string
+	tunnelHostnames       []string
+	listenAddr            string
+	externalURL           string
+	serverHostnames       []string
+	tlsCertFile           string
+	tlsKeyFile            string
+	certTTL               time.Duration
+	sessionTTL            time.Duration
+	auditRetention        time.Duration
+	auditFailClosed       bool
+	tunnelExternalAddress string
+	requireMFAForAdmins   bool
+	oidcIssuerURL         string
+	oidcClientID          string
+	oidcGroupsClaim       string
+	oidcAutoProvision     bool
+	oidcScopes            []string
+	zap                   zap.Options
 }
 
 func envOr(key, def string) string {
@@ -81,6 +83,8 @@ func newManagerCommand() *cobra.Command {
 	f.StringVar(&o.tunnelAddr, "tunnel-bind-address", ":7443", "Address where agents open their tunnels")
 	f.StringSliceVar(&o.tunnelHostnames, "tunnel-hostnames", []string{"localhost", "127.0.0.1"},
 		"DNS names / IPs placed in the tunnel server certificate")
+	f.StringVar(&o.tunnelExternalAddress, "tunnel-external-address", "",
+		"host:port agents use to reach the tunnel; default: host of --external-url with the --tunnel-bind-address port")
 	f.StringVar(&o.listenAddr, "listen-address", ":8443", "HTTPS address for the web UI, API and kube proxy")
 	f.StringVar(&o.externalURL, "external-url", envOr("K12R_EXTERNAL_URL", "https://localhost:8443"),
 		"URL users reach k12r at (env K12R_EXTERNAL_URL)")
@@ -93,6 +97,8 @@ func newManagerCommand() *cobra.Command {
 	f.DurationVar(&o.auditRetention, "audit-retention", 90*24*time.Hour, "How long audit events are kept")
 	f.BoolVar(&o.auditFailClosed, "audit-fail-closed", false,
 		"Refuse kube requests while audit events cannot be written")
+	f.BoolVar(&o.requireMFAForAdmins, "require-mfa-for-admins", true,
+		"Make local admins enroll and use TOTP at sign-in")
 	f.StringVar(&o.oidcIssuerURL, "oidc-issuer-url", os.Getenv("K12R_OIDC_ISSUER_URL"),
 		"OpenID Connect issuer; empty disables SSO (env K12R_OIDC_ISSUER_URL)")
 	f.StringVar(&o.oidcClientID, "oidc-client-id", os.Getenv("K12R_OIDC_CLIENT_ID"),
@@ -150,17 +156,19 @@ func runManager(o managerOptions) error {
 		return fmt.Errorf("--external-url must be an https URL, got %q", o.externalURL)
 	}
 	appOpts := app.Options{
-		Namespace:       o.namespace,
-		TunnelAddr:      o.tunnelAddr,
-		TunnelHostnames: o.tunnelHostnames,
-		ListenAddr:      o.listenAddr,
-		ExternalURL:     ext,
-		ServerHostnames: o.serverHostnames,
-		CertTTL:         o.certTTL,
-		SessionTTL:      o.sessionTTL,
-		AuditRetention:  o.auditRetention,
-		AuditFailClosed: o.auditFailClosed,
-		Log:             ctrl.Log,
+		Namespace:             o.namespace,
+		TunnelAddr:            o.tunnelAddr,
+		TunnelHostnames:       o.tunnelHostnames,
+		ListenAddr:            o.listenAddr,
+		ExternalURL:           ext,
+		ServerHostnames:       o.serverHostnames,
+		CertTTL:               o.certTTL,
+		SessionTTL:            o.sessionTTL,
+		AuditRetention:        o.auditRetention,
+		AuditFailClosed:       o.auditFailClosed,
+		TunnelExternalAddress: o.tunnelExternalAddress,
+		RequireAdminMFA:       o.requireMFAForAdmins,
+		Log:                   ctrl.Log,
 	}
 	if o.tlsCertFile != "" || o.tlsKeyFile != "" {
 		cert, err := tls.LoadX509KeyPair(o.tlsCertFile, o.tlsKeyFile)

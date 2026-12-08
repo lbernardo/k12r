@@ -200,3 +200,26 @@ type AuditPage struct {
 	Items []AuditEvent `json:"items"`
 	Next  string       `json:"next,omitempty"`
 }
+
+// OIDCSettings is the single sign-on configuration, without secrets.
+type OIDCSettings struct {
+	Enabled       bool     `json:"enabled"`
+	IssuerURL     string   `json:"issuerURL,omitempty"`
+	ClientID      string   `json:"clientID,omitempty"`
+	GroupsClaim   string   `json:"groupsClaim,omitempty"`
+	Scopes        []string `json:"scopes,omitempty"`
+	AutoProvision bool     `json:"autoProvision"`
+}
+
+// Settings is the read-only manager configuration shown to admins. Durations
+// use Go syntax ("8h0m0s").
+type Settings struct {
+	ExternalURL     string       `json:"externalURL"`
+	TunnelAddress   string       `json:"tunnelAddress"`
+	CertTTL         string       `json:"certTTL"`
+	SessionTTL      string       `json:"sessionTTL"`
+	AuditRetention  string       `json:"auditRetention"`
+	AuditFailClosed bool         `json:"auditFailClosed"`
+	RequireAdminMFA bool         `json:"requireAdminMFA"`
+	OIDC            OIDCSettings `json:"oidc"`
+}

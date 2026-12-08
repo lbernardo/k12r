@@ -15,6 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 
 	"github.com/k12r/k12r/internal/api"
+	"github.com/k12r/k12r/internal/apitypes"
 	"github.com/k12r/k12r/internal/audit"
 	"github.com/k12r/k12r/internal/auth"
 	"github.com/k12r/k12r/internal/controller"
@@ -37,6 +38,9 @@ type Options struct {
 	Listener        net.Listener // optional, overrides ListenAddr
 	ExternalURL     *url.URL
 	ServerHostnames []string
+	// TunnelExternalAddress is where agents reach the tunnel (host:port);
+	// default: the host of ExternalURL with the tunnel listener's port.
+	TunnelExternalAddress string
 	// TLSCert, when set, replaces the CA-issued server certificate; it is
 	// assumed to be publicly trusted, so no server CA goes into kubeconfigs.
 	TLSCert *tls.Certificate
@@ -45,6 +49,7 @@ type Options struct {
 	SessionTTL      time.Duration
 	AuditRetention  time.Duration
 	AuditFailClosed bool
+	RequireAdminMFA bool
 	OIDC            *auth.OIDCConfig // nil disables single sign-on
 
 	Log logr.Logger
@@ -158,17 +163,22 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		Log:          log.WithName("proxy"),
 	}
 	handler, err := api.New(api.Config{
-		Client:      mgr.GetClient(),
-		Credentials: &auth.Credentials{Client: mgr.GetClient(), Namespace: o.Namespace},
-		Sessions:    sessions,
-		CA:          ca,
-		ServerCA:    serverCA,
-		ExternalURL: o.ExternalURL,
-		CertTTL:     o.CertTTL,
-		OIDC:        oidcClient,
-		Audit:       writer,
-		Proxy:       kubeProxy,
-		Log:         log.WithName("api"),
+		Client:          mgr.GetClient(),
+		Credentials:     &auth.Credentials{Client: mgr.GetClient(), Namespace: o.Namespace},
+		Sessions:        sessions,
+		CA:              ca,
+		ServerCA:        serverCA,
+		ExternalURL:     o.ExternalURL,
+		CertTTL:         o.CertTTL,
+		OIDC:            oidcClient,
+		Audit:           writer,
+		Namespace:       o.Namespace,
+		TunnelAddress:   tunnelExternalAddress(o),
+		RequireAdminMFA: o.RequireAdminMFA,
+		AuditLog:        audit.PGQuerier{Pool: db.Pool},
+		Settings:        settings(o),
+		Proxy:           kubeProxy,
+		Log:             log.WithName("api"),
 	})
 	if err != nil {
 		return nil, err
@@ -189,4 +199,36 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		return nil, fmt.Errorf("add HTTPS server: %w", err)
 	}
 	return &Components{CA: ca, Registry: registry, Audit: writer}, nil
+}
+
+func tunnelExternalAddress(o Options) string {
+	if o.TunnelExternalAddress != "" {
+		return o.TunnelExternalAddress
+	}
+	addr := o.TunnelAddr
+	if o.TunnelListener != nil {
+		addr = o.TunnelListener.Addr().String()
+	}
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return ""
+	}
+	return net.JoinHostPort(o.ExternalURL.Hostname(), port)
+}
+
+func settings(o Options) apitypes.Settings {
+	sessionTTL := o.SessionTTL
+	if sessionTTL <= 0 {
+		sessionTTL = auth.DefaultSessionTTL
+	}
+	st := apitypes.Settings{
+		SessionTTL: sessionTTL.String(), AuditRetention: o.AuditRetention.String(), AuditFailClosed: o.AuditFailClosed,
+	}
+	if o.OIDC != nil {
+		st.OIDC = apitypes.OIDCSettings{
+			IssuerURL: o.OIDC.IssuerURL, ClientID: o.OIDC.ClientID, GroupsClaim: o.OIDC.GroupsClaim,
+			Scopes: o.OIDC.Scopes, AutoProvision: o.OIDC.AutoProvision,
+		}
+	}
+	return st
 }
