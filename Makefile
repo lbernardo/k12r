@@ -85,6 +85,30 @@ build: manifests generate fmt vet ## Build manager binary.
 run: manifests generate fmt vet ## Run a controller from your host.
 	go run ./cmd/k12r manager --metrics-secure=false
 
+##@ Web console
+
+WEB_DIR ?= web
+
+.PHONY: web-install
+web-install: ## Install the web console dependencies with yarn.
+	cd $(WEB_DIR) && yarn install --frozen-lockfile
+
+.PHONY: web-build
+web-build: web-install ## Build the web console into web/dist (embedded by go build).
+	cd $(WEB_DIR) && yarn build
+
+.PHONY: web-test
+web-test: web-install ## Typecheck and unit test the web console.
+	cd $(WEB_DIR) && yarn typecheck && yarn test
+
+.PHONY: web-dev
+web-dev: ## Run the web console dev server against https://localhost:8443.
+	cd $(WEB_DIR) && yarn dev
+
+.PHONY: web-e2e
+web-e2e: web-build ## Run the Playwright smoke tests of the web console.
+	cd $(WEB_DIR) && yarn e2e
+
 # If you wish to build the manager image targeting other platforms you can use the --platform flag.
 # (i.e. docker build --platform linux/arm64). However, you must enable docker buildKit for it.
 # More info: https://docs.docker.com/develop/develop-images/build_enhancements/
