@@ -455,4 +455,10 @@ func TestUserAccessThroughProxy(t *testing.T) {
 		}
 		return fmt.Errorf("got %v", err)
 	})
+	waitUntil(t, 15*time.Second, "audit of the disabled user's refusal", func() error {
+		if countAudit(ctx, t, "type = 'kube.request' AND username = $1 AND status_code = 403 AND details->>'reason' = 'user_disabled'", "alice") == 0 {
+			return errors.New("no user_disabled audit event")
+		}
+		return nil
+	})
 }

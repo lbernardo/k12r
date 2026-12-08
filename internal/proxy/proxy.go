@@ -77,20 +77,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeStatus(w, http.StatusNotFound, metav1.StatusReasonNotFound, "expected /k8s/<cluster>/<kubernetes API path>")
 		return
 	}
-	id, err := h.Auth.Authenticate(r)
-	switch {
-	case errors.Is(err, auth.ErrUserDisabled):
-		writeStatus(w, http.StatusForbidden, metav1.StatusReasonForbidden, "user is disabled")
-		return
-	case err != nil || id.Method != auth.MethodCertificate:
-		writeStatus(w, http.StatusUnauthorized, metav1.StatusReasonUnauthorized, "a valid k12r client certificate is required: run `k12r login`")
-		return
-	}
-	user := id.User
-
 	info := ParseRequestInfo(r.Method, rest, r.URL.Query())
 	ev := audit.Event{
-		Time: start, Type: audit.TypeKubeRequest, Username: user.Name, Groups: user.Status.Groups,
+		Time: start, Type: audit.TypeKubeRequest, Username: certUsername(r),
 		Cluster: cluster, Verb: info.Verb, Resource: info.Resource, Subresource: info.Subresource,
 		Namespace: info.Namespace, Name: info.Name, SourceIP: audit.SourceIP(r),
 		UserAgent: r.UserAgent(), RequestID: newRequestID(),
@@ -99,6 +88,41 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ev.Details = map[string]any{"path": rest}
 	}
 	w.Header().Set(RequestIDHeader, ev.RequestID)
+
+	// Refused authentications are audited too, under the name the client
+	// certificate claims (empty without one).
+	refuse := func(code int, reason metav1.StatusReason, auditReason, message string) {
+		ev.StatusCode = code
+		if ev.Details == nil {
+			ev.Details = map[string]any{}
+		}
+		ev.Details["reason"] = auditReason
+		h.Audit.Record(ev)
+		writeStatus(w, code, reason, message)
+	}
+	const needCert = "a valid k12r client certificate is required: run `k12r login`"
+	id, err := h.Auth.Authenticate(r)
+	switch {
+	case errors.Is(err, auth.ErrUserDisabled):
+		refuse(http.StatusForbidden, metav1.StatusReasonForbidden, "user_disabled", "user is disabled")
+		return
+	case errors.Is(err, auth.ErrUserNotFound):
+		refuse(http.StatusUnauthorized, metav1.StatusReasonUnauthorized, "unknown_user", needCert)
+		return
+	case errors.Is(err, auth.ErrUnauthenticated):
+		refuse(http.StatusUnauthorized, metav1.StatusReasonUnauthorized, "no_client_certificate", needCert)
+		return
+	case err != nil:
+		h.log().Error(err, "Failed to authenticate kube request", "cluster", cluster)
+		refuse(http.StatusUnauthorized, metav1.StatusReasonUnauthorized, "authentication_error", needCert)
+		return
+	case id.Method != auth.MethodCertificate:
+		ev.Username = id.User.Name
+		refuse(http.StatusUnauthorized, metav1.StatusReasonUnauthorized, "no_client_certificate", needCert)
+		return
+	}
+	user := id.User
+	ev.Username, ev.Groups = user.Name, user.Status.Groups
 
 	if !auth.HasClusterAccess(user, cluster, start) {
 		ev.StatusCode = http.StatusForbidden
@@ -192,6 +216,14 @@ func sessionDetails(r *http.Request, rest string, upgrade bool) map[string]any {
 		}
 	}
 	return d
+}
+
+// certUsername is the user named by a verified client certificate, if any.
+func certUsername(r *http.Request) string {
+	if r.TLS != nil && len(r.TLS.VerifiedChains) > 0 && len(r.TLS.VerifiedChains[0]) > 0 {
+		return r.TLS.VerifiedChains[0][0].Subject.CommonName
+	}
+	return ""
 }
 
 func newRequestID() string {

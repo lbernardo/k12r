@@ -241,3 +241,37 @@ func TestProxyAuditsWatchOpenAndClose(t *testing.T) {
 		t.Fatalf("watch events = %+v", events)
 	}
 }
+
+func TestProxyAuditsAuthenticationRefusals(t *testing.T) {
+	f := newFixture(t)
+	f.serve(asCert(httptest.NewRequest("GET", "/k8s/dev/api/v1/namespaces/team-a/pods", nil), "carol"))
+	f.serve(asCert(httptest.NewRequest("GET", "/k8s/dev/api/v1/pods", nil), "ghost"))
+	f.serve(httptest.NewRequest("GET", "/k8s/dev/api/v1/pods", nil))
+
+	events := f.audit.all()
+	if len(events) != 3 {
+		t.Fatalf("events = %+v", events)
+	}
+	want := []struct {
+		user   string
+		status int
+		reason string
+	}{
+		{"carol", http.StatusForbidden, "user_disabled"},
+		{"ghost", http.StatusUnauthorized, "unknown_user"},
+		{"", http.StatusUnauthorized, "no_client_certificate"},
+	}
+	for i, w := range want {
+		ev := events[i]
+		if ev.Type != audit.TypeKubeRequest || ev.Username != w.user || ev.StatusCode != w.status ||
+			ev.Cluster != "dev" || ev.Details["reason"] != w.reason || ev.RequestID == "" {
+			t.Errorf("event %d = %+v, want user=%q status=%d reason=%q", i, ev, w.user, w.status, w.reason)
+		}
+	}
+	if events[0].Namespace != "team-a" || events[0].Verb != "list" {
+		t.Errorf("refusals must keep the request target: %+v", events[0])
+	}
+	if f.upstream.hits != 0 {
+		t.Fatal("refused requests must never reach the cluster")
+	}
+}
