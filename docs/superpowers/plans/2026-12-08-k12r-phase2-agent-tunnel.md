@@ -2583,7 +2583,8 @@ func TestAgentSyncsRBACThroughTunnel(t *testing.T) {
 	go func() { _ = srv.Start(ctx) }()
 
 	// Agent side, against a real API server.
-	if err := target.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-a"}}); err != nil {
+	err = target.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-a"}})
+	if err != nil && !apierrors.IsAlreadyExists(err) {
 		t.Fatal(err)
 	}
 	handler := agent.NewHandler(&agent.Applier{Client: target, FieldOwner: "k12r-agent"}, func(context.Context) (agentapi.Info, error) {
