@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { RouterProvider } from 'react-router'
 import { meKey } from '@/lib/auth'
 import { makeQueryClient } from '@/lib/queryClient'
+import { ToastProvider } from '@/ui/Toast'
 import { createRouter } from './router'
 
 export function App() {
@@ -14,7 +15,9 @@ export function App() {
   const [router] = useState(createRouter)
   return (
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
     </QueryClientProvider>
   )
 }
