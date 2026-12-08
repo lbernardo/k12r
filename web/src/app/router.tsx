@@ -4,6 +4,9 @@ import { ClusterDetailPage } from '@/features/clusters/ClusterDetailPage'
 import { ClusterFormPage } from '@/features/clusters/ClusterFormPage'
 import { ClustersPage } from '@/features/clusters/ClustersPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
+import { GroupDetailPage } from '@/features/groups/GroupDetailPage'
+import { GroupFormPage } from '@/features/groups/GroupFormPage'
+import { GroupsPage } from '@/features/groups/GroupsPage'
 import { UserDetailPage } from '@/features/users/UserDetailPage'
 import { UserFormPage } from '@/features/users/UserFormPage'
 import { UsersPage } from '@/features/users/UsersPage'
@@ -22,6 +25,10 @@ export const appRoutes: RouteObject[] = [
   { path: 'users/new', element: <RequireRole role="admin"><UserFormPage /></RequireRole> },
   { path: 'users/:name', element: <RequireRole role="reader"><UserDetailPage /></RequireRole> },
   { path: 'users/:name/edit', element: <RequireRole role="admin"><UserFormPage /></RequireRole> },
+  { path: 'groups', element: <RequireRole role="reader"><GroupsPage /></RequireRole> },
+  { path: 'groups/new', element: <RequireRole role="admin"><GroupFormPage /></RequireRole> },
+  { path: 'groups/:name', element: <RequireRole role="reader"><GroupDetailPage /></RequireRole> },
+  { path: 'groups/:name/edit', element: <RequireRole role="admin"><GroupFormPage /></RequireRole> },
   { path: '*', element: <NotFound /> },
 ]
 
