@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
 	"k8s.io/apimachinery/pkg/types"
 
@@ -34,6 +35,9 @@ func newOIDCEnv(t *testing.T, idp *oidctest.Provider, autoProvision bool) (*env,
 		c.ExternalURL = mustURL(t, base)
 		c.OIDC = o
 	})
+	// The browser's cookie jar runs on the wall clock, so the session cookie
+	// must expire relative to it, not to the fixed test clock.
+	e.sessions.Now = time.Now
 	srv.Config.Handler = e.server
 	srv.Start()
 	t.Cleanup(srv.Close)
