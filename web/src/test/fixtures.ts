@@ -1,4 +1,4 @@
-import type { ClusterSummary, Me } from '@/lib/types'
+import type { AccessRequest, ClusterSummary, Me, RequestablePermission } from '@/lib/types'
 
 export const viewer: Me = {
   username: 'vera',
@@ -37,3 +37,27 @@ export const clusters: ClusterSummary[] = [
     accessible: false,
   },
 ]
+
+export const request = (over: Partial<AccessRequest> = {}): AccessRequest => ({
+  name: 'alice-prod-view-x7k2',
+  user: 'alice',
+  rolePermission: 'prod-view',
+  clusters: ['dev'],
+  duration: '2h0m0s',
+  reason: 'INC-1234 investigation',
+  state: 'Pending',
+  createdAt: '2026-12-08T11:00:00Z',
+  canReview: false,
+  canRevoke: false,
+  ...over,
+})
+
+export const offer = (over: Partial<RequestablePermission> = {}): RequestablePermission => ({
+  name: 'prod-view',
+  description: 'Read-only access to production',
+  clusters: ['dev'],
+  namespaces: ['default'],
+  maxDuration: '4h0m0s',
+  approvers: ['bob', 'group:leads'],
+  ...over,
+})
