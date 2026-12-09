@@ -1,6 +1,8 @@
 # Build the web console
 FROM --platform=$BUILDPLATFORM node:26-alpine AS web
 WORKDIR /web
+# node 25+ no longer ships corepack/yarn; install the version the lockfile was written with.
+RUN npm install -g yarn@1.22.22
 COPY web/package.json web/yarn.lock web/.nvmrc ./
 COPY web/scripts ./scripts
 RUN yarn install --frozen-lockfile
