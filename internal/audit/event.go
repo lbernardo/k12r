@@ -26,6 +26,11 @@ const (
 	TypeCRDUpdate         = "crd.update"
 	TypeCRDDelete         = "crd.delete"
 	TypeAgentTokenViewed  = "cluster.agent_token_viewed"
+
+	TypeAccessRequestCreate  = "accessrequest.create"
+	TypeAccessRequestApprove = "accessrequest.approve"
+	TypeAccessRequestDeny    = "accessrequest.deny"
+	TypeAccessRequestRevoke  = "accessrequest.revoke"
 )
 
 // Event is one audit record (table audit_events).

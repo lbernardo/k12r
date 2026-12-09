@@ -223,3 +223,58 @@ type Settings struct {
 	RequireAdminMFA bool         `json:"requireAdminMFA"`
 	OIDC            OIDCSettings `json:"oidc"`
 }
+
+// AccessRequest is an AccessRequest as the console and CLI show it. State is
+// "Pending" until the controller validates it, and "Expired" as soon as an
+// approved request runs out, even before the controller records that.
+// CanReview tells whether the caller may approve or deny it now; CanRevoke
+// whether the caller may revoke it (or cancel it, when it is their own).
+type AccessRequest struct {
+	Name           string     `json:"name"`
+	User           string     `json:"user"`
+	RolePermission string     `json:"rolePermission"`
+	Clusters       []string   `json:"clusters"`
+	Duration       string     `json:"duration"`
+	Reason         string     `json:"reason"`
+	State          string     `json:"state"`
+	Message        string     `json:"message,omitempty"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	ReviewedBy     string     `json:"reviewedBy,omitempty"`
+	ReviewComment  string     `json:"reviewComment,omitempty"`
+	ReviewedAt     *time.Time `json:"reviewedAt,omitempty"`
+	ExpiresAt      *time.Time `json:"expiresAt,omitempty"`
+	CanReview      bool       `json:"canReview"`
+	CanRevoke      bool       `json:"canRevoke"`
+}
+
+type AccessRequestList struct {
+	Items []AccessRequest `json:"items"`
+}
+
+// AccessRequestCreate asks for access to a RolePermission. Duration is a Go
+// duration such as "30m" or "2h".
+type AccessRequestCreate struct {
+	RolePermission string `json:"rolePermission"`
+	Duration       string `json:"duration"`
+	Reason         string `json:"reason"`
+}
+
+// AccessRequestDecision carries the reviewer's comment (required to deny).
+type AccessRequestDecision struct {
+	Comment string `json:"comment,omitempty"`
+}
+
+// RequestablePermission is a RolePermission anyone may ask for. Approvers
+// lists users by name and groups as "group:<name>".
+type RequestablePermission struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description,omitempty"`
+	Clusters    []string `json:"clusters"`
+	Namespaces  []string `json:"namespaces"`
+	MaxDuration string   `json:"maxDuration"`
+	Approvers   []string `json:"approvers"`
+}
+
+type RequestablePermissionList struct {
+	Items []RequestablePermission `json:"items"`
+}
