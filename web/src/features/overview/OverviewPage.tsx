@@ -1,10 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api, enc } from '@/lib/api'
+import { useAccessRequests } from '@/lib/accessrequests'
 import { canRead, useCurrentUser } from '@/lib/auth'
+import { prettyDuration } from '@/lib/duration'
 import { useClusters, useList } from '@/lib/resources'
 import { formatRelative } from '@/lib/time'
 import type { AuditPage, Group, RolePermission, User } from '@/lib/types'
+import { buttonClass } from '@/ui/Button'
 import { DataTable } from '@/ui/DataTable'
 import { CodeBlock } from '@/ui/CodeBlock'
 import { EmptyState } from '@/ui/EmptyState'
@@ -27,6 +30,8 @@ export function OverviewPage() {
     queryFn: ({ signal }) => api.get<AuditPage>('/api/v1/audit?limit=8', signal),
   })
 
+  const toReview = useAccessRequests('review', { state: 'Pending', refetchInterval: 30_000 })
+
   const all = clusters.data ?? []
   const mine = all.filter((c) => c.accessible)
   const connected = all.filter((c) => c.phase === 'Connected').length
@@ -46,6 +51,27 @@ export function OverviewPage() {
     <>
       <PageHeader title={`Hello, ${me.displayName || me.username}`} context={clusters.data ? context : undefined} />
       <PageBody>
+        {toReview.data && toReview.data.length > 0 && (
+          <Section
+            title="Waiting for your review"
+            description="Requests for the permissions you approve."
+            actions={<Link to="/access?tab=review" className="text-sm font-medium text-accent hover:underline">Open all</Link>}
+          >
+            <DataTable
+              caption="Requests waiting for your review"
+              columns={[
+                { key: 'user', header: 'Requested by', cell: (r) => <span className="font-mono">{r.user}</span> },
+                { key: 'permission', header: 'Permission', cell: (r) => <span className="font-mono">{r.rolePermission}</span> },
+                { key: 'duration', header: 'For', cell: (r) => prettyDuration(r.duration) },
+                { key: 'reason', header: 'Reason', cell: (r) => <span className="block max-w-xs truncate" title={r.reason}>{r.reason}</span> },
+                { key: 'asked', header: 'Requested', cell: (r) => formatRelative(r.createdAt) },
+              ]}
+              rows={toReview.data.slice(0, 5)}
+              rowKey={(r) => r.name}
+              rowHref={(r) => `/access/${enc(r.name)}`}
+            />
+          </Section>
+        )}
         <Section title="Your clusters" description="Clusters you can reach with kubectl right now." actions={<KubeconfigButton clusters={all} />}>
           {clusters.isPending && <Loading />}
           {clusters.isError && <ErrorBanner error={clusters.error} onRetry={() => void clusters.refetch()} />}
@@ -60,7 +86,13 @@ export function OverviewPage() {
               rows={mine}
               rowKey={(c) => c.name}
               rowHref={(c) => `/clusters/${enc(c.name)}`}
-              empty={<EmptyState title="No clusters for you yet" body="Ask an administrator for a permission on the clusters you need." />}
+              empty={
+                <EmptyState
+                  title="No clusters for you yet"
+                  body="Request temporary access to a permission, or ask an administrator to give you one."
+                  action={<Link to="/access/new" className={buttonClass('secondary')}>Request access</Link>}
+                />
+              }
             />
           )}
         </Section>

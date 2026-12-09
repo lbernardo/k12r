@@ -100,7 +100,8 @@ O manager serve o console em `https://<external-url>/`. Pelo console você pode:
 - entrar com senha + TOTP ou SSO;
 - gerenciar clusters (com o comando de instalação do agente), usuários, grupos e permissões, com preview do RBAC aplicado;
 - consultar o audit log com filtros compartilháveis pela URL;
-- baixar um kubeconfig (a chave é gerada no navegador e só o CSR vai ao servidor).
+- baixar um kubeconfig (a chave é gerada no navegador e só o CSR vai ao servidor);
+- pedir acesso temporário, e aprovar, negar ou revogar pedidos (Access requests).
 
 O console é uma SPA React em `web/` (yarn), embutida no binário pelo pacote Go `web`:
 
@@ -153,6 +154,24 @@ CERT=~/.k12r
 curl --cacert $CERT/server-ca.crt --cert $CERT/client.crt --key $CERT/client.key \
   https://localhost:8443/api/v1/audit?type=crd.update
 ```
+
+### Solicitações de acesso (JIT)
+
+RolePermissions com `requestable: true` podem ser pedidas por qualquer usuário, por até `maxRequestDuration`.
+Quem aprova: usuários em `approvers.users`, membros de `approvers.groups` e admins (ninguém aprova a
+própria solicitação). A aprovação libera o acesso na hora e ele expira sozinho; aprovadores e admins
+podem revogar antes, e o solicitante pode cancelar enquanto estiver `Pending`.
+
+```bash
+curl -sk -b cookies https://localhost:8443/api/v1/requestable-permissions
+curl -sk -b cookies -X POST https://localhost:8443/api/v1/accessrequests -H 'X-CSRF-Token: …' \
+  -d '{"rolePermission":"prod-view","duration":"2h","reason":"INC-1234"}'
+curl -sk -b cookies 'https://localhost:8443/api/v1/accessrequests?scope=review&state=Pending'
+curl -sk -b cookies -X POST https://localhost:8443/api/v1/accessrequests/<nome>/approve -H 'X-CSRF-Token: …' -d '{"comment":"ok"}'
+```
+
+Eventos de audit: `accessrequest.create`, `.approve`, `.deny` e `.revoke`. A expiração automática aparece
+no `state` da solicitação, não no audit.
 
 Testes: `make test` (envtest + Docker para o Postgres).
 

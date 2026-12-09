@@ -43,3 +43,16 @@ export function httpTone(code: number): Tone {
   if (code === 401 || code === 403 || code >= 500) return 'danger'
   return 'warn'
 }
+
+export function requestTone(state: string): Tone {
+  switch (state) {
+    case 'Pending':
+      return 'warn'
+    case 'Approved':
+      return 'ok'
+    case 'Denied':
+      return 'danger'
+    default:
+      return 'idle' // Expired, Revoked
+  }
+}
