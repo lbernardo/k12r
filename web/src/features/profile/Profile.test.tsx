@@ -3,6 +3,7 @@ import { RequireAuth } from '@/lib/auth'
 import { plain } from '@/test/fixtures'
 import { mockApi, reply } from '@/test/mockApi'
 import { renderRoutes } from '@/test/render'
+import { creationOptions, stubWebAuthn } from '@/test/webauthn'
 import { ProfilePage } from './ProfilePage'
 import { describeAgent } from './SessionsSection'
 
@@ -25,6 +26,8 @@ test('turns on two-factor authentication', async () => {
   let mfa = false
   const { calls } = mockApi({
     'GET /api/v1/me': () => ({ ...plain, mfaEnabled: mfa }),
+    'GET /api/v1/me/mfa': () => ({ totp: mfa, securityKeys: [] }),
+    'GET /api/v1/auth/providers': { local: true, oidc: false, webauthn: false },
     'GET /api/v1/clusters': { items: [] },
     'GET /api/v1/me/sessions': sessions,
     'POST /api/v1/me/mfa': { secret: 'JBSWY3DPEHPK3PXP', uri: 'otpauth://totp/k12r:alice?secret=JBSWY3DPEHPK3PXP&issuer=k12r' },
@@ -35,13 +38,68 @@ test('turns on two-factor authentication', async () => {
   })
   const { user } = renderRoutes(routes, '/profile')
   const section = await screen.findByRole('region', { name: 'Two-factor authentication' })
-  await user.click(within(section).getByRole('button', { name: 'Turn on' }))
+  await user.click(await within(section).findByRole('button', { name: 'Turn on' }))
   await within(section).findByAltText('QR code for your authenticator app')
   await user.type(within(section).getByLabelText('Authentication code'), '123456')
   await user.click(within(section).getByRole('button', { name: 'Confirm and turn on' }))
 
   expect(await within(section).findByText('On')).toBeInTheDocument()
   expect(calls.find((c) => c.path === '/api/v1/me/mfa/confirm')!.body).toEqual({ code: '123456' })
+})
+
+test('adds and removes a security key', async () => {
+  const { create } = stubWebAuthn()
+  const key = { id: 'Y3JlZA', name: 'Work laptop', createdAt: '2026-12-08T11:00:00Z' }
+  let keys: (typeof key)[] = []
+  const { calls } = mockApi({
+    'GET /api/v1/me': () => ({ ...plain, mfaEnabled: keys.length > 0 }),
+    'GET /api/v1/me/mfa': () => ({ totp: false, securityKeys: keys }),
+    'GET /api/v1/auth/providers': { local: true, oidc: false, webauthn: true },
+    'GET /api/v1/clusters': { items: [] },
+    'GET /api/v1/me/sessions': sessions,
+    'POST /api/v1/me/webauthn': creationOptions,
+    'POST /api/v1/me/webauthn/confirm': () => {
+      keys = [key]
+      return reply(201, key)
+    },
+    'POST /api/v1/me/webauthn/Y3JlZA/remove': (body: unknown) => {
+      if ((body as { password: string }).password !== 'pw') return reply(403, { code: 'invalid_credentials', message: 'the password is incorrect' })
+      keys = []
+      return reply(204)
+    },
+  })
+  const { user } = renderRoutes(routes, '/profile')
+  const section = await screen.findByRole('region', { name: 'Two-factor authentication' })
+  await user.click(await within(section).findByRole('button', { name: 'Add security key' }))
+  const name = within(section).getByLabelText('Name')
+  await user.clear(name)
+  await user.type(name, 'Work laptop')
+  await user.click(within(section).getByRole('button', { name: 'Register key' }))
+
+  const list = await within(section).findByRole('list', { name: 'Your security keys' })
+  expect(within(list).getByText('Work laptop')).toBeInTheDocument()
+  expect(within(section).getByText('On')).toBeInTheDocument()
+  expect(create).toHaveBeenCalledOnce()
+  expect(calls.find((c) => c.path === '/api/v1/me/webauthn/confirm')!.body).toMatchObject({ name: 'Work laptop', credential: { id: 'Y3JlZA' } })
+
+  await user.click(within(list).getByRole('button', { name: 'Remove Work laptop' }))
+  const dialog = await screen.findByRole('dialog')
+  await user.type(within(dialog).getByLabelText('Password'), 'pw')
+  await user.click(within(dialog).getByRole('button', { name: 'Remove' }))
+  await waitFor(() => expect(within(section).queryByRole('list', { name: 'Your security keys' })).not.toBeInTheDocument())
+  expect(within(section).getByText('Off')).toBeInTheDocument()
+})
+
+test('keeps the last factor of an account that requires one', async () => {
+  mockApi({
+    'GET /api/v1/me': { ...plain, mfaEnabled: true, mfaRequired: true },
+    'GET /api/v1/me/mfa': { totp: false, securityKeys: [{ id: 'k1', name: 'YubiKey', createdAt: '2026-12-08T11:00:00Z' }] },
+    'GET /api/v1/auth/providers': { local: true, oidc: false, webauthn: true },
+    'GET /api/v1/clusters': { items: [] },
+    'GET /api/v1/me/sessions': sessions,
+  })
+  renderRoutes(routes, '/profile')
+  expect(await screen.findByRole('button', { name: 'Remove YubiKey' })).toBeDisabled()
 })
 
 test('signs out another session', async () => {

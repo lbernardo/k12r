@@ -79,15 +79,21 @@ func (s *Server) handleMFADisable(w http.ResponseWriter, r *http.Request, id *au
 	if !requireSession(w, id) || !requireLocal(w, id.User) {
 		return
 	}
-	if s.mfaRequired(id.User) {
-		writeError(w, http.StatusConflict, "mfa_required", "admins must keep two-factor authentication enabled")
-		return
-	}
 	var body apitypes.MFADisable
 	if !readJSON(w, r, &body) {
 		return
 	}
 	ctx, name, now, ip := r.Context(), id.User.Name, s.cfg.Now(), audit.SourceIP(r)
+	f, err := s.cfg.Credentials.Factors(ctx, name)
+	if err != nil {
+		s.cfg.Log.Error(err, "Failed to read credentials", "user", name)
+		writeError(w, http.StatusInternalServerError, "internal", "could not read the credentials")
+		return
+	}
+	if s.mfaRequired(id.User) && f.SecurityKeys == 0 {
+		writeError(w, http.StatusConflict, "mfa_required", "admins must keep a second factor; add a security key first")
+		return
+	}
 	if s.rateLimited(name, ip, now) {
 		writeError(w, http.StatusTooManyRequests, "too_many_attempts", "too many failed attempts, try again in a few minutes")
 		return
@@ -112,7 +118,7 @@ func (s *Server) handleMFADisable(w http.ResponseWriter, r *http.Request, id *au
 		writeError(w, http.StatusInternalServerError, "internal", "could not disable two-factor authentication")
 		return
 	}
-	s.record(r, audit.TypeMFADisabled, name, http.StatusNoContent, map[string]any{"target": name})
+	s.record(r, audit.TypeMFADisabled, name, http.StatusNoContent, map[string]any{"target": name, "method": apitypes.MFAMethodTOTP})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -175,8 +181,8 @@ func (s *Server) handleResetUserMFA(w http.ResponseWriter, r *http.Request, id *
 	if !ok || !requireLocal(w, target) {
 		return
 	}
-	if err := s.cfg.Credentials.DisableTOTP(r.Context(), target); err != nil {
-		s.cfg.Log.Error(err, "Failed to reset TOTP", "user", target.Name)
+	if err := s.cfg.Credentials.ResetMFA(r.Context(), target); err != nil {
+		s.cfg.Log.Error(err, "Failed to reset second factors", "user", target.Name)
 		writeError(w, http.StatusInternalServerError, "internal", "could not reset two-factor authentication")
 		return
 	}

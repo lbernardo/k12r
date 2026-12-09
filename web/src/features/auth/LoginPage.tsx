@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { FingerprintPattern } from 'lucide-react'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { api, ApiError } from '@/lib/api'
 import { goNext, meKey, safeNext, useMe } from '@/lib/auth'
-import type { AuthProviders, LoginResponse, MFAEnrollment } from '@/lib/types'
+import type { AuthProviders, LoginResponse, MFAEnrollment, MFAMethod } from '@/lib/types'
+import { createCredential, defaultKeyName, getAssertion, webauthnSupported } from '@/lib/webauthn'
 import { Button, buttonClass } from '@/ui/Button'
 import { Field, Input } from '@/ui/Field'
 import { FullPageLoading } from '@/ui/Loading'
@@ -12,7 +14,10 @@ import { CodeInput } from './CodeInput'
 import { authErrorText, ssoErrorText } from './messages'
 import { TotpEnrollment } from './TotpEnrollment'
 
-type Step = { kind: 'password' } | { kind: 'mfa' } | { kind: 'enroll'; enrollment: MFAEnrollment }
+type Step =
+  | { kind: 'password' }
+  | { kind: 'mfa'; methods: MFAMethod[] }
+  | { kind: 'enroll'; enrollment: MFAEnrollment; methods: MFAMethod[] }
 
 const anonymous = { allowAnonymous: true }
 
@@ -41,8 +46,8 @@ export function LoginPage() {
   const onResponse = async (res: LoginResponse) => {
     setError(null)
     if (res.status === 'ok') await qc.invalidateQueries({ queryKey: meKey })
-    else if (res.status === 'mfa_required') setStep({ kind: 'mfa' })
-    else if (res.enrollment) setStep({ kind: 'enroll', enrollment: res.enrollment })
+    else if (res.status === 'mfa_required') setStep({ kind: 'mfa', methods: res.methods ?? ['totp'] })
+    else if (res.enrollment) setStep({ kind: 'enroll', enrollment: res.enrollment, methods: res.methods ?? ['totp'] })
   }
   const onError = (e: unknown) => {
     setError(authErrorText(e))
@@ -51,6 +56,8 @@ export function LoginPage() {
 
   const title =
     step.kind === 'password' ? 'Sign in to k12r' : step.kind === 'mfa' ? 'Two-factor authentication' : 'Set up two-factor authentication'
+  const canUseKey = step.kind !== 'password' && step.methods.includes('webauthn') && webauthnSupported()
+  const canUseCode = step.kind === 'mfa' && step.methods.includes('totp')
 
   return (
     <div className="grid min-h-screen place-items-center px-4 py-10">
@@ -61,7 +68,7 @@ export function LoginPage() {
         </div>
         <div className="border border-line bg-surface px-6 py-6">
           <h1 className="mb-1 font-display text-2xl font-semibold tracking-tight">{title}</h1>
-          {step.kind === 'mfa' && <p className="mb-4 text-muted">Enter the 6-digit code from your authenticator app.</p>}
+          {step.kind === 'mfa' && <p className="mb-4 text-muted">{mfaHint(canUseKey, canUseCode, step.methods)}</p>}
           {step.kind === 'password' && <p className="mb-4 text-muted">Kubernetes access, granted and audited.</p>}
           {error && (
             <p role="alert" className="mb-4 border-l-2 border-danger bg-danger/5 px-3 py-2 text-ink">
@@ -71,11 +78,23 @@ export function LoginPage() {
           {step.kind === 'password' && <PasswordForm onResponse={onResponse} onError={onError} />}
           {step.kind === 'enroll' && (
             <div className="flex flex-col gap-4">
+              {canUseKey && (
+                <>
+                  <SecurityKeyButton register label="Use Touch ID or a security key" onResponse={onResponse} onError={onError} />
+                  <Divider />
+                </>
+              )}
               <TotpEnrollment enrollment={step.enrollment} />
               <CodeForm label="Turn on and sign in" onResponse={onResponse} onError={onError} />
             </div>
           )}
-          {step.kind === 'mfa' && <CodeForm label="Verify" onResponse={onResponse} onError={onError} />}
+          {step.kind === 'mfa' && (
+            <div className="flex flex-col gap-4">
+              {canUseKey && <SecurityKeyButton label="Use security key" onResponse={onResponse} onError={onError} />}
+              {canUseKey && canUseCode && <Divider />}
+              {canUseCode && <CodeForm label="Verify" onResponse={onResponse} onError={onError} />}
+            </div>
+          )}
           {step.kind !== 'password' && (
             <button type="button" onClick={() => setStep({ kind: 'password' })} className="mt-4 text-xs text-muted hover:text-ink">
               Start over
@@ -146,5 +165,48 @@ function CodeForm({ label, onResponse, onError }: {
         {verify.isPending ? 'Checking…' : label}
       </Button>
     </form>
+  )
+}
+
+function mfaHint(key: boolean, code: boolean, methods: MFAMethod[]): string {
+  if (key && code) return 'Use Touch ID, Windows Hello or your security key, or enter the 6-digit code from your authenticator app.'
+  if (key) return 'Use Touch ID, Windows Hello or the security key registered to your account.'
+  if (code) return 'Enter the 6-digit code from your authenticator app.'
+  return methods.includes('webauthn')
+    ? "Your account signs in with a security key, which this browser can't use. Open the console in a browser that supports security keys."
+    : 'No second factor is available for your account. Ask an administrator.'
+}
+
+function Divider() {
+  return (
+    <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
+      <span className="h-px flex-1 bg-line" />
+      or
+      <span className="h-px flex-1 bg-line" />
+    </div>
+  )
+}
+
+// SecurityKeyButton runs the WebAuthn step of a sign-in: it signs with a
+// registered key, or registers one when the account must set up a second factor.
+function SecurityKeyButton({ label, register = false, onResponse, onError }: {
+  label: string
+  register?: boolean
+  onResponse: (r: LoginResponse) => Promise<void>
+  onError: (e: unknown) => void
+}) {
+  const run = useMutation({
+    mutationFn: async () => {
+      const options = await api.post<Record<string, unknown>>('/api/v1/auth/webauthn/options')
+      const credential = register ? await createCredential(options) : await getAssertion(options)
+      return api.post<LoginResponse>('/api/v1/auth/webauthn', register ? { name: defaultKeyName(), credential } : { credential })
+    },
+    meta: anonymous,
+  })
+  return (
+    <Button variant="primary" className="w-full" disabled={run.isPending} onClick={() => run.mutateAsync().then(onResponse, onError)}>
+      <FingerprintPattern className="size-4" aria-hidden />
+      {run.isPending ? 'Waiting for your key…' : label}
+    </Button>
   )
 }

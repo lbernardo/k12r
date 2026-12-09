@@ -18,6 +18,8 @@ export function authErrorText(e: unknown): string {
         return 'Wrong username or password.'
       case 'too_many_attempts':
         return 'Too many attempts. Wait a few minutes and try again.'
+      case 'invalid_security_key':
+        return "The security key couldn't be verified. Try again, or use another key registered to your account."
       case 'invalid_code':
         return "That code didn't work. Enter the newest code from your authenticator app."
       case 'mfa_expired':

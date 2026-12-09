@@ -204,14 +204,30 @@ export interface MFAEnrollment {
   uri: string
 }
 
+export type MFAMethod = 'totp' | 'webauthn'
+
 export interface LoginResponse {
   status: LoginStatus
+  methods?: MFAMethod[]
   enrollment?: MFAEnrollment
 }
 
 export interface AuthProviders {
   local: boolean
   oidc: boolean
+  webauthn?: boolean
+}
+
+export interface SecurityKey {
+  id: string
+  name: string
+  createdAt: string
+  lastUsedAt?: string
+}
+
+export interface MFAStatus {
+  totp: boolean
+  securityKeys: SecurityKey[]
 }
 
 export interface KubeObject {
@@ -240,4 +256,33 @@ export interface ClusterAccess {
   rolePermission: string
   source: string
   expiresAt?: string
+}
+
+export type AccessRequestState = 'Pending' | 'Approved' | 'Denied' | 'Expired' | 'Revoked'
+
+export interface AccessRequest {
+  name: string
+  user: string
+  rolePermission: string
+  clusters: string[]
+  duration: string
+  reason: string
+  state: AccessRequestState
+  message?: string
+  createdAt: string
+  reviewedBy?: string
+  reviewComment?: string
+  reviewedAt?: string
+  expiresAt?: string
+  canReview: boolean
+  canRevoke: boolean
+}
+
+export interface RequestablePermission {
+  name: string
+  description?: string
+  clusters: string[]
+  namespaces: string[]
+  maxDuration: string
+  approvers: string[]
 }

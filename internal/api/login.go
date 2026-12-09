@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-webauthn/webauthn/webauthn"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -23,9 +24,10 @@ const (
 	mfaTTL     = 5 * time.Minute
 	purposeMFA = "mfa"
 
-	mfaVerify     = "verify"      // sign-in of a user with TOTP
-	mfaEnroll     = "enroll"      // sign-in that must first enroll TOTP
-	mfaSelfEnroll = "self-enroll" // enrollment started from the profile
+	mfaVerify        = "verify"          // sign-in of a user with a second factor
+	mfaEnroll        = "enroll"          // sign-in that must first enroll a second factor
+	mfaSelfEnroll    = "self-enroll"     // TOTP enrollment started from the profile
+	mfaSelfEnrollKey = "self-enroll-key" // security key registration started from the profile
 )
 
 var (
@@ -34,18 +36,24 @@ var (
 	errLoginInternal = errors.New("internal error")
 )
 
-// mfaChallenge is a pending TOTP step, kept in an encrypted cookie.
+// mfaChallenge is a pending second-factor step, kept in an encrypted cookie.
 type mfaChallenge struct {
 	User   string `json:"u"`
 	Mode   string `json:"m"`
 	Secret string `json:"k,omitempty"` // TOTP secret being enrolled
+	// WebAuthn is the ceremony in progress (its challenge), if any.
+	WebAuthn *webauthn.SessionData `json:"w,omitempty"`
+	// Expires is when the step ends (Unix seconds); updating the cookie,
+	// for instance to start a WebAuthn ceremony, does not extend it.
+	Expires int64 `json:"x,omitempty"`
 }
 
 // loginStep is the outcome of a password check: a complete sign-in (user) or
-// a TOTP step (challenge).
+// a second-factor step (challenge, with the factors it accepts).
 type loginStep struct {
 	user      *v1alpha1.User
 	challenge *mfaChallenge
+	methods   []string
 }
 
 func (s *Server) rateLimited(username, ip string, now time.Time) bool {
@@ -73,19 +81,30 @@ func (s *Server) passwordStep(r *http.Request, username, password string) (login
 		s.loginFailed(username, ip, now)
 		return loginStep{}, err
 	}
-	hasTOTP, err := s.cfg.Credentials.HasTOTP(r.Context(), user.Name)
+	factors, err := s.cfg.Credentials.Factors(r.Context(), user.Name)
 	if err != nil {
 		return loginStep{}, fmt.Errorf("%w: %w", errLoginInternal, err)
 	}
 	switch {
-	case hasTOTP:
-		return loginStep{challenge: &mfaChallenge{User: user.Name, Mode: mfaVerify}}, nil
+	case factors.Any():
+		var methods []string
+		if factors.TOTP {
+			methods = append(methods, apitypes.MFAMethodTOTP)
+		}
+		if factors.SecurityKeys > 0 && s.webauthn != nil {
+			methods = append(methods, apitypes.MFAMethodWebAuthn)
+		}
+		return loginStep{challenge: &mfaChallenge{User: user.Name, Mode: mfaVerify}, methods: methods}, nil
 	case s.mfaRequired(user):
 		secret, err := auth.NewTOTPSecret()
 		if err != nil {
 			return loginStep{}, fmt.Errorf("%w: %w", errLoginInternal, err)
 		}
-		return loginStep{challenge: &mfaChallenge{User: user.Name, Mode: mfaEnroll, Secret: secret}}, nil
+		methods := []string{apitypes.MFAMethodTOTP}
+		if s.webauthn != nil {
+			methods = append(methods, apitypes.MFAMethodWebAuthn)
+		}
+		return loginStep{challenge: &mfaChallenge{User: user.Name, Mode: mfaEnroll, Secret: secret}, methods: methods}, nil
 	}
 	s.userLimiter.Reset(username)
 	return loginStep{user: user}, nil
@@ -129,7 +148,7 @@ func (s *Server) enableTOTP(r *http.Request, user *v1alpha1.User, secret, code s
 	if err := s.cfg.Credentials.EnableTOTP(r.Context(), user, secret, step); err != nil {
 		return err
 	}
-	s.record(r, audit.TypeMFAEnabled, user.Name, http.StatusOK, map[string]any{"target": user.Name})
+	s.record(r, audit.TypeMFAEnabled, user.Name, http.StatusOK, map[string]any{"target": user.Name, "method": apitypes.MFAMethodTOTP})
 	return nil
 }
 
@@ -141,6 +160,9 @@ func (s *Server) failLogin(r *http.Request, username, method string, err error) 
 		status, code, message = http.StatusTooManyRequests, "too_many_attempts", "Too many failed attempts, try again in a few minutes."
 	case errors.Is(err, auth.ErrInvalidTOTP):
 		code, message = "invalid_code", "The authentication code is invalid or was already used."
+	case errors.Is(err, auth.ErrInvalidSecurityKey):
+		code, message = "invalid_security_key", "The security key could not be verified."
+		s.cfg.Log.Info("Refused security key", "user", username, "error", err.Error())
 	case errors.Is(err, errChallenge):
 		code, message = "mfa_expired", "The sign-in attempt expired, sign in again."
 	case errors.Is(err, errLoginInternal):
@@ -159,12 +181,20 @@ func (s *Server) enrollment(username, secret string) *apitypes.MFAEnrollment {
 }
 
 func (s *Server) setMFACookie(w http.ResponseWriter, ch mfaChallenge) error {
-	v, err := s.seal(purposeMFA, ch, mfaTTL)
+	now := s.cfg.Now()
+	if ch.Expires == 0 {
+		ch.Expires = now.Add(mfaTTL).Unix()
+	}
+	ttl := time.Unix(ch.Expires, 0).Sub(now)
+	if ttl <= 0 {
+		return errChallenge
+	}
+	v, err := s.seal(purposeMFA, ch, ttl)
 	if err != nil {
 		return err
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name: mfaCookie, Value: v, Path: "/", MaxAge: int(mfaTTL.Seconds()),
+		Name: mfaCookie, Value: v, Path: "/", MaxAge: int(ttl.Seconds()),
 		HttpOnly: true, Secure: s.secure(), SameSite: http.SameSiteStrictMode,
 	})
 	return nil
@@ -201,7 +231,7 @@ func (s *Server) jsonPost(h http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *Server) handleProviders(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, apitypes.AuthProviders{Local: true, OIDC: s.oidcEnabled()})
+	writeJSON(w, http.StatusOK, apitypes.AuthProviders{Local: true, OIDC: s.oidcEnabled(), WebAuthn: s.webauthn != nil})
 }
 
 func (s *Server) handleAPILogin(w http.ResponseWriter, r *http.Request) {
@@ -225,7 +255,7 @@ func (s *Server) handleAPILogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", "Sign-in failed, try again.")
 		return
 	}
-	resp := apitypes.LoginResponse{Status: apitypes.LoginMFARequired}
+	resp := apitypes.LoginResponse{Status: apitypes.LoginMFARequired, Methods: step.methods}
 	if step.challenge.Mode == mfaEnroll {
 		resp.Status = apitypes.LoginMFAEnrollmentRequired
 		resp.Enrollment = s.enrollment(step.challenge.User, step.challenge.Secret)

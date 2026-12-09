@@ -50,6 +50,9 @@ type Options struct {
 	AuditRetention  time.Duration
 	AuditFailClosed bool
 	RequireAdminMFA bool
+	// WebAuthnOrigins are origins besides ExternalURL that security keys may
+	// be used from, such as the console's dev server.
+	WebAuthnOrigins []string
 	OIDC            *auth.OIDCConfig // nil disables single sign-on
 
 	Log logr.Logger
@@ -175,6 +178,7 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		Namespace:       o.Namespace,
 		TunnelAddress:   tunnelExternalAddress(o),
 		RequireAdminMFA: o.RequireAdminMFA,
+		WebAuthnOrigins: o.WebAuthnOrigins,
 		AuditLog:        audit.PGQuerier{Pool: db.Pool},
 		Settings:        settings(o),
 		Proxy:           kubeProxy,
