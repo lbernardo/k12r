@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import { RequireAuth } from '@/lib/auth'
-import { admin, clusters, plain, viewer } from '@/test/fixtures'
+import { admin, clusters, plain, request, viewer } from '@/test/fixtures'
 import { mockApi } from '@/test/mockApi'
 import { renderRoutes } from '@/test/render'
 import { visibleNav } from './nav'
@@ -8,9 +8,9 @@ import { Shell } from './Shell'
 
 test('the rail shows what each role can open', () => {
   const labels = (me: typeof admin) => visibleNav(me).map((i) => i.label)
-  expect(labels(plain)).toEqual(['Overview', 'Clusters', 'Audit log'])
-  expect(labels(viewer)).toEqual(['Overview', 'Clusters', 'Users', 'Groups', 'Permissions', 'Audit log'])
-  expect(labels(admin)).toEqual(['Overview', 'Clusters', 'Users', 'Groups', 'Permissions', 'Audit log', 'Settings'])
+  expect(labels(plain)).toEqual(['Overview', 'Clusters', 'Access requests', 'Audit log'])
+  expect(labels(viewer)).toEqual(['Overview', 'Clusters', 'Access requests', 'Users', 'Groups', 'Permissions', 'Audit log'])
+  expect(labels(admin)).toEqual(['Overview', 'Clusters', 'Access requests', 'Users', 'Groups', 'Permissions', 'Audit log', 'Settings'])
 })
 
 const routes = [
@@ -36,4 +36,14 @@ test('⌘K finds a cluster and opens it', async () => {
 
   expect(await screen.findByText('cluster page')).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/clusters/prod-br')
+})
+
+test('the rail badges requests waiting for your review', async () => {
+  mockApi({
+    'GET /api/v1/me': plain,
+    'GET /api/v1/clusters': { items: clusters },
+    'GET /api/v1/accessrequests': { items: [request({ canReview: true }), request({ name: 'b', canReview: true })] },
+  })
+  renderRoutes(routes, '/')
+  expect(await screen.findByText('2 to review')).toBeInTheDocument()
 })

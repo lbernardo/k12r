@@ -1,4 +1,4 @@
-import { KeyRound, LayoutGrid, ScrollText, Server, Settings, User, Users, type LucideIcon } from 'lucide-react'
+import { Hourglass, KeyRound, LayoutGrid, ScrollText, Server, Settings, User, Users, type LucideIcon } from 'lucide-react'
 import { canRead, isAdmin } from '@/lib/auth'
 import type { Me } from '@/lib/types'
 
@@ -12,6 +12,7 @@ export interface NavItem {
 export const navItems: NavItem[] = [
   { to: '/', label: 'Overview', icon: LayoutGrid, need: 'any' },
   { to: '/clusters', label: 'Clusters', icon: Server, need: 'any' },
+  { to: '/access', label: 'Access requests', icon: Hourglass, need: 'any' },
   { to: '/users', label: 'Users', icon: User, need: 'reader' },
   { to: '/groups', label: 'Groups', icon: Users, need: 'reader' },
   { to: '/permissions', label: 'Permissions', icon: KeyRound, need: 'reader' },

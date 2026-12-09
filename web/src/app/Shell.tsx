@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
+import { usePendingReviews } from '@/lib/accessrequests'
 import { useCurrentUser } from '@/lib/auth'
 import { cn } from '@/ui/cn'
 import { Mark } from '@/ui/Mark'
@@ -13,6 +14,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 
 export function Shell() {
   const me = useCurrentUser()
+  const pending = usePendingReviews()
   const [paletteOpen, setPaletteOpen] = useState(false)
 
   useEffect(() => {
@@ -52,6 +54,14 @@ export function Shell() {
               >
                 <item.icon aria-hidden className="size-4 shrink-0" />
                 <span className="sr-only xl:not-sr-only">{item.label}</span>
+                {item.to === '/access' && pending > 0 && (
+                  <>
+                    <span className="sr-only">{`${pending} to review`}</span>
+                    <span aria-hidden className="ml-auto hidden rounded-full bg-accent px-1.5 text-2xs font-medium text-accent-ink xl:inline">
+                      {pending}
+                    </span>
+                  </>
+                )}
               </NavLink>
             </li>
           ))}
