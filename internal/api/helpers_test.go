@@ -119,7 +119,7 @@ func newEnv(t *testing.T, mutate ...func(*api.Config)) *env {
 		t.Fatal(err)
 	}
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(defaultObjects()...).
-		WithStatusSubresource(&v1alpha1.User{}, &v1alpha1.Cluster{}).Build()
+		WithStatusSubresource(&v1alpha1.User{}, &v1alpha1.Cluster{}, &v1alpha1.AccessRequest{}).Build()
 	ca, err := pki.NewCA(now)
 	if err != nil {
 		t.Fatal(err)

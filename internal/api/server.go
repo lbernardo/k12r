@@ -137,6 +137,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/rolepermissions/preview", s.reader(s.handlePreview))
 	s.mux.HandleFunc("GET /api/v1/audit", s.authenticated(s.handleAuditQuery))
 	s.mux.HandleFunc("GET /api/v1/audit/{id}", s.authenticated(s.handleAuditEvent))
+	s.mux.HandleFunc("GET /api/v1/requestable-permissions", s.authenticated(s.handleRequestablePermissions))
+	s.mux.HandleFunc("GET /api/v1/accessrequests", s.authenticated(s.handleListAccessRequests))
+	s.mux.HandleFunc("POST /api/v1/accessrequests", s.authenticated(s.handleCreateAccessRequest))
+	s.mux.HandleFunc("GET /api/v1/accessrequests/{name}", s.authenticated(s.handleGetAccessRequest))
 	s.mux.HandleFunc("GET /api/v1/settings", s.admin(s.handleSettings))
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
