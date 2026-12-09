@@ -100,7 +100,8 @@ O manager serve o console em `https://<external-url>/`. Pelo console você pode:
 - entrar com senha + TOTP ou SSO;
 - gerenciar clusters (com o comando de instalação do agente), usuários, grupos e permissões, com preview do RBAC aplicado;
 - consultar o audit log com filtros compartilháveis pela URL;
-- baixar um kubeconfig (a chave é gerada no navegador e só o CSR vai ao servidor).
+- baixar um kubeconfig (a chave é gerada no navegador e só o CSR vai ao servidor);
+- pedir acesso temporário, e aprovar, negar ou revogar pedidos (Access requests).
 
 O console é uma SPA React em `web/` (yarn), embutida no binário pelo pacote Go `web`:
 
