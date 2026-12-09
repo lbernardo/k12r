@@ -1,11 +1,12 @@
-// Package api serves the k12r HTTP endpoints: login pages, the REST API under
+// Package api serves the k12r HTTP endpoints: the web console, the REST API under
 // /api/v1 and, mounted from package proxy, the kube proxy under /k8s/.
 package api
 
 import (
-	"crypto/rand"
+	"crypto/cipher"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"time"
@@ -13,9 +14,11 @@ import (
 	"github.com/go-logr/logr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/k12r/k12r/internal/apitypes"
 	"github.com/k12r/k12r/internal/audit"
 	"github.com/k12r/k12r/internal/auth"
 	"github.com/k12r/k12r/internal/pki"
+	webui "github.com/k12r/k12r/web"
 )
 
 // Config wires the HTTP server.
@@ -30,10 +33,23 @@ type Config struct {
 	ExternalURL *url.URL
 	CertTTL     time.Duration // default 8h
 	OIDC        *auth.OIDC    // nil disables single sign-on
-	Audit       audit.Recorder
-	Proxy       http.Handler // mounted on /k8s/
-	Now         func() time.Time
-	Log         logr.Logger
+	// RequireAdminMFA makes local admins enroll and use TOTP.
+	RequireAdminMFA bool
+	// Web is the built web console; nil uses the one embedded in the binary.
+	Web fs.FS
+	// Namespace holds the platform Secrets (agent tokens); default Credentials.Namespace.
+	Namespace string
+	// TunnelAddress is where agents reach the tunnel (host:port), shown in install info.
+	TunnelAddress string
+	Audit         audit.Recorder
+	// AuditLog answers audit queries; nil makes them return 503.
+	AuditLog audit.Querier
+	// Settings holds the values GET /api/v1/settings reports that the API
+	// does not know by itself (session TTL, retention, OIDC details).
+	Settings apitypes.Settings
+	Proxy    http.Handler // mounted on /k8s/
+	Now      func() time.Time
+	Log      logr.Logger
 }
 
 // Server is the manager's HTTP handler.
@@ -42,8 +58,11 @@ type Server struct {
 	auth *auth.Authenticator
 	mux  *http.ServeMux
 
-	flowKey []byte
-	codes   *codeStore
+	aead  cipher.AEAD
+	codes *codeStore
+
+	userLimiter *auth.Limiter
+	ipLimiter   *auth.Limiter
 }
 
 func New(cfg Config) (*Server, error) {
@@ -59,16 +78,26 @@ func New(cfg Config) (*Server, error) {
 	if cfg.Log.GetSink() == nil {
 		cfg.Log = logr.Discard()
 	}
+	if cfg.Web == nil {
+		cfg.Web = webui.Dist()
+	}
+	if cfg.Namespace == "" {
+		cfg.Namespace = cfg.Credentials.Namespace
+	}
 	s := &Server{
 		cfg:   cfg,
 		auth:  &auth.Authenticator{Reader: cfg.Client, Sessions: cfg.Sessions},
 		mux:   http.NewServeMux(),
 		codes: newCodeStore(),
+
+		userLimiter: auth.NewLimiter(5, 5*time.Minute),
+		ipLimiter:   auth.NewLimiter(30, 5*time.Minute),
 	}
-	s.flowKey = make([]byte, 32)
-	if _, err := rand.Read(s.flowKey); err != nil {
-		return nil, fmt.Errorf("generate OIDC state key: %w", err)
+	aead, err := newAEAD()
+	if err != nil {
+		return nil, fmt.Errorf("create state cipher: %w", err)
 	}
+	s.aead = aead
 	s.routes()
 	return s, nil
 }
@@ -83,17 +112,36 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/me", s.authenticated(s.handleMe))
 	s.mux.HandleFunc("GET /api/v1/clusters", s.authenticated(s.handleClusters))
 	s.mux.HandleFunc("POST /api/v1/auth/logout", s.authenticated(s.handleLogout))
+	s.mux.HandleFunc("GET /api/v1/auth/providers", s.handleProviders)
+	s.mux.HandleFunc("POST /api/v1/auth/login", s.jsonPost(s.handleAPILogin))
+	s.mux.HandleFunc("POST /api/v1/auth/mfa", s.jsonPost(s.handleAPIMFA))
 	s.mux.HandleFunc("PUT /api/v1/users/{name}/password", s.authenticated(s.handlePassword))
-	s.mux.HandleFunc("GET /{$}", s.handleHome)
-	s.mux.HandleFunc("GET /login", s.handleLoginPage)
-	s.mux.HandleFunc("POST /login", s.handleLogin)
-	s.mux.HandleFunc("POST /logout", s.handleLogoutForm)
+	s.mux.HandleFunc("POST /api/v1/me/mfa", s.authenticated(s.handleMFAStart))
+	s.mux.HandleFunc("POST /api/v1/me/mfa/confirm", s.authenticated(s.handleMFAConfirm))
+	s.mux.HandleFunc("POST /api/v1/me/mfa/disable", s.authenticated(s.handleMFADisable))
+	s.mux.HandleFunc("GET /api/v1/me/sessions", s.authenticated(s.handleMySessions))
+	s.mux.HandleFunc("DELETE /api/v1/me/sessions/{id}", s.authenticated(s.handleRevokeMySession))
+	s.mux.HandleFunc("DELETE /api/v1/users/{name}/mfa", s.admin(s.handleResetUserMFA))
+	s.mux.HandleFunc("DELETE /api/v1/users/{name}/sessions", s.admin(s.handleRevokeUserSessions))
 	s.mux.HandleFunc("GET /auth/oidc/start", s.handleOIDCStart)
 	s.mux.HandleFunc("GET /auth/oidc/callback", s.handleOIDCCallback)
 	s.mux.HandleFunc("GET /cli/login", s.handleCLILogin)
 	s.mux.HandleFunc("POST /api/v1/cli/exchange", s.handleCLIExchange)
 	s.mux.HandleFunc("POST /api/v1/certificates", s.authenticated(s.handleCertificate))
+	s.registerKind(groupKind(), true)
+	s.registerKind(rolePermissionKind(), true)
+	s.registerKind(s.userKind(), true)
+	s.registerKind(clusterKind(), false)
+	s.mux.HandleFunc("GET /api/v1/clusters/{name}/agent", s.admin(s.handleAgentInstall))
+	s.mux.HandleFunc("GET /api/v1/clusters/{name}/access", s.reader(s.handleClusterAccess))
+	s.mux.HandleFunc("POST /api/v1/rolepermissions/preview", s.reader(s.handlePreview))
+	s.mux.HandleFunc("GET /api/v1/audit", s.authenticated(s.handleAuditQuery))
+	s.mux.HandleFunc("GET /api/v1/audit/{id}", s.authenticated(s.handleAuditEvent))
+	s.mux.HandleFunc("GET /api/v1/settings", s.admin(s.handleSettings))
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}
+	// Everything else is the web console. "/" is the least specific pattern,
+	// so every route above wins over it.
+	s.mux.HandleFunc("/", s.handleConsole)
 }

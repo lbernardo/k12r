@@ -1,0 +1,320 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"mime"
+	"net/http"
+	"strings"
+	"time"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	"github.com/k12r/k12r/internal/apitypes"
+	"github.com/k12r/k12r/internal/audit"
+	"github.com/k12r/k12r/internal/auth"
+)
+
+const (
+	mfaCookie  = "k12r_mfa"
+	mfaTTL     = 5 * time.Minute
+	purposeMFA = "mfa"
+
+	mfaVerify     = "verify"      // sign-in of a user with TOTP
+	mfaEnroll     = "enroll"      // sign-in that must first enroll TOTP
+	mfaSelfEnroll = "self-enroll" // enrollment started from the profile
+)
+
+var (
+	errRateLimited   = errors.New("too many failed attempts")
+	errChallenge     = errors.New("no sign-in in progress")
+	errLoginInternal = errors.New("internal error")
+)
+
+// mfaChallenge is a pending TOTP step, kept in an encrypted cookie.
+type mfaChallenge struct {
+	User   string `json:"u"`
+	Mode   string `json:"m"`
+	Secret string `json:"k,omitempty"` // TOTP secret being enrolled
+}
+
+// loginStep is the outcome of a password check: a complete sign-in (user) or
+// a TOTP step (challenge).
+type loginStep struct {
+	user      *v1alpha1.User
+	challenge *mfaChallenge
+}
+
+func (s *Server) rateLimited(username, ip string, now time.Time) bool {
+	return s.userLimiter.Blocked(username, now) || s.ipLimiter.Blocked(ip, now)
+}
+
+func (s *Server) loginFailed(username, ip string, now time.Time) {
+	s.userLimiter.Fail(username, now)
+	s.ipLimiter.Fail(ip, now)
+}
+
+// mfaRequired reports whether the user may only sign in with TOTP.
+func (s *Server) mfaRequired(u *v1alpha1.User) bool {
+	return s.cfg.RequireAdminMFA && auth.ProviderOf(u) == v1alpha1.AuthProviderLocal && auth.HasRole(u, v1alpha1.RoleAdmin)
+}
+
+// passwordStep checks a local password and decides whether a TOTP step follows.
+func (s *Server) passwordStep(r *http.Request, username, password string) (loginStep, error) {
+	now, ip := s.cfg.Now(), audit.SourceIP(r)
+	if s.rateLimited(username, ip, now) {
+		return loginStep{}, errRateLimited
+	}
+	user, err := s.checkLocalLogin(r.Context(), username, password)
+	if err != nil {
+		s.loginFailed(username, ip, now)
+		return loginStep{}, err
+	}
+	hasTOTP, err := s.cfg.Credentials.HasTOTP(r.Context(), user.Name)
+	if err != nil {
+		return loginStep{}, fmt.Errorf("%w: %w", errLoginInternal, err)
+	}
+	switch {
+	case hasTOTP:
+		return loginStep{challenge: &mfaChallenge{User: user.Name, Mode: mfaVerify}}, nil
+	case s.mfaRequired(user):
+		secret, err := auth.NewTOTPSecret()
+		if err != nil {
+			return loginStep{}, fmt.Errorf("%w: %w", errLoginInternal, err)
+		}
+		return loginStep{challenge: &mfaChallenge{User: user.Name, Mode: mfaEnroll, Secret: secret}}, nil
+	}
+	s.userLimiter.Reset(username)
+	return loginStep{user: user}, nil
+}
+
+// mfaStep completes a sign-in challenge with a TOTP code.
+func (s *Server) mfaStep(r *http.Request, ch mfaChallenge, code string) (*v1alpha1.User, error) {
+	ctx, now, ip := r.Context(), s.cfg.Now(), audit.SourceIP(r)
+	if s.rateLimited(ch.User, ip, now) {
+		return nil, errRateLimited
+	}
+	user, err := auth.LoadUser(ctx, s.cfg.Client, ch.User)
+	if err != nil {
+		return nil, err
+	}
+	switch ch.Mode {
+	case mfaVerify:
+		err = s.cfg.Credentials.VerifyTOTP(ctx, user.Name, code, now)
+	case mfaEnroll:
+		err = s.enableTOTP(r, user, ch.Secret, code)
+	default:
+		return nil, errChallenge
+	}
+	if errors.Is(err, auth.ErrInvalidTOTP) {
+		s.loginFailed(ch.User, ip, now)
+		return nil, err
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errLoginInternal, err)
+	}
+	s.userLimiter.Reset(user.Name)
+	return user, nil
+}
+
+// enableTOTP confirms a new secret with a code from the user's app.
+func (s *Server) enableTOTP(r *http.Request, user *v1alpha1.User, secret, code string) error {
+	step, ok := auth.MatchTOTP(secret, code, s.cfg.Now())
+	if !ok {
+		return auth.ErrInvalidTOTP
+	}
+	if err := s.cfg.Credentials.EnableTOTP(r.Context(), user, secret, step); err != nil {
+		return err
+	}
+	s.record(r, audit.TypeMFAEnabled, user.Name, http.StatusOK, map[string]any{"target": user.Name})
+	return nil
+}
+
+// failLogin audits a refused sign-in step and maps the error to a response.
+func (s *Server) failLogin(r *http.Request, username, method string, err error) (status int, code, message string) {
+	status, code, message = http.StatusUnauthorized, "invalid_credentials", "Invalid username or password."
+	switch {
+	case errors.Is(err, errRateLimited):
+		status, code, message = http.StatusTooManyRequests, "too_many_attempts", "Too many failed attempts, try again in a few minutes."
+	case errors.Is(err, auth.ErrInvalidTOTP):
+		code, message = "invalid_code", "The authentication code is invalid or was already used."
+	case errors.Is(err, errChallenge):
+		code, message = "mfa_expired", "The sign-in attempt expired, sign in again."
+	case errors.Is(err, errLoginInternal):
+		s.cfg.Log.Error(err, "Failed to process sign-in", "user", username)
+		status, code, message = http.StatusInternalServerError, "internal", "Sign-in failed, try again."
+	}
+	s.record(r, audit.TypeLoginFailed, username, status, map[string]any{"method": method, "reason": err.Error()})
+	return status, code, message
+}
+
+func (s *Server) enrollment(username, secret string) *apitypes.MFAEnrollment {
+	return &apitypes.MFAEnrollment{
+		Secret: secret,
+		URI:    auth.TOTPURI("k12r ("+s.cfg.ExternalURL.Host+")", username, secret),
+	}
+}
+
+func (s *Server) setMFACookie(w http.ResponseWriter, ch mfaChallenge) error {
+	v, err := s.seal(purposeMFA, ch, mfaTTL)
+	if err != nil {
+		return err
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: mfaCookie, Value: v, Path: "/", MaxAge: int(mfaTTL.Seconds()),
+		HttpOnly: true, Secure: s.secure(), SameSite: http.SameSiteStrictMode,
+	})
+	return nil
+}
+
+func (s *Server) readMFACookie(r *http.Request) (mfaChallenge, error) {
+	var ch mfaChallenge
+	c, err := r.Cookie(mfaCookie)
+	if err != nil || s.unseal(purposeMFA, c.Value, &ch) != nil {
+		return mfaChallenge{}, errChallenge
+	}
+	return ch, nil
+}
+
+func (s *Server) clearMFACookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name: mfaCookie, Value: "", Path: "/", MaxAge: -1,
+		HttpOnly: true, Secure: s.secure(), SameSite: http.SameSiteStrictMode,
+	})
+}
+
+// jsonPost guards unauthenticated JSON endpoints against cross-site use: the
+// Origin must be ours (or absent) and the body JSON, which a browser cannot
+// send cross-site without a CORS preflight.
+func (s *Server) jsonPost(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if !s.sameOrigin(r) || mt != "application/json" {
+			writeError(w, http.StatusForbidden, "cross_origin", "cross-origin or non-JSON request refused")
+			return
+		}
+		h(w, r)
+	}
+}
+
+func (s *Server) handleProviders(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, apitypes.AuthProviders{Local: true, OIDC: s.oidcEnabled()})
+}
+
+func (s *Server) handleAPILogin(w http.ResponseWriter, r *http.Request) {
+	var body apitypes.LoginRequest
+	if !readJSON(w, r, &body) {
+		return
+	}
+	username := strings.TrimSpace(body.Username)
+	step, err := s.passwordStep(r, username, body.Password)
+	if err != nil {
+		status, code, msg := s.failLogin(r, username, "local", err)
+		writeError(w, status, code, msg)
+		return
+	}
+	if step.challenge == nil {
+		s.finishAPILogin(w, r, step.user, "local")
+		return
+	}
+	if err := s.setMFACookie(w, *step.challenge); err != nil {
+		s.cfg.Log.Error(err, "Failed to start MFA step", "user", username)
+		writeError(w, http.StatusInternalServerError, "internal", "Sign-in failed, try again.")
+		return
+	}
+	resp := apitypes.LoginResponse{Status: apitypes.LoginMFARequired}
+	if step.challenge.Mode == mfaEnroll {
+		resp.Status = apitypes.LoginMFAEnrollmentRequired
+		resp.Enrollment = s.enrollment(step.challenge.User, step.challenge.Secret)
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *Server) handleAPIMFA(w http.ResponseWriter, r *http.Request) {
+	var body apitypes.MFACode
+	if !readJSON(w, r, &body) {
+		return
+	}
+	ch, err := s.readMFACookie(r)
+	if err == nil && ch.Mode == mfaSelfEnroll {
+		err = errChallenge
+	}
+	if err != nil {
+		status, code, msg := s.failLogin(r, "", "totp", err)
+		writeError(w, status, code, msg)
+		return
+	}
+	user, err := s.mfaStep(r, ch, body.Code)
+	if err != nil {
+		status, code, msg := s.failLogin(r, ch.User, "totp", err)
+		writeError(w, status, code, msg)
+		return
+	}
+	s.clearMFACookie(w)
+	s.finishAPILogin(w, r, user, "local+totp")
+}
+
+func (s *Server) finishAPILogin(w http.ResponseWriter, r *http.Request, user *v1alpha1.User, method string) {
+	if err := s.startSession(w, r, user, method, nil); err != nil {
+		s.cfg.Log.Error(err, "Failed to start session", "user", user.Name)
+		writeError(w, http.StatusInternalServerError, "internal", "Sign-in failed, try again.")
+		return
+	}
+	writeJSON(w, http.StatusOK, apitypes.LoginResponse{Status: apitypes.LoginOK})
+}
+
+func (s *Server) oidcEnabled() bool { return s.cfg.OIDC != nil }
+
+// safeNext only allows same-site relative redirects.
+func safeNext(next string) string {
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.HasPrefix(next, `/\`) {
+		return "/"
+	}
+	return next
+}
+
+func (s *Server) sameOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	return origin == "" || origin == s.cfg.ExternalURL.Scheme+"://"+s.cfg.ExternalURL.Host
+}
+
+// checkLocalLogin always runs bcrypt so response time does not reveal which
+// users exist.
+func (s *Server) checkLocalLogin(ctx context.Context, username, password string) (*v1alpha1.User, error) {
+	user, err := auth.LoadUser(ctx, s.cfg.Client, username)
+	verifyErr := s.cfg.Credentials.Verify(ctx, username, password)
+	switch {
+	case err != nil:
+		return nil, err
+	case auth.ProviderOf(user) != v1alpha1.AuthProviderLocal:
+		return nil, errors.New("user signs in with OIDC")
+	case verifyErr != nil:
+		return nil, verifyErr
+	}
+	return user, nil
+}
+
+// startSession logs the user in: session cookie, status.lastLogin (and
+// status.idpGroups for OIDC) and an audit event.
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user *v1alpha1.User, method string, idpGroups []string) error {
+	token, sess, err := s.cfg.Sessions.Create(r.Context(), user.Name, audit.SourceIP(r), r.UserAgent())
+	if err != nil {
+		return err
+	}
+	s.setSessionCookie(w, token, sess.ExpiresAt)
+
+	orig := user.DeepCopy()
+	lastLogin := metav1.NewTime(s.cfg.Now())
+	user.Status.LastLogin = &lastLogin
+	if idpGroups != nil {
+		user.Status.IdPGroups = idpGroups
+	}
+	if err := s.cfg.Client.Status().Patch(r.Context(), user, client.MergeFrom(orig)); err != nil {
+		s.cfg.Log.Error(err, "Failed to record last login", "user", user.Name)
+	}
+	s.record(r, audit.TypeLogin, user.Name, http.StatusOK, map[string]any{"method": method})
+	return nil
+}

@@ -2,14 +2,10 @@ package api
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
+	"net/url"
 	"time"
 
 	"golang.org/x/oauth2"
@@ -23,49 +19,15 @@ import (
 const (
 	oidcFlowCookie = "k12r_oidc"
 	oidcFlowTTL    = 10 * time.Minute
+	purposeOIDC    = "oidc"
 )
 
-// oidcFlow is kept in a signed cookie between /start and /callback.
+// oidcFlow is kept in an encrypted cookie between /start and /callback.
 type oidcFlow struct {
 	State    string `json:"s"`
 	Nonce    string `json:"n"`
 	Verifier string `json:"v"`
 	Next     string `json:"x"`
-	Expires  int64  `json:"e"`
-}
-
-func (s *Server) sign(payload string) string {
-	mac := hmac.New(sha256.New, s.flowKey)
-	mac.Write([]byte(payload))
-	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-}
-
-func (s *Server) sealFlow(f oidcFlow) (string, error) {
-	raw, err := json.Marshal(f)
-	if err != nil {
-		return "", err
-	}
-	payload := base64.RawURLEncoding.EncodeToString(raw)
-	return payload + "." + s.sign(payload), nil
-}
-
-func (s *Server) openFlow(value string) (oidcFlow, error) {
-	payload, sig, ok := strings.Cut(value, ".")
-	if !ok || !hmac.Equal([]byte(sig), []byte(s.sign(payload))) {
-		return oidcFlow{}, errors.New("invalid sign-in state")
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(payload)
-	if err != nil {
-		return oidcFlow{}, err
-	}
-	var f oidcFlow
-	if err := json.Unmarshal(raw, &f); err != nil {
-		return oidcFlow{}, err
-	}
-	if s.cfg.Now().Unix() > f.Expires {
-		return oidcFlow{}, errors.New("sign-in state expired")
-	}
-	return f, nil
 }
 
 func (s *Server) setFlowCookie(w http.ResponseWriter, value string, maxAge int) {
@@ -88,15 +50,25 @@ func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 	}
 	f := oidcFlow{
 		State: state, Nonce: nonce, Verifier: oauth2.GenerateVerifier(),
-		Next: safeNext(r.URL.Query().Get("next")), Expires: s.cfg.Now().Add(oidcFlowTTL).Unix(),
+		Next: safeNext(r.URL.Query().Get("next")),
 	}
-	sealed, err := s.sealFlow(f)
+	sealed, err := s.seal(purposeOIDC, f, oidcFlowTTL)
 	if err != nil {
 		http.Error(w, "could not start sign-in", http.StatusInternalServerError)
 		return
 	}
 	s.setFlowCookie(w, sealed, int(oidcFlowTTL.Seconds()))
 	http.Redirect(w, r, s.cfg.OIDC.AuthCodeURL(f.State, f.Nonce, f.Verifier), http.StatusFound)
+}
+
+// loginError sends the browser back to the console's sign-in page, which
+// explains the error code: sso_expired, sso_denied or sso_failed.
+func loginError(w http.ResponseWriter, r *http.Request, next, code string) {
+	q := url.Values{"error": {code}}
+	if next != "" && next != "/" {
+		q.Set("next", next)
+	}
+	http.Redirect(w, r, "/login?"+q.Encode(), http.StatusSeeOther)
 }
 
 func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
@@ -107,19 +79,23 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	c, err := r.Cookie(oidcFlowCookie)
 	if err != nil {
-		s.renderLogin(w, http.StatusBadRequest, "/", "Your sign-in session expired, try again.")
+		loginError(w, r, "", "sso_expired")
 		return
 	}
-	f, err := s.openFlow(c.Value)
-	if err != nil || q.Get("state") != f.State {
-		s.renderLogin(w, http.StatusBadRequest, "/", "Your sign-in session expired, try again.")
+	var f oidcFlow
+	if err := s.unseal(purposeOIDC, c.Value, &f); err != nil || q.Get("state") != f.State {
+		loginError(w, r, "", "sso_expired")
 		return
 	}
 	s.setFlowCookie(w, "", -1)
 
 	fail := func(status int, username, reason string) {
 		s.record(r, audit.TypeLoginFailed, username, status, map[string]any{"method": "oidc", "reason": reason})
-		s.renderLogin(w, status, f.Next, "Single sign-on failed: your account is not allowed to sign in.")
+		code := "sso_failed"
+		if status == http.StatusForbidden {
+			code = "sso_denied"
+		}
+		loginError(w, r, f.Next, code)
 	}
 	if e := q.Get("error"); e != "" {
 		fail(http.StatusUnauthorized, "", "identity provider error: "+e)
@@ -137,7 +113,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.startSession(w, r, user, "oidc", claims.Groups); err != nil {
 		s.cfg.Log.Error(err, "Failed to start session", "user", user.Name)
-		s.renderLogin(w, http.StatusInternalServerError, f.Next, "Sign-in failed, try again.")
+		loginError(w, r, f.Next, "sso_failed")
 		return
 	}
 	http.Redirect(w, r, f.Next, http.StatusSeeOther)

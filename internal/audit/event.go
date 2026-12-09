@@ -19,6 +19,13 @@ const (
 	TypeLogout            = "auth.logout"
 	TypeCertificateIssued = "auth.certificate_issued"
 	TypePasswordChanged   = "auth.password_changed"
+	TypeMFAEnabled        = "auth.mfa_enabled"
+	TypeMFADisabled       = "auth.mfa_disabled"
+	TypeSessionsRevoked   = "auth.sessions_revoked"
+	TypeCRDCreate         = "crd.create"
+	TypeCRDUpdate         = "crd.update"
+	TypeCRDDelete         = "crd.delete"
+	TypeAgentTokenViewed  = "cluster.agent_token_viewed"
 )
 
 // Event is one audit record (table audit_events).

@@ -122,12 +122,19 @@ func NewAPI(p Paths) (*API, Config, error) {
 	return &API{base: base, client: httpClient(tlsCfg)}, cfg, nil
 }
 
+// Clusters lists the clusters the caller can reach through the proxy.
 func (a *API) Clusters(ctx context.Context) ([]apitypes.Cluster, error) {
 	var list apitypes.ClusterList
 	if err := doJSON(ctx, a.client, http.MethodGet, a.base.JoinPath("api/v1/clusters").String(), nil, &list); err != nil {
 		return nil, err
 	}
-	return list.Items, nil
+	out := make([]apitypes.Cluster, 0, len(list.Items))
+	for _, c := range list.Items {
+		if c.Accessible {
+			out = append(out, c)
+		}
+	}
+	return out, nil
 }
 
 func (a *API) SetPassword(ctx context.Context, user string, change apitypes.PasswordChange) error {

@@ -6,6 +6,22 @@
 !**/*.go
 **/*_test.go
 
+# Re-include embedded SQL migrations
+!internal/store/migrations/*.sql
+
 # Re-include Go module files
 !go.mod
 !go.sum
+
+# Re-include the web console sources (built in its own stage)
+!web/package.json
+!web/yarn.lock
+!web/.nvmrc
+!web/index.html
+!web/tsconfig.json
+!web/vite.config.ts
+!web/public/**
+!web/scripts/**
+!web/src/**
+!web/dist/.gitkeep
+web/node_modules/**

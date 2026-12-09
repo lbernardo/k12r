@@ -47,18 +47,6 @@ func TestAuthenticationErrors(t *testing.T) {
 	}
 }
 
-func TestClusters(t *testing.T) {
-	e := newEnv(t)
-	got := decode[apitypes.ClusterList](t, e.do(asCert(httptest.NewRequest("GET", "/api/v1/clusters", nil), "alice")))
-	want := apitypes.ClusterList{Items: []apitypes.Cluster{{Name: "dev", DisplayName: "Dev", Phase: "Connected", Server: "https://k12r.example.com/k8s/dev"}}}
-	if diff := cmp.Diff(want, got); diff != "" {
-		t.Fatalf("clusters (-want +got):\n%s", diff)
-	}
-	if got := decode[apitypes.ClusterList](t, e.do(asCert(httptest.NewRequest("GET", "/api/v1/clusters", nil), "bob"))); len(got.Items) != 0 {
-		t.Fatalf("bob sees %v", got.Items)
-	}
-}
-
 func TestPasswordChange(t *testing.T) {
 	e := newEnv(t)
 	e.setPassword("alice", "old password 123")

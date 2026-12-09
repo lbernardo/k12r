@@ -3,8 +3,6 @@ package api
 import (
 	"errors"
 	"net/http"
-	"slices"
-	"strings"
 
 	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
 	"github.com/k12r/k12r/internal/apitypes"
@@ -34,34 +32,13 @@ func (s *Server) handleMe(w http.ResponseWriter, _ *http.Request, id *auth.Ident
 		Username: u.Name, Email: u.Spec.Email, DisplayName: u.Spec.DisplayName,
 		AuthProvider: string(auth.ProviderOf(u)), AuthMethod: string(id.Method),
 		Roles: roles, Groups: orEmpty(u.Status.Groups),
-		Clusters: orEmpty(auth.AccessibleClusters(u, s.cfg.Now())),
+		Clusters:   orEmpty(auth.AccessibleClusters(u, s.cfg.Now())),
+		MFAEnabled: u.Status.MFAEnabled, MFARequired: s.mfaRequired(u),
 	}
 	if id.Method == auth.MethodSession {
 		me.CSRFToken = auth.CSRFToken(id.SessionToken)
 	}
 	writeJSON(w, http.StatusOK, me)
-}
-
-func (s *Server) handleClusters(w http.ResponseWriter, r *http.Request, id *auth.Identity) {
-	var list v1alpha1.ClusterList
-	if err := s.cfg.Client.List(r.Context(), &list); err != nil {
-		s.cfg.Log.Error(err, "Failed to list Clusters")
-		writeError(w, http.StatusInternalServerError, "internal", "could not list clusters")
-		return
-	}
-	now := s.cfg.Now()
-	out := apitypes.ClusterList{Items: []apitypes.Cluster{}}
-	for _, c := range list.Items {
-		if !auth.HasClusterAccess(id.User, c.Name, now) {
-			continue
-		}
-		out.Items = append(out.Items, apitypes.Cluster{
-			Name: c.Name, DisplayName: c.Spec.DisplayName, Phase: string(c.Status.Phase),
-			Server: s.cfg.ExternalURL.JoinPath("k8s", c.Name).String(),
-		})
-	}
-	slices.SortFunc(out.Items, func(a, b apitypes.Cluster) int { return strings.Compare(a.Name, b.Name) })
-	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, id *auth.Identity) {
@@ -114,6 +91,9 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request, id *auth
 		s.cfg.Log.Error(err, "Failed to store password", "user", name)
 		writeError(w, http.StatusInternalServerError, "internal", "could not store the password")
 		return
+	}
+	if !self {
+		s.revokeSessions(r, id.User.Name, name)
 	}
 	s.record(r, audit.TypePasswordChanged, id.User.Name, http.StatusNoContent, map[string]any{"target": name})
 	w.WriteHeader(http.StatusNoContent)

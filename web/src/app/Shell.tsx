@@ -1,0 +1,83 @@
+import { Search } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Outlet } from 'react-router'
+import { useCurrentUser } from '@/lib/auth'
+import { cn } from '@/ui/cn'
+import { Mark } from '@/ui/Mark'
+import { CommandPalette } from './CommandPalette'
+import { visibleNav } from './nav'
+import { ThemeToggle } from './ThemeToggle'
+import { UserMenu } from './UserMenu'
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
+
+export function Shell() {
+  const me = useCurrentUser()
+  const [paletteOpen, setPaletteOpen] = useState(false)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  return (
+    <div className="flex min-h-screen">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-surface focus:px-3 focus:py-2">
+        Skip to content
+      </a>
+      <nav aria-label="Main" className="sticky top-0 flex h-screen w-14 shrink-0 flex-col border-r border-line bg-surface xl:w-52">
+        <Link to="/" className="flex h-12 items-center gap-2 border-b border-line px-4.5 font-mono text-sm font-semibold">
+          <Mark />
+          <span className="sr-only xl:not-sr-only">k12r</span>
+        </Link>
+        <ul className="flex flex-1 flex-col gap-0.5 p-2">
+          {visibleNav(me).map((item) => (
+            <li key={item.to} className={item.to === '/settings' ? 'mt-auto' : undefined}>
+              <NavLink
+                to={item.to}
+                end={item.to === '/'}
+                title={item.label}
+                className={({ isActive }) =>
+                  cn(
+                    'flex h-8 items-center gap-2.5 rounded px-2.5 text-muted transition-colors duration-[120ms] hover:bg-raised hover:text-ink',
+                    isActive && 'bg-raised font-medium text-ink shadow-[inset_2px_0_0_var(--accent)]',
+                  )
+                }
+              >
+                <item.icon aria-hidden className="size-4 shrink-0" />
+                <span className="sr-only xl:not-sr-only">{item.label}</span>
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-12 items-center gap-3 border-b border-line bg-paper px-4">
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="flex h-8 w-full max-w-md items-center gap-2 rounded border border-line bg-surface px-2.5 text-muted hover:text-ink"
+          >
+            <Search aria-hidden className="size-4" />
+            <span className="flex-1 text-left">Search clusters and pages…</span>
+            <kbd className="font-mono text-2xs">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+          </button>
+          <div className="ml-auto flex items-center gap-1">
+            <ThemeToggle />
+            <UserMenu me={me} />
+          </div>
+        </header>
+        <main id="main" className="min-w-0 flex-1">
+          <Outlet />
+        </main>
+      </div>
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+    </div>
+  )
+}

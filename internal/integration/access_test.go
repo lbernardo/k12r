@@ -2,8 +2,10 @@ package integration
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -91,7 +93,7 @@ type stack struct {
 }
 
 // startManager runs the whole manager in-process on random ports.
-func startManager(ctx context.Context, t *testing.T) *stack {
+func startManager(ctx context.Context, t *testing.T, opts ...func(*app.Options)) *stack {
 	t.Helper()
 	scheme := runtime.NewScheme()
 	_ = clientgoscheme.AddToScheme(scheme)
@@ -122,7 +124,7 @@ func startManager(ctx context.Context, t *testing.T) *stack {
 		t.Fatal(err)
 	}
 	ext, _ := url.Parse("https://" + httpLis.Addr().String())
-	comps, err := app.Setup(ctx, mgr, k8s, db, app.Options{
+	o := app.Options{
 		Namespace:       ns,
 		TunnelListener:  tunnelLis,
 		TunnelHostnames: []string{"127.0.0.1"},
@@ -133,7 +135,11 @@ func startManager(ctx context.Context, t *testing.T) *stack {
 		SessionTTL:      time.Hour,
 		AuditRetention:  24 * time.Hour,
 		Log:             logr.Discard(),
-	})
+	}
+	for _, f := range opts {
+		f(&o)
+	}
+	comps, err := app.Setup(ctx, mgr, k8s, db, o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,8 +188,7 @@ func (s *stack) startAgent(ctx context.Context, t *testing.T, cluster string, ku
 	})
 }
 
-// login signs in through the real login page, like a browser would, and
-// runs the CLI flow.
+// login signs in like the web console would, and runs the CLI flow.
 func (s *stack) login(ctx context.Context, t *testing.T, username, password string) cli.Paths {
 	t.Helper()
 	jar, _ := cookiejar.New(nil)
@@ -193,20 +198,32 @@ func (s *stack) login(ctx context.Context, t *testing.T, username, password stri
 	}
 	open := func(loginURL string) error {
 		go func() {
-			// /cli/login → 303 /login?next=… (no session yet).
+			// /cli/login → 303 /login?next=… (no session yet): the console's sign-in page.
 			resp, err := browser.Get(loginURL)
 			if err != nil {
 				t.Errorf("open login page: %v", err)
 				return
 			}
 			resp.Body.Close()
-			next := resp.Request.URL.Query().Get("next")
-			// POST /login → 303 next → 303 http://127.0.0.1:<port>/callback.
-			resp, err = browser.PostForm(s.url.JoinPath("login").String(), url.Values{
-				"username": {username}, "password": {password}, "next": {next},
-			})
+			next, err := url.Parse(resp.Request.URL.Query().Get("next"))
+			if err != nil || next.Path != "/cli/login" {
+				t.Errorf("login page next = %q", resp.Request.URL.Query().Get("next"))
+				return
+			}
+			// The console signs in with JSON…
+			body, _ := json.Marshal(apitypes.LoginRequest{Username: username, Password: password})
+			req, _ := http.NewRequest(http.MethodPost, s.url.JoinPath("api/v1/auth/login").String(), bytes.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			resp, err = browser.Do(req)
+			if err != nil || resp.StatusCode != http.StatusOK {
+				t.Errorf("sign in: %v %v", err, resp)
+				return
+			}
+			resp.Body.Close()
+			// …and opens next: /cli/login → 303 http://127.0.0.1:<port>/callback.
+			resp, err = browser.Get(s.url.ResolveReference(next).String())
 			if err != nil {
-				t.Errorf("submit login form: %v", err)
+				t.Errorf("finish CLI login: %v", err)
 				return
 			}
 			resp.Body.Close()

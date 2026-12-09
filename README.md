@@ -7,8 +7,8 @@ agentes com túnel reverso e interface web.
 
 Design: [docs/superpowers/specs/2026-12-08-k12r-design.md](docs/superpowers/specs/2026-12-08-k12r-design.md).
 
-> Estado atual: **Fase 1 — Fundação** (CRDs, cálculo de permissões, controllers e PostgreSQL).
-> Agente/túnel, proxy, CLI e web chegam nas próximas fases.
+> Estado atual: **Fase 4 — API de gestão e console web** (sobre CRDs, controllers, agente/túnel,
+> proxy, CLI e audit das fases anteriores).
 
 ## Desenvolvimento
 
@@ -87,6 +87,66 @@ SSO: `--oidc-issuer-url`, `--oidc-client-id` e `K12R_OIDC_CLIENT_SECRET`; callba
 
 Audit: tabela `audit_events` no Postgres, retida por `--audit-retention` (90 dias). Por padrão o
 proxy continua funcionando se o audit falhar; `--audit-fail-closed` faz ele responder 503.
+
+MFA: admins locais precisam de TOTP (`--require-mfa-for-admins`, padrão ligado). No próximo login
+o k12r mostra a chave (e o link `otpauth://`) para cadastrar num app autenticador e pede o código.
+Usuários sem papel de admin podem ativar o TOTP pela API (`POST /api/v1/me/mfa`). Um admin
+reseta o TOTP de outro usuário com `DELETE /api/v1/users/<nome>/mfa`. Usuários OIDC usam o MFA do IdP.
+
+### Console web
+
+O manager serve o console em `https://<external-url>/`. Pelo console você pode:
+
+- entrar com senha + TOTP ou SSO;
+- gerenciar clusters (com o comando de instalação do agente), usuários, grupos e permissões, com preview do RBAC aplicado;
+- consultar o audit log com filtros compartilháveis pela URL;
+- baixar um kubeconfig (a chave é gerada no navegador e só o CSR vai ao servidor).
+
+O console é uma SPA React em `web/` (yarn), embutida no binário pelo pacote Go `web`:
+
+```bash
+make web-build build        # gera web/dist e compila o k12r com o console embutido
+make web-test               # typecheck + testes unitários (Vitest)
+```
+
+Sem `make web-build`, o binário continua funcionando: a API e a CLI respondem, e `/` mostra
+uma página pedindo a build do console.
+
+Para desenvolver o console com hot reload contra um manager local:
+
+```bash
+make run                    # manager em https://localhost:8443 (--external-url padrão)
+make web-dev                # http://localhost:5173
+```
+
+O dev server repassa `/api`, `/auth`, `/cli`, `/ca.crt` e `/k8s` ao manager (mude o alvo com
+`K12R_API`; o manager precisa rodar com `--external-url` igual a esse alvo). O SSO só funciona
+abrindo o manager direto, porque o IdP volta para o `--external-url`.
+
+### API de gestão
+
+A interface web (Fase 4b) usa a API REST em `/api/v1`, que também serve para automação com o
+certificado da CLI (`~/.k12r/`):
+
+| Recurso | Rotas | Quem |
+|---|---|---|
+| Login | `POST /api/v1/auth/login`, `POST /api/v1/auth/mfa`, `GET /api/v1/auth/providers` | todos |
+| Perfil | `GET /api/v1/me`, `/api/v1/me/mfa*`, `/api/v1/me/sessions` | todos (sessão web para MFA) |
+| Users, Groups, RolePermissions | `GET/POST /api/v1/<recurso>`, `GET/PUT/DELETE /api/v1/<recurso>/<nome>` | leitura: admin/viewer; escrita: admin |
+| Clusters | `GET /api/v1/clusters` (todos), `POST`, `GET/PUT/DELETE /api/v1/clusters/<nome>`, `.../agent` (admin), `.../access` | |
+| Prévia de RBAC | `POST /api/v1/rolepermissions/preview` | admin/viewer |
+| Audit | `GET /api/v1/audit?user=&cluster=&type=&status=4xx&since=&limit=&cursor=`, `GET /api/v1/audit/<id>` | todos (sem papel: só os próprios eventos) |
+| Configurações | `GET /api/v1/settings` | admin |
+
+Atualizações (`PUT`) exigem `metadata.resourceVersion`; um conflito responde `409`. Toda escrita
+gera um evento `crd.create`/`crd.update`/`crd.delete` no audit. Instale o agente com o token e a
+CA de `GET /api/v1/clusters/<nome>/agent`; o endereço do túnel vem de `--tunnel-external-address`.
+
+```bash
+CERT=~/.k12r
+curl --cacert $CERT/server-ca.crt --cert $CERT/client.crt --key $CERT/client.key \
+  https://localhost:8443/api/v1/audit?type=crd.update
+```
 
 Testes: `make test` (envtest + Docker para o Postgres).
 

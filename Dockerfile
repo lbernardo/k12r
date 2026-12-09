@@ -1,3 +1,14 @@
+# Build the web console
+FROM --platform=$BUILDPLATFORM node:26-alpine AS web
+WORKDIR /web
+# node 25+ no longer ships corepack/yarn; install the version the lockfile was written with.
+RUN npm install -g yarn@1.22.22
+COPY web/package.json web/yarn.lock web/.nvmrc ./
+COPY web/scripts ./scripts
+RUN yarn install --frozen-lockfile
+COPY web/ ./
+RUN yarn build
+
 # Build the manager binary
 FROM golang:1.26 AS builder
 ARG TARGETOS
@@ -13,6 +24,8 @@ RUN go mod download
 
 # Copy the Go source (relies on .dockerignore to filter)
 COPY . .
+# The console is embedded by the web package.
+COPY --from=web /web/dist ./web/dist
 
 # Build
 # the GOARCH has no default value to allow the binary to be built according to the host where the command

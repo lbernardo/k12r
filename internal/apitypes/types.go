@@ -25,19 +25,49 @@ type Me struct {
 	Roles        []string `json:"roles"`
 	Groups       []string `json:"groups"`
 	Clusters     []string `json:"clusters"`
+	MFAEnabled   bool     `json:"mfaEnabled"`
+	MFARequired  bool     `json:"mfaRequired"`
 	CSRFToken    string   `json:"csrfToken,omitempty"`
 }
 
-// Cluster is a cluster the caller can reach through the proxy.
+// Cluster is a cluster as listed by GET /api/v1/clusters. Admins and viewers
+// see every cluster; other users only those they can access. Accessible tells
+// whether the caller can reach it through the proxy.
 type Cluster struct {
-	Name        string `json:"name"`
-	DisplayName string `json:"displayName,omitempty"`
-	Phase       string `json:"phase"`
-	Server      string `json:"server"`
+	Name              string            `json:"name"`
+	DisplayName       string            `json:"displayName,omitempty"`
+	Description       string            `json:"description,omitempty"`
+	Labels            map[string]string `json:"labels,omitempty"`
+	Phase             string            `json:"phase"`
+	Server            string            `json:"server"`
+	Accessible        bool              `json:"accessible"`
+	LastHeartbeat     *time.Time        `json:"lastHeartbeat,omitempty"`
+	KubernetesVersion string            `json:"kubernetesVersion,omitempty"`
+	AgentVersion      string            `json:"agentVersion,omitempty"`
 }
 
 type ClusterList struct {
 	Items []Cluster `json:"items"`
+}
+
+// AgentInstall is what an agent needs to connect a cluster.
+type AgentInstall struct {
+	Cluster       string `json:"cluster"`
+	Token         string `json:"token"`
+	TunnelAddress string `json:"tunnelAddress"`
+	CACert        string `json:"caCert"`
+}
+
+// ClusterAccess is one user's grant on a cluster.
+type ClusterAccess struct {
+	User           string     `json:"user"`
+	RolePermission string     `json:"rolePermission"`
+	Source         string     `json:"source"`
+	ExpiresAt      *time.Time `json:"expiresAt,omitempty"`
+}
+
+type ClusterAccessList struct {
+	Items []ClusterAccess `json:"items"`
 }
 
 // PasswordChange sets a local user's password. CurrentPassword is required
@@ -67,4 +97,129 @@ type CLIExchange struct {
 	Code     string `json:"code"`
 	Verifier string `json:"verifier"`
 	CSR      string `json:"csr"`
+}
+
+// LoginRequest signs in with a local password.
+type LoginRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// Login statuses.
+const (
+	LoginOK                    = "ok"
+	LoginMFARequired           = "mfa_required"
+	LoginMFAEnrollmentRequired = "mfa_enrollment_required"
+)
+
+// LoginResponse tells whether the sign-in is complete or needs a TOTP code
+// (POST /api/v1/auth/mfa). Enrollment is set when the user must first add the
+// secret to an authenticator app.
+type LoginResponse struct {
+	Status     string         `json:"status"`
+	Enrollment *MFAEnrollment `json:"enrollment,omitempty"`
+}
+
+// MFAEnrollment is a new TOTP secret and its otpauth:// URI (for a QR code).
+type MFAEnrollment struct {
+	Secret string `json:"secret"`
+	URI    string `json:"uri"`
+}
+
+// MFACode carries a 6-digit TOTP code.
+type MFACode struct {
+	Code string `json:"code"`
+}
+
+// AuthProviders lists the sign-in methods offered by the login screen.
+type AuthProviders struct {
+	Local bool `json:"local"`
+	OIDC  bool `json:"oidc"`
+}
+
+// MFADisable turns off the caller's TOTP; both factors are required.
+type MFADisable struct {
+	Password string `json:"password"`
+	Code     string `json:"code"`
+}
+
+// Session is one of the caller's browser sessions.
+type Session struct {
+	ID         string    `json:"id"`
+	CreatedAt  time.Time `json:"createdAt"`
+	ExpiresAt  time.Time `json:"expiresAt"`
+	LastSeenAt time.Time `json:"lastSeenAt"`
+	SourceIP   string    `json:"sourceIP"`
+	UserAgent  string    `json:"userAgent"`
+	Current    bool      `json:"current"`
+}
+
+type SessionList struct {
+	Items []Session `json:"items"`
+}
+
+// PreviewGrant is a grant the previewed RolePermission would produce.
+type PreviewGrant struct {
+	User      string     `json:"user"`
+	Cluster   string     `json:"cluster"`
+	Source    string     `json:"source"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+}
+
+// RolePermissionPreview shows what a RolePermission would do if saved:
+// matched clusters, who gets it, and the RBAC objects per cluster.
+type RolePermissionPreview struct {
+	MatchedClusters []string         `json:"matchedClusters"`
+	Grants          []PreviewGrant   `json:"grants"`
+	Objects         map[string][]any `json:"objects"`
+}
+
+// AuditEvent is an audit log entry.
+type AuditEvent struct {
+	ID          int64          `json:"id"`
+	Time        time.Time      `json:"time"`
+	Type        string         `json:"type"`
+	Username    string         `json:"username"`
+	Groups      []string       `json:"groups"`
+	Cluster     string         `json:"cluster,omitempty"`
+	Verb        string         `json:"verb,omitempty"`
+	Resource    string         `json:"resource,omitempty"`
+	Subresource string         `json:"subresource,omitempty"`
+	Namespace   string         `json:"namespace,omitempty"`
+	Name        string         `json:"name,omitempty"`
+	StatusCode  int            `json:"statusCode"`
+	LatencyMs   int64          `json:"latencyMs"`
+	SourceIP    string         `json:"sourceIP,omitempty"`
+	UserAgent   string         `json:"userAgent,omitempty"`
+	RequestID   string         `json:"requestID,omitempty"`
+	Details     map[string]any `json:"details"`
+}
+
+// AuditPage is a page of events, newest first; pass Next as ?cursor= for the next one.
+type AuditPage struct {
+	Items []AuditEvent `json:"items"`
+	Next  string       `json:"next,omitempty"`
+}
+
+// OIDCSettings is the single sign-on configuration, without secrets.
+type OIDCSettings struct {
+	Enabled       bool     `json:"enabled"`
+	IssuerURL     string   `json:"issuerURL,omitempty"`
+	ClientID      string   `json:"clientID,omitempty"`
+	GroupsClaim   string   `json:"groupsClaim,omitempty"`
+	Scopes        []string `json:"scopes,omitempty"`
+	AutoProvision bool     `json:"autoProvision"`
+}
+
+// Settings is the read-only manager configuration shown to admins. Durations
+// use Go syntax ("8h0m0s").
+type Settings struct {
+	ExternalURL     string       `json:"externalURL"`
+	TunnelAddress   string       `json:"tunnelAddress"`
+	CertTTL         string       `json:"certTTL"`
+	SessionTTL      string       `json:"sessionTTL"`
+	AuditRetention  string       `json:"auditRetention"`
+	AuditFailClosed bool         `json:"auditFailClosed"`
+	RequireAdminMFA bool         `json:"requireAdminMFA"`
+	OIDC            OIDCSettings `json:"oidc"`
 }

@@ -39,7 +39,7 @@ type AccessReconciler struct {
 func (r *AccessReconciler) Reconcile(ctx context.Context, _ ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
 
-	in, err := r.loadInputs(ctx)
+	in, err := LoadInputs(ctx, r.Client, r.Now())
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -62,7 +62,8 @@ func (r *AccessReconciler) Reconcile(ctx context.Context, _ ctrl.Request) (ctrl.
 	return ctrl.Result{RequeueAfter: nextExpiry(grants, in.Now)}, nil
 }
 
-func (r *AccessReconciler) loadInputs(ctx context.Context) (rbac.Inputs, error) {
+// LoadInputs reads every object that access decisions depend on.
+func LoadInputs(ctx context.Context, r client.Reader, now time.Time) (rbac.Inputs, error) {
 	var (
 		clusters v1alpha1.ClusterList
 		users    v1alpha1.UserList
@@ -81,7 +82,7 @@ func (r *AccessReconciler) loadInputs(ctx context.Context) (rbac.Inputs, error) 
 		Groups:          groups.Items,
 		RolePermissions: rps.Items,
 		AccessRequests:  ars.Items,
-		Now:             r.Now(),
+		Now:             now,
 	}, nil
 }
 

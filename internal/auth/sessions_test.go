@@ -59,19 +59,74 @@ func TestPGSessions(t *testing.T) {
 	}
 }
 
-func TestMemorySessionsMatchesContract(t *testing.T) {
+// testSessionListing runs the same checks against every SessionStore.
+func testSessionListing(t *testing.T, s auth.SessionStore, setClock func(time.Time), prefix string) {
+	t.Helper()
 	ctx := context.Background()
-	m := authtest.NewMemorySessions()
-	token, _, err := m.Create(ctx, "alice", "", "")
+	alice, bob := prefix+"alice", prefix+"bob"
+
+	setClock(now)
+	t1, _, err := s.Create(ctx, alice, "10.0.0.1", "browser-1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := m.Lookup(ctx, token); err != nil || got.Username != "alice" {
-		t.Fatalf("Lookup = %+v, %v", got, err)
+	setClock(now.Add(time.Minute))
+	t2, _, _ := s.Create(ctx, alice, "10.0.0.2", "browser-2")
+	tb, _, _ := s.Create(ctx, bob, "10.0.0.3", "browser-3")
+
+	list, err := s.List(ctx, alice)
+	if err != nil {
+		t.Fatal(err)
 	}
-	_ = m.Delete(ctx, token)
-	if _, err := m.Lookup(ctx, token); !errors.Is(err, auth.ErrSessionNotFound) {
-		t.Fatalf("deleted: %v", err)
+	if len(list) != 2 || list[0].ID != auth.SessionID(t2) || list[1].ID != auth.SessionID(t1) {
+		t.Fatalf("List = %+v, want t2 then t1", list)
+	}
+	if l := list[1]; l.Username != alice || l.SourceIP != "10.0.0.1" || l.UserAgent != "browser-1" ||
+		!l.CreatedAt.Equal(now) || !l.ExpiresAt.After(now) {
+		t.Fatalf("session info = %+v", l)
+	}
+
+	if ok, err := s.DeleteByID(ctx, alice, auth.SessionID(tb)); err != nil || ok {
+		t.Fatalf("deleting another user's session = %v, %v", ok, err)
+	}
+	if ok, err := s.DeleteByID(ctx, alice, auth.SessionID(t1)); err != nil || !ok {
+		t.Fatalf("DeleteByID = %v, %v", ok, err)
+	}
+	if _, err := s.Lookup(ctx, t1); !errors.Is(err, auth.ErrSessionNotFound) {
+		t.Fatalf("deleted session still valid: %v", err)
+	}
+
+	if n, err := s.DeleteUser(ctx, alice); err != nil || n != 1 {
+		t.Fatalf("DeleteUser = %d, %v", n, err)
+	}
+	if _, err := s.Lookup(ctx, t2); !errors.Is(err, auth.ErrSessionNotFound) {
+		t.Fatalf("revoked session still valid: %v", err)
+	}
+	if _, err := s.Lookup(ctx, tb); err != nil {
+		t.Fatalf("other users' sessions must survive: %v", err)
+	}
+
+	setClock(now.Add(48 * time.Hour))
+	if list, _ := s.List(ctx, bob); len(list) != 0 {
+		t.Fatalf("expired sessions listed: %+v", list)
+	}
+}
+
+func TestPGSessionsListAndRevoke(t *testing.T) {
+	clock := now
+	s := &auth.PGSessions{Pool: db.Pool, TTL: time.Hour, Now: func() time.Time { return clock }}
+	testSessionListing(t, s, func(t time.Time) { clock = t }, "list-")
+}
+
+func TestMemorySessionsListAndRevoke(t *testing.T) {
+	m := authtest.NewMemorySessions()
+	clock := now
+	m.Now = func() time.Time { return clock }
+	testSessionListing(t, m, func(t time.Time) { clock = t }, "")
+
+	token, _, _ := m.Create(context.Background(), "carol", "", "")
+	if got, err := m.Lookup(context.Background(), token); err != nil || got.Username != "carol" {
+		t.Fatalf("Lookup = %+v, %v", got, err)
 	}
 }
 
