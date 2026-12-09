@@ -304,3 +304,106 @@ func (s *Server) handleCreateAccessRequest(w http.ResponseWriter, r *http.Reques
 	}
 	writeJSON(w, http.StatusCreated, v.dto(ar))
 }
+
+const (
+	verbApprove = "approve"
+	verbDeny    = "deny"
+	verbRevoke  = "revoke"
+)
+
+// decide builds the handler of approve, deny or revoke.
+func (s *Server) decide(verb string) identityHandler {
+	return func(w http.ResponseWriter, r *http.Request, id *auth.Identity) {
+		name := r.PathValue("name")
+		var in apitypes.AccessRequestDecision
+		if !readJSON(w, r, &in) {
+			return
+		}
+		comment := strings.TrimSpace(in.Comment)
+		switch {
+		case len(comment) > maxCommentLen:
+			writeError(w, http.StatusUnprocessableEntity, "invalid", "comment must have at most 500 characters")
+			return
+		case verb == verbDeny && comment == "":
+			writeError(w, http.StatusUnprocessableEntity, "invalid", "a comment is required to deny a request")
+			return
+		}
+		var ar v1alpha1.AccessRequest
+		if err := s.cfg.Client.Get(r.Context(), client.ObjectKey{Name: name}, &ar); err != nil {
+			s.kubeError(w, err, "accessrequests", name)
+			return
+		}
+		v, err := s.newRequestView(r.Context(), id.User)
+		if err != nil {
+			s.kubeError(w, err, "rolepermissions", "")
+			return
+		}
+		if !v.visible(&ar) {
+			writeError(w, http.StatusNotFound, "not_found", "accessrequests "+name+" not found")
+			return
+		}
+		mine, reviewer := v.mine(&ar), v.reviewer(&ar)
+		pending := ar.Status.State == v1alpha1.AccessRequestPending
+		cancelled := false
+
+		if verb == verbRevoke {
+			if !pending && !v.active(&ar) {
+				writeError(w, http.StatusConflict, "not_revocable", "only pending or active requests can be revoked; this one is "+strings.ToLower(v.state(&ar)))
+				return
+			}
+			if !reviewer && !(mine && pending) {
+				writeError(w, http.StatusForbidden, "forbidden", "only approvers and admins can revoke an approved request")
+				return
+			}
+			cancelled = mine && pending
+		} else {
+			switch {
+			case mine:
+				writeError(w, http.StatusForbidden, "self_review", "you cannot approve or deny your own request")
+				return
+			case !reviewer:
+				writeError(w, http.StatusForbidden, "forbidden", "only approvers of "+ar.Spec.RolePermission+" and admins can decide this request")
+				return
+			case !pending:
+				writeError(w, http.StatusConflict, "not_pending", "this request is not waiting for a decision; it may still be validating, so try again in a moment")
+				return
+			}
+		}
+
+		orig := ar.DeepCopy()
+		now := metav1.NewTime(s.cfg.Now())
+		ar.Status.ReviewedBy = id.User.Name
+		ar.Status.ReviewComment = comment
+		ar.Status.ReviewedAt = &now
+		ar.Status.Message = ""
+		typ := audit.TypeAccessRequestRevoke
+		details := map[string]any{}
+		if comment != "" {
+			details["comment"] = comment
+		}
+		switch verb {
+		case verbApprove:
+			exp := metav1.NewTime(now.Add(ar.Spec.Duration.Duration))
+			ar.Status.State = v1alpha1.AccessRequestApproved
+			ar.Status.ExpiresAt = &exp
+			typ = audit.TypeAccessRequestApprove
+		case verbDeny:
+			ar.Status.State = v1alpha1.AccessRequestDenied
+			typ = audit.TypeAccessRequestDeny
+		case verbRevoke:
+			ar.Status.State = v1alpha1.AccessRequestRevoked
+			ar.Status.Message = "revoked by " + id.User.Name
+			if cancelled {
+				ar.Status.Message = "cancelled by requester"
+				details["cancelled"] = true
+			}
+		}
+		patch := client.MergeFromWithOptions(orig, client.MergeFromWithOptimisticLock{})
+		if err := s.cfg.Client.Status().Patch(r.Context(), &ar, patch); err != nil {
+			s.kubeError(w, err, "accessrequests", name)
+			return
+		}
+		s.recordRequest(r, id, typ, http.StatusOK, &ar, details)
+		writeJSON(w, http.StatusOK, v.dto(&ar))
+	}
+}

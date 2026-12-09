@@ -277,3 +277,169 @@ func TestRequestablePermissions(t *testing.T) {
 		t.Fatalf("permission = %+v", p)
 	}
 }
+
+func decide(t *testing.T, e *env, verb, name, user, comment string) *httptest.ResponseRecorder {
+	t.Helper()
+	body := apitypes.AccessRequestDecision{Comment: comment}
+	return e.do(asCert(jsonReq(t, "POST", "/api/v1/accessrequests/"+name+"/"+verb, body), user))
+}
+
+func TestApproveAccessRequest(t *testing.T) {
+	e := newRequestEnv(t)
+	e.seedRequest("r1", "alice", "prod-view", v1alpha1.AccessRequestPending)
+	e.seedRequest("r2", "alice", "prod-view", v1alpha1.AccessRequestPending)
+
+	rec := decide(t, e, "approve", "r1", "bob", "go ahead")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("approve: %d %s", rec.Code, rec.Body)
+	}
+	got := decode[apitypes.AccessRequest](t, rec)
+	if got.State != "Approved" || got.ReviewedBy != "bob" || got.ReviewComment != "go ahead" || got.ExpiresAt == nil ||
+		!got.ExpiresAt.Equal(now.Add(2*time.Hour)) || got.CanReview || !got.CanRevoke {
+		t.Fatalf("approved = %+v", got)
+	}
+	stored := e.request("r1")
+	if stored.Status.State != v1alpha1.AccessRequestApproved || stored.Status.ReviewedAt == nil || !stored.Status.ReviewedAt.Time.Equal(now) ||
+		stored.Status.ExpiresAt == nil || !stored.Status.ExpiresAt.Time.Equal(now.Add(2*time.Hour)) {
+		t.Fatalf("stored status = %+v", stored.Status)
+	}
+	ev, ok := e.audit.last(audit.TypeAccessRequestApprove)
+	if !ok || ev.Username != "bob" || ev.Name != "r1" || ev.Resource != "accessrequests" || ev.Details["comment"] != "go ahead" || ev.Details["user"] != "alice" {
+		t.Fatalf("event = %+v", ev)
+	}
+
+	// Group approvers and admins can approve as well; the comment is optional.
+	if rec := decide(t, e, "approve", "r2", "erin", ""); rec.Code != http.StatusOK {
+		t.Fatalf("erin: %d %s", rec.Code, rec.Body)
+	}
+	e.seedRequest("r3", "alice", "locked", v1alpha1.AccessRequestPending)
+	if rec := decide(t, e, "approve", "r3", "root", ""); rec.Code != http.StatusOK {
+		t.Fatalf("root: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestApproveRefusals(t *testing.T) {
+	e := newRequestEnv(t)
+	e.seedRequest("mine", "alice", "prod-view", v1alpha1.AccessRequestPending)
+	e.seedRequest("admins", "root", "prod-view", v1alpha1.AccessRequestPending)
+	e.seedRequest("done", "alice", "prod-view", v1alpha1.AccessRequestDenied)
+	e.seedRequest("fresh", "alice", "prod-view", "")
+	e.seedRequest("theirs", "bob", "locked", v1alpha1.AccessRequestPending)
+
+	cases := []struct {
+		name, user, request string
+		status              int
+		code                string
+	}{
+		{"requester cannot approve", "alice", "mine", 403, "self_review"},
+		{"admin cannot approve their own", "root", "admins", 403, "self_review"},
+		{"viewer is not an approver", "vera", "mine", 403, "forbidden"},
+		{"already decided", "bob", "done", 409, "not_pending"},
+		{"not validated yet", "bob", "fresh", 409, "not_pending"},
+		{"unknown request", "bob", "nope", 404, "not_found"},
+		{"invisible request", "alice", "theirs", 404, "not_found"},
+	}
+	for _, c := range cases {
+		rec := decide(t, e, "approve", c.request, c.user, "")
+		if rec.Code != c.status || errCode(t, rec) != c.code {
+			t.Errorf("%s: %d %s", c.name, rec.Code, rec.Body)
+		}
+	}
+	if got := e.request("mine").Status.State; got != v1alpha1.AccessRequestPending {
+		t.Fatalf("refused approvals changed the request to %q", got)
+	}
+}
+
+func TestDenyAccessRequest(t *testing.T) {
+	e := newRequestEnv(t)
+	e.seedRequest("r1", "alice", "prod-view", v1alpha1.AccessRequestPending)
+
+	if rec := decide(t, e, "deny", "r1", "bob", "  "); rec.Code != http.StatusUnprocessableEntity || errCode(t, rec) != "invalid" {
+		t.Fatalf("deny without a comment: %d %s", rec.Code, rec.Body)
+	}
+	if rec := decide(t, e, "deny", "r1", "bob", strings.Repeat("x", 501)); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("deny with a long comment: %d", rec.Code)
+	}
+	rec := decide(t, e, "deny", "r1", "bob", "use the staging cluster instead")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("deny: %d %s", rec.Code, rec.Body)
+	}
+	got := decode[apitypes.AccessRequest](t, rec)
+	if got.State != "Denied" || got.ReviewedBy != "bob" || got.ReviewComment != "use the staging cluster instead" || got.ExpiresAt != nil {
+		t.Fatalf("denied = %+v", got)
+	}
+	if ev, ok := e.audit.last(audit.TypeAccessRequestDeny); !ok || ev.Username != "bob" || ev.Name != "r1" {
+		t.Fatalf("event = %+v", ev)
+	}
+	if rec := decide(t, e, "deny", "r1", "bob", "again"); rec.Code != http.StatusConflict {
+		t.Fatalf("second deny: %d", rec.Code)
+	}
+}
+
+func TestRevokeAccessRequest(t *testing.T) {
+	e := newRequestEnv(t)
+	future := metav1.NewTime(now.Add(time.Hour))
+	approved := func(ar *v1alpha1.AccessRequest) {
+		ar.Status.ExpiresAt = &future
+		ar.Status.ReviewedBy = "bob"
+	}
+	e.seedRequest("live", "alice", "prod-view", v1alpha1.AccessRequestApproved, approved)
+
+	// The requester can cancel a pending request, but not revoke an approved one.
+	if rec := decide(t, e, "revoke", "live", "alice", ""); rec.Code != http.StatusForbidden || errCode(t, rec) != "forbidden" {
+		t.Fatalf("requester revoking an approved request: %d %s", rec.Code, rec.Body)
+	}
+	rec := decide(t, e, "revoke", "live", "root", "incident over")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("revoke: %d %s", rec.Code, rec.Body)
+	}
+	got := decode[apitypes.AccessRequest](t, rec)
+	if got.State != "Revoked" || got.Message != "revoked by root" || got.ReviewComment != "incident over" || got.CanRevoke {
+		t.Fatalf("revoked = %+v", got)
+	}
+	if ev, ok := e.audit.last(audit.TypeAccessRequestRevoke); !ok || ev.Username != "root" || ev.Name != "live" || ev.Details["cancelled"] != nil {
+		t.Fatalf("event = %+v", ev)
+	}
+	if rec := decide(t, e, "revoke", "live", "root", ""); rec.Code != http.StatusConflict || errCode(t, rec) != "not_revocable" {
+		t.Fatalf("second revoke: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestCancelPendingAccessRequest(t *testing.T) {
+	e := newRequestEnv(t)
+	e.seedRequest("mine", "alice", "prod-view", v1alpha1.AccessRequestPending)
+	e.seedRequest("theirs", "bob", "locked", v1alpha1.AccessRequestPending)
+	e.seedRequest("seen", "alice", "prod-view", v1alpha1.AccessRequestPending)
+
+	rec := decide(t, e, "revoke", "mine", "alice", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("cancel: %d %s", rec.Code, rec.Body)
+	}
+	got := decode[apitypes.AccessRequest](t, rec)
+	if got.State != "Revoked" || got.Message != "cancelled by requester" {
+		t.Fatalf("cancelled = %+v", got)
+	}
+	if ev, ok := e.audit.last(audit.TypeAccessRequestRevoke); !ok || ev.Username != "alice" || ev.Details["cancelled"] != true {
+		t.Fatalf("event = %+v", ev)
+	}
+	// Nobody cancels someone else's request unless they review it.
+	if rec := decide(t, e, "revoke", "theirs", "alice", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("alice on bob's request: %d", rec.Code)
+	}
+	if rec := decide(t, e, "revoke", "seen", "bob", "not needed"); rec.Code != http.StatusOK {
+		t.Fatalf("reviewer revoking a pending request: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestRevokeRefusesWhatIsNotActive(t *testing.T) {
+	e := newRequestEnv(t)
+	past := metav1.NewTime(now.Add(-time.Minute))
+	e.seedRequest("lapsed", "alice", "prod-view", v1alpha1.AccessRequestApproved, func(ar *v1alpha1.AccessRequest) { ar.Status.ExpiresAt = &past })
+	e.seedRequest("denied", "alice", "prod-view", v1alpha1.AccessRequestDenied)
+	e.seedRequest("fresh", "alice", "prod-view", "")
+	for _, name := range []string{"lapsed", "denied", "fresh"} {
+		if rec := decide(t, e, "revoke", name, "root", ""); rec.Code != http.StatusConflict || errCode(t, rec) != "not_revocable" {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+}

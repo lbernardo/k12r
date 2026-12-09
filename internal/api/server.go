@@ -141,6 +141,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/accessrequests", s.authenticated(s.handleListAccessRequests))
 	s.mux.HandleFunc("POST /api/v1/accessrequests", s.authenticated(s.handleCreateAccessRequest))
 	s.mux.HandleFunc("GET /api/v1/accessrequests/{name}", s.authenticated(s.handleGetAccessRequest))
+	s.mux.HandleFunc("POST /api/v1/accessrequests/{name}/approve", s.authenticated(s.decide(verbApprove)))
+	s.mux.HandleFunc("POST /api/v1/accessrequests/{name}/deny", s.authenticated(s.decide(verbDeny)))
+	s.mux.HandleFunc("POST /api/v1/accessrequests/{name}/revoke", s.authenticated(s.decide(verbRevoke)))
 	s.mux.HandleFunc("GET /api/v1/settings", s.admin(s.handleSettings))
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
