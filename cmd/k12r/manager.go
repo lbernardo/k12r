@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -47,12 +48,28 @@ type managerOptions struct {
 	auditFailClosed       bool
 	tunnelExternalAddress string
 	requireMFAForAdmins   bool
+	webauthnOrigins       []string
 	oidcIssuerURL         string
 	oidcClientID          string
 	oidcGroupsClaim       string
 	oidcAutoProvision     bool
 	oidcScopes            []string
 	zap                   zap.Options
+}
+
+// devConsoleOrigins are the console's Vite dev and preview servers (see
+// web/vite.config.ts), which proxy the API to a local manager.
+const localhost = "localhost"
+
+var devConsoleOrigins = []string{"http://localhost:5173", "http://localhost:4173"}
+
+// splitEnv reads a comma-separated list from the environment; nil when unset.
+func splitEnv(key string) []string {
+	v := os.Getenv(key)
+	if v == "" {
+		return nil
+	}
+	return strings.Split(v, ",")
 }
 
 func envOr(key, def string) string {
@@ -88,6 +105,10 @@ func newManagerCommand() *cobra.Command {
 	f.StringVar(&o.listenAddr, "listen-address", ":8443", "HTTPS address for the web UI, API and kube proxy")
 	f.StringVar(&o.externalURL, "external-url", envOr("K12R_EXTERNAL_URL", "https://localhost:8443"),
 		"URL users reach k12r at (env K12R_EXTERNAL_URL)")
+	f.StringSliceVar(&o.webauthnOrigins, "webauthn-origins", splitEnv("K12R_WEBAUTHN_ORIGINS"),
+		"Origins besides --external-url where security keys may be used, e.g. a dev server behind a proxy "+
+			"(env K12R_WEBAUTHN_ORIGINS); default with a localhost --external-url: the console dev servers "+
+			"http://localhost:5173 and http://localhost:4173")
 	f.StringSliceVar(&o.serverHostnames, "server-hostnames", []string{"localhost", "127.0.0.1"},
 		"DNS names / IPs placed in the CA-issued HTTPS certificate")
 	f.StringVar(&o.tlsCertFile, "tls-cert-file", "", "HTTPS certificate (PEM); default: issued by the k12r CA")
@@ -155,6 +176,9 @@ func runManager(o managerOptions) error {
 	if err != nil || ext.Scheme != "https" || ext.Host == "" {
 		return fmt.Errorf("--external-url must be an https URL, got %q", o.externalURL)
 	}
+	if o.webauthnOrigins == nil && ext.Hostname() == localhost {
+		o.webauthnOrigins = devConsoleOrigins
+	}
 	appOpts := app.Options{
 		Namespace:             o.namespace,
 		TunnelAddr:            o.tunnelAddr,
@@ -168,6 +192,7 @@ func runManager(o managerOptions) error {
 		AuditFailClosed:       o.auditFailClosed,
 		TunnelExternalAddress: o.tunnelExternalAddress,
 		RequireAdminMFA:       o.requireMFAForAdmins,
+		WebAuthnOrigins:       o.webauthnOrigins,
 		Log:                   ctrl.Log,
 	}
 	if o.tlsCertFile != "" || o.tlsKeyFile != "" {

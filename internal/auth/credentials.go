@@ -173,7 +173,7 @@ func (c *Credentials) DisableTOTP(ctx context.Context, user *v1alpha1.User) erro
 	if err != nil {
 		return fmt.Errorf("remove TOTP secret of %s: %w", user.Name, err)
 	}
-	return c.setMFAStatus(ctx, user, false)
+	return c.refreshMFAStatus(ctx, user)
 }
 
 func (c *Credentials) setMFAStatus(ctx context.Context, user *v1alpha1.User, enabled bool) error {

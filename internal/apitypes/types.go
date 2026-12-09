@@ -2,7 +2,10 @@
 // server and the CLI.
 package apitypes
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // CSRFHeader must carry the session's CSRF token on mutating requests
 // authenticated by a browser session.
@@ -112,11 +115,20 @@ const (
 	LoginMFAEnrollmentRequired = "mfa_enrollment_required"
 )
 
-// LoginResponse tells whether the sign-in is complete or needs a TOTP code
-// (POST /api/v1/auth/mfa). Enrollment is set when the user must first add the
-// secret to an authenticator app.
+// Second factors.
+const (
+	MFAMethodTOTP     = "totp"
+	MFAMethodWebAuthn = "webauthn"
+)
+
+// LoginResponse tells whether the sign-in is complete or needs a second factor:
+// a TOTP code (POST /api/v1/auth/mfa) or a security key (POST
+// /api/v1/auth/webauthn/options, then POST /api/v1/auth/webauthn). Methods
+// lists the factors the user can use, or, with mfa_enrollment_required, the
+// ones they can enroll. Enrollment is the TOTP secret to enroll.
 type LoginResponse struct {
 	Status     string         `json:"status"`
+	Methods    []string       `json:"methods,omitempty"`
 	Enrollment *MFAEnrollment `json:"enrollment,omitempty"`
 }
 
@@ -135,12 +147,43 @@ type MFACode struct {
 type AuthProviders struct {
 	Local bool `json:"local"`
 	OIDC  bool `json:"oidc"`
+	// WebAuthn tells whether security keys (Touch ID, Windows Hello, USB keys)
+	// can be used as a second factor. It needs an HTTPS external URL with a
+	// host name, not an IP address.
+	WebAuthn bool `json:"webauthn"`
 }
 
 // MFADisable turns off the caller's TOTP; both factors are required.
 type MFADisable struct {
 	Password string `json:"password"`
 	Code     string `json:"code"`
+}
+
+// WebAuthnResponse finishes a WebAuthn ceremony. Credential is the browser's
+// PublicKeyCredential in its JSON form; Name labels a key being registered.
+type WebAuthnResponse struct {
+	Name       string          `json:"name,omitempty"`
+	Credential json.RawMessage `json:"credential"`
+}
+
+// SecurityKey is a registered WebAuthn credential.
+type SecurityKey struct {
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+}
+
+// MFAStatus lists the caller's second factors (GET /api/v1/me/mfa).
+type MFAStatus struct {
+	TOTP         bool          `json:"totp"`
+	SecurityKeys []SecurityKey `json:"securityKeys"`
+}
+
+// SecurityKeyRemove removes one of the caller's security keys; it needs the
+// password.
+type SecurityKeyRemove struct {
+	Password string `json:"password"`
 }
 
 // Session is one of the caller's browser sessions.

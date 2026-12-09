@@ -123,6 +123,12 @@ O dev server repassa `/api`, `/auth`, `/cli`, `/ca.crt` e `/k8s` ao manager (mud
 `K12R_API`; o manager precisa rodar com `--external-url` igual a esse alvo). O SSO só funciona
 abrindo o manager direto, porque o IdP volta para o `--external-url`.
 
+Chaves de segurança (Touch ID, Windows Hello, chaves USB) como segundo fator exigem que o
+`--external-url` seja HTTPS com nome de domínio (ou `localhost`). O navegador assina a origem
+real da página, que o proxy não reescreve: com um `--external-url` em `localhost`, o manager já
+aceita `http://localhost:5173` e `http://localhost:4173`; para outras origens use
+`--webauthn-origins` (env `K12R_WEBAUTHN_ORIGINS`).
+
 ### API de gestão
 
 A interface web (Fase 4b) usa a API REST em `/api/v1`, que também serve para automação com o

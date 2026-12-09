@@ -204,14 +204,30 @@ export interface MFAEnrollment {
   uri: string
 }
 
+export type MFAMethod = 'totp' | 'webauthn'
+
 export interface LoginResponse {
   status: LoginStatus
+  methods?: MFAMethod[]
   enrollment?: MFAEnrollment
 }
 
 export interface AuthProviders {
   local: boolean
   oidc: boolean
+  webauthn?: boolean
+}
+
+export interface SecurityKey {
+  id: string
+  name: string
+  createdAt: string
+  lastUsedAt?: string
+}
+
+export interface MFAStatus {
+  totp: boolean
+  securityKeys: SecurityKey[]
 }
 
 export interface KubeObject {

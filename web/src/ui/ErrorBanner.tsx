@@ -1,10 +1,13 @@
 import { ApiError } from '@/lib/api'
+import { webauthnErrorText } from '@/lib/webauthn'
 
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.status === 403 && e.code === 'forbidden') return "You don't have permission to do this."
     return e.message
   }
+  const webauthn = webauthnErrorText(e)
+  if (webauthn) return webauthn
   return e instanceof Error ? e.message : 'Something went wrong.'
 }
 

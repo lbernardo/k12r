@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/go-logr/logr"
+	"github.com/go-webauthn/webauthn/webauthn"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/k12r/k12r/internal/apitypes"
@@ -33,8 +34,12 @@ type Config struct {
 	ExternalURL *url.URL
 	CertTTL     time.Duration // default 8h
 	OIDC        *auth.OIDC    // nil disables single sign-on
-	// RequireAdminMFA makes local admins enroll and use TOTP.
+	// RequireAdminMFA makes local admins enroll and use a second factor.
 	RequireAdminMFA bool
+	// WebAuthnOrigins are origins besides ExternalURL that security keys may
+	// be used from, such as the console's dev server behind a proxy. Their
+	// host must be the ExternalURL host or a subdomain of it.
+	WebAuthnOrigins []string
 	// Web is the built web console; nil uses the one embedded in the binary.
 	Web fs.FS
 	// Namespace holds the platform Secrets (agent tokens); default Credentials.Namespace.
@@ -58,8 +63,9 @@ type Server struct {
 	auth *auth.Authenticator
 	mux  *http.ServeMux
 
-	aead  cipher.AEAD
-	codes *codeStore
+	aead     cipher.AEAD
+	codes    *codeStore
+	webauthn *webauthn.WebAuthn // nil when security keys are unavailable
 
 	userLimiter *auth.Limiter
 	ipLimiter   *auth.Limiter
@@ -98,6 +104,13 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("create state cipher: %w", err)
 	}
 	s.aead = aead
+	if s.webauthn, err = newWebAuthn(cfg.ExternalURL, cfg.WebAuthnOrigins); err != nil {
+		if !errors.Is(err, errWebAuthnOff) {
+			return nil, err
+		}
+		s.webauthn = nil
+		cfg.Log.Info("Security keys are off", "reason", err.Error())
+	}
 	s.routes()
 	return s, nil
 }
@@ -115,8 +128,14 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/auth/providers", s.handleProviders)
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.jsonPost(s.handleAPILogin))
 	s.mux.HandleFunc("POST /api/v1/auth/mfa", s.jsonPost(s.handleAPIMFA))
+	s.mux.HandleFunc("POST /api/v1/auth/webauthn/options", s.jsonPost(s.handleAPIWebAuthnOptions))
+	s.mux.HandleFunc("POST /api/v1/auth/webauthn", s.jsonPost(s.handleAPIWebAuthn))
 	s.mux.HandleFunc("PUT /api/v1/users/{name}/password", s.authenticated(s.handlePassword))
+	s.mux.HandleFunc("GET /api/v1/me/mfa", s.authenticated(s.handleMyMFA))
 	s.mux.HandleFunc("POST /api/v1/me/mfa", s.authenticated(s.handleMFAStart))
+	s.mux.HandleFunc("POST /api/v1/me/webauthn", s.authenticated(s.handleSecurityKeyStart))
+	s.mux.HandleFunc("POST /api/v1/me/webauthn/confirm", s.authenticated(s.handleSecurityKeyConfirm))
+	s.mux.HandleFunc("POST /api/v1/me/webauthn/{id}/remove", s.authenticated(s.handleSecurityKeyRemove))
 	s.mux.HandleFunc("POST /api/v1/me/mfa/confirm", s.authenticated(s.handleMFAConfirm))
 	s.mux.HandleFunc("POST /api/v1/me/mfa/disable", s.authenticated(s.handleMFADisable))
 	s.mux.HandleFunc("GET /api/v1/me/sessions", s.authenticated(s.handleMySessions))
