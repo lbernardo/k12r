@@ -10,6 +10,9 @@ Design: [docs/superpowers/specs/2026-12-08-k12r-design.md](docs/superpowers/spec
 > Estado atual: **Fases 1 a 7 completas** (CRDs, controllers, agente/túnel, proxy, CLI, audit, console web,
 > charts Helm e teste end-to-end em kind).
 
+Documentação completa (inglês e português, com troca de idioma na página): abra [docs/site/index.html](docs/site/index.html)
+no navegador. Para editar, altere `docs/site/src/*.html` e rode `node docs/site/build.mjs`.
+
 ## Arquitetura
 
 O manager roda num cluster (o *hub*) como operator, com PostgreSQL, e serve o console, a API e o proxy do

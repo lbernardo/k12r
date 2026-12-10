@@ -1,0 +1,550 @@
+<section class="chapter" data-id="overview" data-title="Overview" data-group="Start">
+  <div class="hero">
+    <p class="eyebrow">Kubernetes access management</p>
+    <h1>Give people the <em>exact access</em> they need, for exactly as long as they need it.</h1>
+    <p class="lede">k12r sits between your people and your clusters. Users sign in once, get a short-lived certificate, and reach every cluster they are allowed to see through <code>kubectl</code> or the web console, with every action audited.</p>
+    <ol class="path" aria-label="An access path">
+      <li><small>user</small><b>alice</b></li>
+      <li><small>group</small><b>devs</b></li>
+      <li><small>permission</small><b>dev-view</b></li>
+      <li><small>cluster</small><b>prod-us</b></li>
+    </ol>
+    <p class="path-note">Access in k12r is always a path: a person, the group they belong to, a permission, and the clusters it selects.</p>
+  </div>
+
+  <div class="cards">
+    <a class="card" href="#quickstart"><span class="tag">Fastest</span><b>Quickstart</b><span>A working setup in a local cluster.</span></a>
+    <a class="card" href="#install"><span class="tag">Setup</span><b>Install the manager</b><span>Helm, PostgreSQL, TLS and exposure.</span></a>
+    <a class="card" href="#permissions"><span class="tag">Concepts</span><b>Users and permissions</b><span>Groups, role permissions, selectors.</span></a>
+    <a class="card" href="#cli"><span class="tag">Daily use</span><b>The CLI</b><span><code>k12r login</code>, <code>use</code>, <code>kubectl</code>.</span></a>
+  </div>
+
+  <h3 data-id="overview-how">How it works</h3>
+  <figure class="diagram">
+    <!--DIAGRAM-->
+    <figcaption>Targets never open inbound ports: each agent dials out to the manager, which forwards requests through that tunnel.</figcaption>
+  </figure>
+  <ul>
+    <li><strong>One manager</strong> serves the web console, the REST API and the kube proxy, runs the controllers for the k12r resources, issues certificates and writes the audit log (PostgreSQL).</li>
+    <li><strong>One agent per target cluster</strong> opens an outbound, mutually authenticated tunnel to the manager, applies the RBAC derived from your permissions, and forwards requests to the local API server.</li>
+    <li><strong>Impersonation.</strong> The manager forwards each request as <code>k12r:&lt;user&gt;</code> and <code>k12r:&lt;group&gt;</code>. The target cluster's own RBAC decides what is allowed, so Kubernetes stays the source of truth for enforcement.</li>
+  </ul>
+
+  <h3 data-id="overview-concepts">Concepts</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Resource</th><th>What it is</th></tr></thead>
+    <tbody>
+      <tr><td><code>Cluster</code></td><td>A target cluster you register. It gets an agent token and reports its connection status.</td></tr>
+      <tr><td><code>User</code></td><td>A person. Local (password) or SSO. Can hold platform roles (<code>admin</code>, <code>viewer</code>) and be granted permissions directly.</td></tr>
+      <tr><td><code>Group</code></td><td>A set of users (and optionally IdP groups) that share permissions.</td></tr>
+      <tr><td><code>RolePermission</code></td><td>What can be done, where: selected clusters, namespaces, and either an existing ClusterRole or inline rules. Can be made requestable for just-in-time access.</td></tr>
+      <tr><td><code>AccessRequest</code></td><td>A time-boxed request for a requestable permission, approved or denied by a reviewer.</td></tr>
+    </tbody>
+  </table></div>
+  <p>All five are cluster-scoped custom resources in the <code>k12r.io/v1alpha1</code> API, so you can manage them with the console, the API or <code>kubectl</code> on the hub cluster.</p>
+</section>
+
+<section class="chapter" data-id="quickstart" data-title="Quickstart" data-group="Start">
+  <h2>Quickstart</h2>
+  <p class="lede">From zero to <code>kubectl get pods</code> through k12r, using a local trial setup. About ten minutes.</p>
+  <div class="callout warn"><span class="label">Trial only</span><p>This uses the bundled single-instance PostgreSQL and a locally built image. For production, read <a href="#install">Install the manager</a>.</p></div>
+
+  <ol class="steps">
+    <li><strong>Get the code and build the image</strong>
+      <p>The charts and the image are not published yet, so you build from a checkout. The agent uses the same image.</p>
+<pre data-lang="bash"><code>git clone &lt;your-k12r-repository&gt; k12r &amp;&amp; cd k12r
+docker build -t k12r:dev .
+kind create cluster --name hub
+kind load docker-image k12r:dev --name hub</code></pre></li>
+    <li><strong>Install the manager</strong>
+<pre data-lang="bash"><code>helm upgrade --install k12r ./deploy/helm/k12r-manager \
+  --namespace k12r-system --create-namespace \
+  --set image.repository=k12r --set image.tag=dev --set image.pullPolicy=Never \
+  --set externalUrl=https://localhost:8443 \
+  --set postgresql.enabled=true
+kubectl -n k12r-system port-forward svc/k12r 8443:8443 7443:7443</code></pre></li>
+    <li><strong>Sign in as admin</strong>
+      <p>Read the generated password, open <code>https://localhost:8443</code> (accept the self-signed certificate for now) and enroll an authenticator app when asked.</p>
+<pre data-lang="bash"><code>kubectl -n k12r-system get secret k12r-initial-admin -o jsonpath='{.data.password}' | base64 -d; echo</code></pre></li>
+    <li><strong>Register this cluster and connect its agent</strong>
+      <p>In the console go to <em>Clusters → New cluster</em>, name it <code>hub</code>, then open its <em>Agent</em> tab for a ready-made command. Or follow <a href="#clusters-same">Manager and agent in the same cluster</a>.</p></li>
+    <li><strong>Create a permission and a user</strong>
+      <p>Create a user <code>alice</code>, a permission that grants the built-in <code>view</code> ClusterRole in the <code>default</code> namespace of <code>hub</code>, and a group <code>devs</code> containing alice with that permission. See <a href="#permissions-example">a complete example</a>.</p></li>
+    <li><strong>Use it as alice</strong>
+<pre data-lang="bash"><code>k12r login --server https://localhost:8443 --ca-file k12r-ca.crt
+k12r use hub
+kubectl get pods -n default      <span class="tk-c"># allowed</span>
+kubectl delete pod web -n default   <span class="tk-c"># forbidden</span></code></pre>
+      <p>Then open <em>Audit log</em> in the console: both requests are there, with who, what and the result.</p></li>
+  </ol>
+</section>
+
+<section class="chapter" data-id="install" data-title="Install the manager" data-group="Set up">
+  <h2>Install the manager</h2>
+  <p class="lede">The manager runs on one cluster, the <em>hub</em>. Everything else connects to it.</p>
+
+  <h3 data-id="install-requirements">Requirements</h3>
+  <ul>
+    <li>A Kubernetes cluster for the manager, with <code>kubectl</code> and <code>helm</code> (3 or 4) pointing at it.</li>
+    <li>PostgreSQL. The chart's bundled instance is fine for trials; use a managed database in production.</li>
+    <li>A DNS name and TLS for the console (<code>externalUrl</code> must be <code>https</code>).</li>
+    <li>Network reach from every target cluster to the manager's tunnel port (7443 by default). Agents always dial out; the manager never needs to reach targets.</li>
+  </ul>
+  <div class="callout"><span class="label">Charts and image</span><p>They are not published yet. Use the charts from a checkout (<code>deploy/helm/k12r-manager</code> and <code>deploy/helm/k12r-agent</code>) and build the image with <code>docker build -t k12r:&lt;tag&gt; .</code>. Set <code>image.repository</code>, <code>image.tag</code> and <code>image.pullPolicy</code> to match.</p></div>
+
+  <h3 data-id="install-trial">Trial: bundled PostgreSQL</h3>
+<pre data-lang="bash"><code>helm upgrade --install k12r ./deploy/helm/k12r-manager \
+  --namespace k12r-system --create-namespace \
+  --set externalUrl=https://k12r.example.com \
+  --set postgresql.enabled=true</code></pre>
+  <p>The bundled database is a single instance with no replication or backups.</p>
+
+  <h3 data-id="install-production">Production: your own database</h3>
+  <p>Create a Secret with the connection string in the key <code>url</code>, then point the chart at it:</p>
+<pre data-lang="bash"><code>kubectl create namespace k12r-system
+kubectl -n k12r-system create secret generic k12r-database \
+  --from-literal=url='postgres://k12r:PASSWORD@db.example.com:5432/k12r?sslmode=require'
+
+helm upgrade --install k12r ./deploy/helm/k12r-manager \
+  --namespace k12r-system \
+  --set externalUrl=https://k12r.example.com \
+  --set database.existingSecret=k12r-database</code></pre>
+
+  <h3 data-id="install-expose">Exposing the manager</h3>
+  <p>The Service publishes the console and API on 8443 and the agent tunnel on 7443. The chart does not create an Ingress.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Value</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>service.type</code></td><td><code>LoadBalancer</code>, or <code>NodePort</code> together with <code>service.httpsNodePort</code> and <code>service.tunnelNodePort</code>.</td></tr>
+      <tr><td><code>externalUrl</code></td><td>The URL users open. Also used for login and SSO redirects.</td></tr>
+      <tr><td><code>tunnelExternalAddress</code></td><td><code>host:port</code> agents dial, for example <code>k12r.example.com:7443</code>. Empty means the host of <code>externalUrl</code> with the tunnel port.</td></tr>
+      <tr><td><code>tunnelHostnames</code>, <code>serverHostnames</code></td><td>Extra DNS names or IPs placed in the tunnel and HTTPS certificates issued by the k12r CA. The tunnel address must be listed in <code>tunnelHostnames</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <p>If you put an Ingress or TCP proxy in front, it must pass the tunnel through (mutual TLS) without terminating it.</p>
+
+  <h3 data-id="install-tls">Your own certificate</h3>
+  <p>To serve the console with a certificate you own, create a <code>kubernetes.io/tls</code> Secret and set <code>--set tls.existingSecret=NAME</code>. The tunnel keeps using certificates from the k12r CA.</p>
+
+  <h3 data-id="install-upgrade">Upgrading</h3>
+  <p>Helm does not upgrade the <code>crds/</code> directory, so apply the CRDs first:</p>
+<pre data-lang="bash"><code>kubectl apply -f deploy/helm/k12r-manager/crds
+helm upgrade k12r ./deploy/helm/k12r-manager --namespace k12r-system --reuse-values</code></pre>
+  <p>Upgrade agents with <code>helm upgrade k12r-agent ./deploy/helm/k12r-agent --namespace k12r-system --reuse-values</code>.</p>
+</section>
+
+<section class="chapter" data-id="clusters" data-title="Connect clusters" data-group="Set up">
+  <h2>Connect clusters</h2>
+  <p class="lede">Register a cluster in k12r, then install its agent. A few seconds later it reports <code>Connected</code>.</p>
+
+  <h3 data-id="clusters-register">Register a cluster</h3>
+  <p><code>Cluster</code> is cluster-scoped (it has no namespace). Create it in the console (<em>Clusters → New cluster</em>) or with <code>kubectl</code> on the hub:</p>
+<pre data-lang="yaml"><code>apiVersion: k12r.io/v1alpha1
+kind: Cluster
+metadata:
+  name: prod-us
+  labels:
+    env: prod
+spec:
+  displayName: Production US</code></pre>
+  <p>The controller creates the agent token in the Secret <code>k12r-system/prod-us-agent-token</code> (key <code>token</code>). The k12r CA is available at <code>&lt;externalUrl&gt;/ca.crt</code>.</p>
+
+  <h3 data-id="clusters-agent">Install the agent</h3>
+  <p>The cluster's <em>Agent</em> tab in the console shows this command already filled in. Run it with <code>kubectl</code> pointing at the <strong>target</strong> cluster:</p>
+<pre data-lang="bash"><code>helm upgrade --install k12r-agent ./deploy/helm/k12r-agent \
+  --namespace k12r-system --create-namespace \
+  --set cluster=prod-us \
+  --set managerAddress=k12r.example.com:7443 \
+  --set token=TOKEN \
+  --set-file caCert=k12r-ca.crt</code></pre>
+  <p>To keep credentials out of Helm values, use <code>--set existingSecret=NAME</code>: the agent then reads your Secret with the keys <code>cluster</code>, <code>manager-address</code>, <code>token</code> and <code>ca.crt</code>. <code>serverName</code> overrides the TLS name expected from the manager.</p>
+  <div class="callout warn"><span class="label">What the agent can do</span><p>Its ServiceAccount needs <code>impersonate</code>, <code>escalate</code> and <code>bind</code> to materialize your permissions, so treat it as cluster-admin. It only creates, changes and deletes objects labelled <code>k12r.io/managed=true</code>. Keep the <code>k12r-system</code> namespace tightly restricted.</p></div>
+
+  <h3 data-id="clusters-same">Manager and agent in the same cluster</h3>
+  <p>To let people reach the hub itself through k12r, install an agent on it too. The agent talks to the manager inside the cluster using the Service DNS name (<code>RELEASE.NAMESPACE.svc</code>, here <code>k12r.k12r-system.svc</code>), which must be in <code>tunnelHostnames</code> so the tunnel certificate is valid for it.</p>
+<pre data-lang="bash"><code>helm upgrade --install k12r ./deploy/helm/k12r-manager \
+  --namespace k12r-system --create-namespace \
+  --set externalUrl=https://k12r.example.com \
+  --set postgresql.enabled=true \
+  --set-json 'tunnelHostnames=["k12r.example.com","k12r.k12r-system.svc","localhost","127.0.0.1"]'
+
+kubectl apply -f - &lt;&lt;'EOF'
+apiVersion: k12r.io/v1alpha1
+kind: Cluster
+metadata:
+  name: hub
+spec:
+  displayName: hub
+EOF
+
+TOKEN=$(kubectl -n k12r-system get secret hub-agent-token -o jsonpath='{.data.token}' | base64 -d)
+curl -sk https://k12r.example.com/ca.crt -o k12r-ca.crt   # use --cacert if the certificate is trusted
+
+helm upgrade --install k12r-agent ./deploy/helm/k12r-agent \
+  --namespace k12r-system \
+  --set cluster=hub \
+  --set managerAddress=k12r.k12r-system.svc:7443 \
+  --set token="$TOKEN" \
+  --set-file caCert=k12r-ca.crt</code></pre>
+  <div class="callout warn"><span class="label">Keep a way in</span><p>If the manager goes down, nobody reaches this cluster through k12r, because the agent is the path. Keep direct administrative access to the hub outside k12r. The agent's ServiceAccount and the manager's Secrets (CA, tokens, database credentials) share <code>k12r-system</code>, so restrict that namespace.</p></div>
+</section>
+
+<section class="chapter" data-id="first-login" data-title="First sign-in" data-group="Set up">
+  <h2>First sign-in</h2>
+  <p class="lede">On first boot the manager creates the user <code>admin</code> and stores its password in a Secret.</p>
+<pre data-lang="bash"><code>kubectl -n k12r-system get secret k12r-initial-admin -o jsonpath='{.data.password}' | base64 -d; echo</code></pre>
+  <p>Open <code>externalUrl</code> and sign in as <code>admin</code>. Administrators must use a second factor (<code>config.requireMfaForAdmins</code>, on by default), so the console shows a key and an <code>otpauth://</code> link to add to an authenticator app, then asks for the code. Afterwards change the password in your profile or with <code>k12r passwd</code>.</p>
+  <ul>
+    <li>Local administrators without TOTP cannot sign in while MFA is required.</li>
+    <li>Security keys (Touch ID, Windows Hello, USB keys) can be added under <em>Profile</em>. They need an HTTPS <code>externalUrl</code> with a domain name (or <code>localhost</code>).</li>
+    <li>An administrator can reset another user's TOTP with <code>DELETE /api/v1/users/NAME/mfa</code>.</li>
+    <li>SSO users rely on their identity provider's MFA. See <a href="#sso">Single sign-on</a>.</li>
+  </ul>
+</section>
+
+<section class="chapter" data-id="permissions" data-title="Users and permissions" data-group="Use">
+  <h2>Users and permissions</h2>
+  <p class="lede">Permissions are written once and attached to groups, so adding someone to a team is a one-line change.</p>
+
+  <h3 data-id="permissions-model">The model</h3>
+  <ul>
+    <li>A <strong>RolePermission</strong> says what can be done and where.</li>
+    <li>A <strong>Group</strong> lists members and the RolePermissions every member receives (<code>Group.spec.rolePermissions</code>).</li>
+    <li>A <strong>User</strong> can also be granted RolePermissions directly, and can hold the platform roles <code>admin</code> (manages k12r) or <code>viewer</code> (reads everything).</li>
+  </ul>
+  <p>k12r computes each user's <em>effective permissions</em> (<code>User.status.effectivePermissions</code>), turns them into Roles and RoleBindings in the selected clusters through the agents, and keeps them in sync. The console previews the RBAC a permission will produce before you save it.</p>
+
+  <h3 data-id="permissions-rolepermission">RolePermission</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>clusters.names</code> / <code>clusters.selector</code></td><td>Target clusters by name, by label selector, or both (union).</td></tr>
+      <tr><td><code>namespaces</code></td><td>Namespaces in the targets. <code>["*"]</code> means cluster-wide.</td></tr>
+      <tr><td><code>clusterRoleRef</code></td><td>Reuse an existing ClusterRole in the target, such as <code>view</code> or <code>edit</code>.</td></tr>
+      <tr><td><code>rules</code></td><td>Inline RBAC rules, materialized as the ClusterRole <code>k12r:NAME</code>. Set exactly one of <code>clusterRoleRef</code> or <code>rules</code>.</td></tr>
+      <tr><td><code>requestable</code></td><td>Lets any user ask for it temporarily. Requires <code>maxRequestDuration</code>.</td></tr>
+      <tr><td><code>approvers.users</code> / <code>approvers.groups</code></td><td>Who may approve requests. Admins can always approve.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 data-id="permissions-example">A complete example</h3>
+<pre data-lang="yaml"><code># Edit access to two namespaces in every cluster labelled env=dev
+apiVersion: k12r.io/v1alpha1
+kind: RolePermission
+metadata:
+  name: dev-edit
+spec:
+  clusters:
+    selector:
+      matchLabels: {env: dev}
+  namespaces: [team-a, team-b]
+  clusterRoleRef: edit
+---
+# Read-only in production, only on request, for at most 8 hours
+apiVersion: k12r.io/v1alpha1
+kind: RolePermission
+metadata:
+  name: prod-view
+spec:
+  clusters:
+    names: [prod-us]
+  namespaces: ["*"]
+  rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, events]
+    verbs: [get, list, watch]
+  requestable: true
+  maxRequestDuration: 8h
+  approvers:
+    groups: [sre]
+---
+apiVersion: k12r.io/v1alpha1
+kind: Group
+metadata:
+  name: devs
+spec:
+  members: [alice, bob]
+  rolePermissions: [dev-edit]
+---
+apiVersion: k12r.io/v1alpha1
+kind: User
+metadata:
+  name: alice
+spec:
+  email: alice@example.com</code></pre>
+  <p>Local users get their password from an administrator (<em>Users → Set password</em>, or <code>k12r admin set-password alice</code>) and change it at first use.</p>
+  <div class="callout"><span class="label">Disabling a user</span><p>Setting <code>spec.disabled</code> (or using the console) takes effect immediately: sessions and certificates stop being accepted and cluster access is revoked.</p></div>
+</section>
+
+<section class="chapter" data-id="cli" data-title="The CLI" data-group="Use">
+  <h2>The CLI</h2>
+  <p class="lede">Sign in once, pick a cluster, and keep using plain <code>kubectl</code>.</p>
+
+  <h3 data-id="cli-install">Install</h3>
+  <p>There are no published releases yet. Build it from a checkout:</p>
+<pre data-lang="bash"><code>go install ./cmd/k12r        # or: go build -o k12r ./cmd/k12r</code></pre>
+
+  <h3 data-id="cli-use">Everyday commands</h3>
+<pre data-lang="bash"><code>k12r login --server https://k12r.example.com --ca-file k12r-ca.crt   # opens the browser
+k12r clusters            # clusters you can reach
+k12r use prod-us         # create the k12r-prod-us context and switch to it
+kubectl get pods -n team-a
+k12r passwd              # change your local password
+k12r logout</code></pre>
+  <ul>
+    <li><code>k12r login --no-browser</code> only prints the sign-in URL.</li>
+    <li>An administrator sets another local user's password with <code>k12r admin set-password alice</code> (requires being signed in).</li>
+    <li>State (certificate, CA, key) lives in <code>~/.k12r</code>, or in the directory named by <code>K12R_HOME</code>.</li>
+  </ul>
+
+  <h3 data-id="cli-cert">How the certificate works</h3>
+  <p>During login the CLI creates a key pair <strong>on your machine</strong> and sends only a certificate request. The manager signs a client certificate (<code>CN=&lt;user&gt;</code>) valid for <code>config.certTtl</code> (8 hours by default). The kubeconfig points at <code>https://&lt;manager&gt;/k8s/&lt;cluster&gt;</code>, so renewing is just <code>k12r login</code> again: the kubeconfig does not change.</p>
+  <p>The manager re-checks the user on every request, so disabling an account cuts access at once even if the certificate has not expired.</p>
+</section>
+
+<section class="chapter" data-id="console" data-title="The web console" data-group="Use">
+  <h2>The web console</h2>
+  <p class="lede">The same permissions and audit as <code>kubectl</code>, in the browser. Press <kbd>⌘K</kbd> or <kbd>Ctrl K</kbd> in the console to jump to any cluster or page.</p>
+
+  <h3 data-id="console-pages">What is in it</h3>
+  <ul>
+    <li><strong>Overview</strong>: the clusters you can reach, requests waiting for your review, recent activity.</li>
+    <li><strong>Clusters</strong>: status, versions, who has access, the agent install command (admins).</li>
+    <li><strong>Access requests</strong>: ask for temporary access, review and revoke.</li>
+    <li><strong>Users, Groups, Permissions</strong> (administrators and viewers): manage everything, with an RBAC preview.</li>
+    <li><strong>Audit log</strong>: filter by user, cluster, type and status; share the filtered URL.</li>
+    <li><strong>Profile</strong>: password, authenticator app, security keys, active sessions, and a kubeconfig download. The key pair is generated in your browser and only the certificate request is sent.</li>
+  </ul>
+
+  <h3 data-id="console-resources">Browse resources</h3>
+  <p>On a cluster's page, the <em>Resources</em> tab lists pods, Deployments, StatefulSets, DaemonSets, Jobs, CronJobs, Services, ConfigMaps, Events, Ingresses, Nodes and Namespaces. Pick a kind and a namespace, filter by name, and click a row to read the object as YAML. Lists refresh every few seconds.</p>
+  <ul>
+    <li>If you may not list namespaces, the namespace picker becomes a text box.</li>
+    <li><strong>Secrets never appear</strong> in the console, even when your RBAC would allow them. Use <code>kubectl</code> for those; the audit log records it.</li>
+  </ul>
+
+  <h3 data-id="console-logs">Pod logs</h3>
+  <p>Open <em>Logs</em> on a pod to follow it live. Choose the container, view the previous container's logs, pause the stream, or download what is on screen. The viewer keeps the last 5,000 lines.</p>
+
+  <h3 data-id="console-terminal">Terminal</h3>
+  <p>Open <em>Terminal</em> on a pod to get a shell in a new browser tab. Pick the container and the shell (<code>/bin/sh</code> or <code>/bin/bash</code>), then <em>Connect</em>.</p>
+  <div class="callout warn"><span class="label">Permission needed</span><p>Your RBAC in that cluster must allow both <code>get</code> and <code>create</code> on <code>pods/exec</code>: Kubernetes authorizes the WebSocket exec as a GET. If the terminal cannot open, that is the first thing to check. The container also needs the chosen shell installed.</p></div>
+  <p>Terminals are audited (<code>kube.session.start</code> and <code>kube.session.end</code>, with <code>details.via = "console"</code>). Session contents are not recorded.</p>
+</section>
+
+<section class="chapter" data-id="access-requests" data-title="Access requests" data-group="Use">
+  <h2>Access requests</h2>
+  <p class="lede">Just-in-time access: ask for what you need, get it approved, and lose it automatically.</p>
+  <ol class="steps">
+    <li><strong>Make a permission requestable.</strong> Set <code>requestable: true</code>, a <code>maxRequestDuration</code> and, if you want, <code>approvers</code> (see <a href="#permissions-example">the example</a>).</li>
+    <li><strong>Request it.</strong> In the console: <em>Access requests → Request access</em>. Choose the permission, a duration (not above the maximum) and a reason, for example <code>INC-1234</code>.</li>
+    <li><strong>Review.</strong> Approvers are the users in <code>approvers.users</code>, members of <code>approvers.groups</code>, and any admin. Nobody can decide their own request. Reviewers see a badge in the navigation and a panel on the Overview.</li>
+    <li><strong>Use it.</strong> An approval takes effect at once. The access expires by itself when the time is up.</li>
+    <li><strong>End it early.</strong> Approvers and admins can revoke an approved request. The requester can cancel while it is still pending, which records it as revoked.</li>
+  </ol>
+  <p>States: <code>Pending → Approved | Denied → Expired | Revoked</code>. A request cannot be edited after creation, and you cannot have two pending requests for the same permission.</p>
+  <p>Audit events: <code>accessrequest.create</code>, <code>.approve</code>, <code>.deny</code> and <code>.revoke</code>. Automatic expiry shows in the request's state, not in the audit log.</p>
+</section>
+
+<section class="chapter" data-id="sso" data-title="Single sign-on" data-group="Administer">
+  <h2>Single sign-on</h2>
+  <p class="lede">Sign in with OpenID Connect (authorization code with PKCE).</p>
+<pre data-lang="bash"><code>kubectl -n k12r-system create secret generic k12r-oidc --from-literal=client-secret=SECRET
+helm upgrade k12r ./deploy/helm/k12r-manager --namespace k12r-system --reuse-values \
+  --set oidc.issuerUrl=https://idp.example.com \
+  --set oidc.clientId=k12r \
+  --set oidc.clientSecretExistingSecret=k12r-oidc \
+  --set oidc.groupsClaim=groups</code></pre>
+  <ul>
+    <li>Register the redirect URI <code>&lt;externalUrl&gt;/auth/oidc/callback</code> in your identity provider.</li>
+    <li>Users are matched by <code>email</code>. With <code>oidc.autoProvision</code> (default <code>true</code>) the <code>User</code> is created on first sign-in.</li>
+    <li>Groups from the <code>oidc.groupsClaim</code> claim map to <code>Group.spec.oidcGroups</code>. Permissions still reach those groups through <code>Group.spec.rolePermissions</code>.</li>
+    <li><code>oidc.scopes</code> changes the requested scopes (default: <code>openid</code>, <code>email</code>, <code>profile</code>).</li>
+  </ul>
+</section>
+
+<section class="chapter" data-id="audit" data-title="Audit log" data-group="Administer">
+  <h2>Audit log</h2>
+  <p class="lede">Every request through the proxy and every write through the API leaves an event.</p>
+  <p>Events are stored in the <code>audit_events</code> table. Read them in the console (filters are part of the URL, so you can share a view) or through the API:</p>
+<pre data-lang="bash"><code>GET /api/v1/audit?user=alice&amp;cluster=prod-us&amp;type=kube.request&amp;status=4xx&amp;since=2026-12-01T00:00:00Z&amp;limit=100</code></pre>
+  <p>People without an <code>admin</code> or <code>viewer</code> role see only their own events.</p>
+  <h3 data-id="audit-types">Event types</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Type</th><th>Recorded when</th></tr></thead>
+    <tbody>
+      <tr><td><code>kube.request</code></td><td>A request went through the proxy or the console route. Console requests carry <code>details.via = "console"</code>.</td></tr>
+      <tr><td><code>kube.watch.open</code> / <code>.close</code></td><td>A watch started and ended.</td></tr>
+      <tr><td><code>kube.session.start</code> / <code>.end</code></td><td>An exec session (<code>kubectl exec</code> or the web terminal) began and ended.</td></tr>
+      <tr><td><code>auth.login</code>, <code>auth.login_failed</code>, <code>auth.logout</code></td><td>Sign-in attempts and sign-outs.</td></tr>
+      <tr><td><code>auth.certificate_issued</code></td><td>A client certificate was signed.</td></tr>
+      <tr><td><code>auth.password_changed</code>, <code>auth.mfa_enabled</code>, <code>auth.mfa_disabled</code>, <code>auth.sessions_revoked</code></td><td>Account security changes.</td></tr>
+      <tr><td><code>crd.create</code> / <code>.update</code> / <code>.delete</code></td><td>A cluster, user, group or permission was written through the API.</td></tr>
+      <tr><td><code>accessrequest.*</code></td><td><code>create</code>, <code>approve</code>, <code>deny</code>, <code>revoke</code>.</td></tr>
+      <tr><td><code>cluster.agent_token_viewed</code></td><td>An administrator displayed an agent token.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><span class="label">Reading status codes</span><p><code>403</code> is an authorization denial (by k12r or by the cluster's RBAC). <code>499</code> means the client gave up before the cluster answered, such as a closed tab or Ctrl-C, and is not a cluster failure. A <code>502</code> is. <code>101</code> on a session end is a completed protocol upgrade.</p></div>
+  <h3 data-id="audit-failclosed">When the audit database is down</h3>
+  <p>By default (<code>config.auditFailClosed=false</code>) the proxy keeps serving and you lose events. With <code>true</code> it answers 503 until it can write again: safer, less available. Retention is <code>config.auditRetention</code> (2160h, 90 days).</p>
+</section>
+
+<section class="chapter" data-id="operations" data-title="Operations" data-group="Administer">
+  <h2>Operations</h2>
+
+  <h3 data-id="ops-backup">What to back up</h3>
+  <ul>
+    <li><strong>The PostgreSQL database</strong>: local users, sessions, the audit log and WebAuthn credentials. The bundled instance has no backups.</li>
+    <li><strong>The Secrets</strong> <code>k12r-ca</code> (the k12r certificate authority) and <code>&lt;cluster&gt;-agent-token</code>, all in <code>k12r-system</code>. Losing the CA invalidates every issued certificate (users, tunnel, HTTPS), and agents stop trusting the manager.</li>
+    <li><strong>The custom resources</strong>: <code>kubectl get clusters.k12r.io,users.k12r.io,groups.k12r.io,rolepermissions.k12r.io,accessrequests.k12r.io -o yaml</code>.</li>
+  </ul>
+
+  <h3 data-id="ops-lifetimes">Lifetimes</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Value</th><th>Default</th><th>Controls</th></tr></thead>
+    <tbody>
+      <tr><td><code>config.certTtl</code></td><td>8h</td><td>CLI client certificates</td></tr>
+      <tr><td><code>config.sessionTtl</code></td><td>12h</td><td>Browser sessions</td></tr>
+      <tr><td><code>config.auditRetention</code></td><td>2160h</td><td>How long audit events are kept</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 data-id="ops-troubleshooting">Troubleshooting</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Symptom</th><th>What to check</th></tr></thead>
+    <tbody>
+      <tr><td>Cluster stuck in <code>Pending</code> or not <code>Connected</code></td><td>Agent logs: <code>kubectl -n k12r-system logs deployment/k12r-agent</code> on the target. Usual causes: wrong or unreachable <code>managerAddress</code>; the address missing from <code>tunnelHostnames</code> (certificate error); wrong token or CA.</td></tr>
+      <tr><td>RBAC sync errors</td><td>Shown on the cluster page and in <code>kubectl describe cluster.k12r.io NAME</code>. The agent only manages objects labelled <code>k12r.io/managed=true</code>.</td></tr>
+      <tr><td><code>kubectl</code> says 401</td><td>The certificate expired or is invalid. Run <code>k12r login</code> again.</td></tr>
+      <tr><td><code>kubectl</code> says 403</td><td>Authentication worked but RBAC in the target denies it. Check the permissions of <code>k12r:USER</code> and its groups, or whether a temporary access expired.</td></tr>
+      <tr><td>The web terminal will not open</td><td>The user needs <code>get</code> and <code>create</code> on <code>pods/exec</code>, the pod must be running, and the shell must exist in the container.</td></tr>
+      <tr><td>Manager problems</td><td><code>kubectl -n k12r-system logs deployment/k12r</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 data-id="ops-limits">Not supported yet</h3>
+  <ul>
+    <li>Several manager replicas for high availability (keep <code>replicaCount: 1</code>).</li>
+    <li>Recording the contents of exec sessions.</li>
+    <li>Exporting the audit log through a webhook.</li>
+  </ul>
+</section>
+
+<section class="chapter" data-id="security" data-title="Security model" data-group="Administer">
+  <h2>Security model</h2>
+  <p class="lede">What k12r trusts, what it exposes, and where the limits are.</p>
+
+  <h3 data-id="security-trust">Trust</h3>
+  <p>The manager is the point of trust. Someone who compromises it can act as any user in the connected clusters, because k12r forwards requests with impersonation through the agents. Each target's API server still evaluates RBAC. Protect the manager, its database, the <code>k12r-system</code> namespace (the <code>k12r-ca</code> Secret and the agent tokens) and administrator access.</p>
+
+  <h3 data-id="security-agent">The agent and RBAC</h3>
+  <p>The agent needs <code>impersonate</code>, plus <code>escalate</code> and <code>bind</code> to create the Roles and RoleBindings behind your permissions. It only changes objects labelled <code>k12r.io/managed=true</code>. Its ServiceAccount is effectively cluster-admin: keep it in a namespace with restricted access.</p>
+
+  <h3 data-id="security-tunnel">Reverse tunnel</h3>
+  <p>Targets dial the manager on port 7443 with mutual TLS and a per-cluster token. No inbound port is opened in target clusters. The tunnel certificate is issued by the k12r CA.</p>
+
+  <h3 data-id="security-routes">Two doors, two rules</h3>
+  <ul>
+    <li><code>/k8s/</code> (the kubectl proxy) accepts only client certificates issued by k12r. Browser sessions do not work there.</li>
+    <li><code>/api/v1/clusters/CLUSTER/kube/…</code> (the console) accepts only the browser session: read-only (GET), never Secrets, no <code>proxy</code> subresources, and WebSocket upgrades only for <code>pods/exec</code> from the console's own origin.</li>
+    <li>Writes through the API need the CSRF token (<code>X-CSRF-Token</code>) with a web session. WebSocket origins are checked; add extra origins, such as a dev server, with <code>config.webauthnOrigins</code>.</li>
+  </ul>
+
+  <h3 data-id="security-auth">Authentication</h3>
+  <ul>
+    <li>Local administrators need TOTP (<code>config.requireMfaForAdmins</code>); security keys are supported. SSO users use their identity provider's MFA.</li>
+    <li>Failed sign-ins and MFA attempts are rate-limited per user and per IP (HTTP 429).</li>
+    <li>Client certificates are short-lived, and disabling a user takes effect immediately.</li>
+  </ul>
+
+  <h3 data-id="security-limits">Known limits</h3>
+  <ul>
+    <li>No high availability for the manager and no recording of exec sessions.</li>
+    <li>The audit log is neither exported nor immutable: anyone with database access can change it.</li>
+    <li>With manager and agent in the same cluster, they share a namespace and the hub becomes a single point of failure.</li>
+    <li>There is one k12r CA. Losing or leaking it means reissuing everything.</li>
+  </ul>
+</section>
+
+<section class="chapter" data-id="reference" data-title="Reference" data-group="Reference">
+  <h2>Reference</h2>
+
+  <h3 data-id="ref-manager-values">Manager chart values</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Value</th><th>Default</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><code>image.repository</code>, <code>image.tag</code>, <code>image.pullPolicy</code></td><td><code>k12r</code>, chart version, <code>IfNotPresent</code></td><td>Container image (shared with the agent).</td></tr>
+      <tr><td><code>externalUrl</code></td><td><code>https://k12r.example.com</code></td><td>Where users reach k12r. Must be https.</td></tr>
+      <tr><td><code>tunnelExternalAddress</code></td><td>empty</td><td><code>host:port</code> agents dial.</td></tr>
+      <tr><td><code>tunnelHostnames</code>, <code>serverHostnames</code></td><td><code>[localhost, 127.0.0.1]</code></td><td>Extra names in the CA-issued certificates.</td></tr>
+      <tr><td><code>tls.existingSecret</code></td><td>empty</td><td><code>kubernetes.io/tls</code> Secret for the console.</td></tr>
+      <tr><td><code>database.url</code>, <code>database.existingSecret</code></td><td>empty</td><td>PostgreSQL DSN, or a Secret with key <code>url</code> (wins).</td></tr>
+      <tr><td><code>postgresql.enabled</code></td><td><code>false</code></td><td>Bundled single instance (<code>image</code>, <code>storage</code>, <code>storageClassName</code>, <code>auth.*</code>).</td></tr>
+      <tr><td><code>config.certTtl</code>, <code>config.sessionTtl</code></td><td><code>8h</code>, <code>12h</code></td><td>Certificate and session lifetimes.</td></tr>
+      <tr><td><code>config.auditRetention</code>, <code>config.auditFailClosed</code></td><td><code>2160h</code>, <code>false</code></td><td>Audit retention and failure mode.</td></tr>
+      <tr><td><code>config.requireMfaForAdmins</code></td><td><code>true</code></td><td>Force TOTP for local administrators.</td></tr>
+      <tr><td><code>config.leaderElect</code>, <code>replicaCount</code></td><td><code>false</code>, <code>1</code></td><td>Leader election and replicas.</td></tr>
+      <tr><td><code>config.webauthnOrigins</code></td><td><code>[]</code></td><td>Extra origins for security keys and WebSockets.</td></tr>
+      <tr><td><code>oidc.*</code></td><td>empty</td><td><code>issuerUrl</code>, <code>clientId</code>, <code>clientSecretExistingSecret</code>, <code>groupsClaim</code>, <code>autoProvision</code>, <code>scopes</code>.</td></tr>
+      <tr><td><code>service.type</code>, <code>service.httpsNodePort</code>, <code>service.tunnelNodePort</code></td><td><code>ClusterIP</code></td><td>How the Service is published.</td></tr>
+      <tr><td><code>metrics.address</code>, <code>metrics.secure</code></td><td><code>"0"</code>, <code>true</code></td><td>Metrics endpoint (<code>0</code> disables it).</td></tr>
+      <tr><td><code>resources</code>, <code>nodeSelector</code>, <code>tolerations</code>, <code>affinity</code>, <code>podAnnotations</code>, <code>extraArgs</code></td><td></td><td>Standard scheduling and pass-through options.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 data-id="ref-agent-values">Agent chart values</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Value</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><code>cluster</code></td><td>The k12r Cluster name this agent serves. Required.</td></tr>
+      <tr><td><code>managerAddress</code></td><td><code>host:port</code> of the tunnel. Required.</td></tr>
+      <tr><td><code>token</code></td><td>Agent token. Required unless <code>existingSecret</code> is set.</td></tr>
+      <tr><td><code>caCert</code></td><td>PEM of the k12r CA (use <code>--set-file</code>). Required unless <code>existingSecret</code> is set.</td></tr>
+      <tr><td><code>existingSecret</code></td><td>A Secret with keys <code>cluster</code>, <code>manager-address</code>, <code>token</code>, <code>ca.crt</code>.</td></tr>
+      <tr><td><code>serverName</code></td><td>Override the manager's expected TLS name.</td></tr>
+      <tr><td><code>image.*</code>, <code>resources</code>, <code>nodeSelector</code>, <code>tolerations</code>, <code>affinity</code></td><td>Image and scheduling.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 data-id="ref-api">REST API</h3>
+  <p>The API under <code>/api/v1</code> serves the console and is also meant for automation, with the CLI's client certificate or a web session. <code>PUT</code> needs <code>metadata.resourceVersion</code>; a conflict answers <code>409</code>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Area</th><th>Routes</th></tr></thead>
+    <tbody>
+      <tr><td>Sign-in</td><td><code>POST /auth/login</code>, <code>POST /auth/mfa</code>, <code>GET /auth/providers</code></td></tr>
+      <tr><td>Profile</td><td><code>GET /me</code>, <code>/me/mfa*</code>, <code>/me/sessions</code></td></tr>
+      <tr><td>Users, groups, permissions</td><td><code>GET|POST /users</code>, <code>GET|PUT|DELETE /users/NAME</code>, and the same for <code>/groups</code> and <code>/rolepermissions</code>. Reading: admin or viewer. Writing: admin.</td></tr>
+      <tr><td>Clusters</td><td><code>GET|POST /clusters</code>, <code>GET|PUT|DELETE /clusters/NAME</code>, <code>/clusters/NAME/agent</code> (admin), <code>/clusters/NAME/access</code></td></tr>
+      <tr><td>Permission preview</td><td><code>POST /rolepermissions/preview</code></td></tr>
+      <tr><td>Access requests</td><td><code>GET /requestable-permissions</code>, <code>POST /accessrequests</code>, <code>GET /accessrequests?scope=mine|review|all&amp;state=</code>, <code>POST /accessrequests/NAME/approve|deny|revoke</code></td></tr>
+      <tr><td>Audit</td><td><code>GET /audit</code>, <code>GET /audit/ID</code></td></tr>
+      <tr><td>Console to clusters</td><td><code>GET /clusters/NAME/kube/…</code> (browser session only)</td></tr>
+      <tr><td>Settings</td><td><code>GET /settings</code> (admin)</td></tr>
+    </tbody>
+  </table></div>
+<pre data-lang="bash"><code>CERT=~/.k12r
+curl --cacert $CERT/server-ca.crt --cert $CERT/client.crt --key $CERT/client.key \
+  "https://k12r.example.com/api/v1/audit?type=crd.update"</code></pre>
+
+  <h3 data-id="ref-flags">Manager flags</h3>
+  <p>The chart sets these for you. They matter when you run <code>k12r manager</code> yourself.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Flag</th><th>Default</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><code>--external-url</code></td><td><code>https://localhost:8443</code></td><td>URL users reach k12r at (env <code>K12R_EXTERNAL_URL</code>).</td></tr>
+      <tr><td><code>--database-url</code></td><td></td><td>PostgreSQL DSN (env <code>K12R_DATABASE_URL</code>). Required.</td></tr>
+      <tr><td><code>--listen-address</code></td><td><code>:8443</code></td><td>HTTPS for console, API and kube proxy.</td></tr>
+      <tr><td><code>--tunnel-bind-address</code></td><td><code>:7443</code></td><td>Where agents open their tunnels.</td></tr>
+      <tr><td><code>--tunnel-external-address</code></td><td></td><td><code>host:port</code> agents use.</td></tr>
+      <tr><td><code>--tunnel-hostnames</code>, <code>--server-hostnames</code></td><td><code>localhost,127.0.0.1</code></td><td>Names in the CA-issued certificates.</td></tr>
+      <tr><td><code>--tls-cert-file</code>, <code>--tls-key-file</code></td><td></td><td>Your own HTTPS certificate.</td></tr>
+      <tr><td><code>--cert-ttl</code>, <code>--session-ttl</code></td><td><code>8h</code>, <code>12h</code></td><td>Certificate and session lifetimes.</td></tr>
+      <tr><td><code>--audit-retention</code>, <code>--audit-fail-closed</code></td><td><code>2160h</code>, <code>false</code></td><td>Audit retention and failure mode.</td></tr>
+      <tr><td><code>--require-mfa-for-admins</code></td><td><code>true</code></td><td>Force TOTP for local administrators.</td></tr>
+      <tr><td><code>--webauthn-origins</code></td><td></td><td>Extra origins (env <code>K12R_WEBAUTHN_ORIGINS</code>).</td></tr>
+      <tr><td><code>--oidc-issuer-url</code>, <code>--oidc-client-id</code></td><td></td><td>SSO (secret in <code>K12R_OIDC_CLIENT_SECRET</code>), plus <code>--oidc-groups-claim</code>, <code>--oidc-auto-provision</code>, <code>--oidc-scopes</code>.</td></tr>
+      <tr><td><code>--leader-elect</code></td><td><code>false</code></td><td>Leader election.</td></tr>
+      <tr><td><code>--health-probe-bind-address</code></td><td><code>:8081</code></td><td><code>/healthz</code> and <code>/readyz</code>.</td></tr>
+    </tbody>
+  </table></div>
+</section>
