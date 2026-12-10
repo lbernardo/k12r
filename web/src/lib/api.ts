@@ -60,13 +60,9 @@ export async function request<T>(method: string, path: string, body?: unknown, s
     }
   }
   if (!res.ok) {
-    const err = (data ?? {}) as { code?: string; message?: string; details?: { causes?: Cause[] } }
-    throw new ApiError(
-      res.status,
-      err.code ?? `http_${res.status}`,
-      err.message ?? `The server answered ${res.status} ${res.statusText}.`,
-      err.details?.causes ?? [],
-    )
+    const err = (data ?? {}) as { code?: unknown; reason?: string; message?: string; details?: { causes?: Cause[] } }
+    const code = typeof err.code === 'string' ? err.code : (err.reason ?? `http_${res.status}`)
+    throw new ApiError(res.status, code, err.message ?? `The server answered ${res.status} ${res.statusText}.`, err.details?.causes ?? [])
   }
   return data as T
 }

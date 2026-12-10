@@ -35,3 +35,17 @@ test('reports non-JSON and network failures', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
   await expect(api.get('/api/v1/me')).rejects.toMatchObject({ status: 0, code: 'network' })
 })
+
+test('accepts metav1.Status error bodies', async () => {
+  mockApi({
+    'GET /api/v1/clusters/dev/kube/api/v1/secrets': reply(403, {
+      kind: 'Status',
+      code: 403,
+      reason: 'Forbidden',
+      message: 'the console does not show Secrets; use kubectl for them',
+    }),
+  })
+  const err = await api.get('/api/v1/clusters/dev/kube/api/v1/secrets').catch((e: unknown) => e)
+  expect(err).toBeInstanceOf(ApiError)
+  expect(err).toMatchObject({ status: 403, code: 'Forbidden', message: 'the console does not show Secrets; use kubectl for them' })
+})
