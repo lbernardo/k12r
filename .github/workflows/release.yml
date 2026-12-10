@@ -71,3 +71,41 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  charts:
+    name: Publish the Helm charts
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      REGISTRY: registry-1.docker.io
+      NAMESPACE: ${{ secrets.DOCKERHUB_USERNAME }}
+    steps:
+      - name: Clone the code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      # The charts in the repository default to image.repository "k12r"; the
+      # published ones must point at the image this release just pushed.
+      - name: Point the charts at the published image
+        run: |
+          for chart in k12r-manager k12r-agent; do
+            sed -i "s|^  repository: k12r\$|  repository: ${NAMESPACE}/k12r|" "deploy/helm/$chart/values.yaml"
+            grep -q "^  repository: ${NAMESPACE}/k12r\$" "deploy/helm/$chart/values.yaml"
+          done
+
+      - name: Package the charts
+        run: helm package deploy/helm/k12r-manager deploy/helm/k12r-agent
+
+      - name: Log in to Docker Hub
+        env:
+          HELM_PASSWORD: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: printf '%s' "$HELM_PASSWORD" | helm registry login "$REGISTRY" --username "$NAMESPACE" --password-stdin
+
+      - name: Push the charts
+        run: |
+          for pkg in k12r-manager-*.tgz k12r-agent-*.tgz; do
+            helm push "$pkg" "oci://${REGISTRY}/${NAMESPACE}"
+          done
