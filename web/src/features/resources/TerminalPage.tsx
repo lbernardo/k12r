@@ -62,7 +62,7 @@ export function TerminalPage() {
       onClose: (reason) => {
         if (closing) { setPhase('ended'); setMessage('Session ended.'); return }
         setPhase('ended')
-        if (reason === 'error') setMessage('Could not open the terminal. You may lack permission to run commands in this pod (pods/exec), or the pod is not running.')
+        if (reason === 'error') setMessage('Could not open the terminal. You may lack permission to run commands in this pod (get and create on pods/exec), or the pod is not running.')
         else if (reason === 'exit') setMessage(failure ? `Session ended. ${failure}` : 'Session ended.')
         else setMessage('The connection closed.')
       },

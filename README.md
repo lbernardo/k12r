@@ -7,8 +7,17 @@ agentes com túnel reverso e interface web.
 
 Design: [docs/superpowers/specs/2026-12-08-k12r-design.md](docs/superpowers/specs/2026-12-08-k12r-design.md).
 
-> Estado atual: **Fase 7 — instalação com Helm** (charts `k12r-manager` e `k12r-agent`, sobre CRDs,
-> controllers, agente/túnel, proxy, CLI, audit e console web das fases anteriores).
+> Estado atual: **Fases 1 a 7 completas** (CRDs, controllers, agente/túnel, proxy, CLI, audit, console web,
+> charts Helm e teste end-to-end em kind).
+
+## Arquitetura
+
+O manager roda num cluster (o *hub*) como operator, com PostgreSQL, e serve o console, a API e o proxy do
+`kubectl`. Cada cluster de destino roda um agente que abre um túnel reverso até o manager; as requisições dos
+usuários chegam ao apiserver de destino por esse túnel, com *impersonation*, e o RBAC é avaliado no destino.
+
+Guias: [instalação](docs/instalacao.md), [operação](docs/operacao.md) e [segurança](docs/seguranca.md).
+Charts: [`k12r-manager`](deploy/helm/k12r-manager) e [`k12r-agent`](deploy/helm/k12r-agent).
 
 ## Instalação com Helm
 
@@ -116,7 +125,7 @@ KUBECONFIG=/tmp/target.kubeconfig go run ./cmd/k12r agent \
   --manager-address localhost:7443 --cluster dev-br --ca-file /tmp/k12r-ca.crt
 ```
 
-Dentro do cluster: instale o chart do agente (veja "Instalação com Helm") ou, em desenvolvimento, crie o
+Dentro do cluster: instale o chart do agente (veja "Instalação com Helm"). Apenas no caminho de desenvolvimento, crie o
 Secret `k12r-agent` (chaves `cluster`, `manager-address`, `token`, `ca.crt`) em `k12r-system` e aplique
 `kubectl apply -k config/agent`. O agente precisa de `escalate`/`bind`
 em objetos RBAC, mas só cria, altera ou remove objetos com a label `k12r.io/managed=true`.
@@ -251,10 +260,11 @@ passe `--webauthn-origins http://localhost:5173` ao manager.
 
 Na página do cluster, a aba "Resources" lista pods, workloads, services e events
 (sem Secrets), abre o YAML de cada objeto e, para pods, os logs em streaming e um
-terminal (xterm.js). O terminal exige `pods/exec` no RBAC do usuário no cluster, e o
+terminal (xterm.js). O terminal exige `get` e `create` em `pods/exec` no RBAC do usuário no cluster, e o
 dev server precisa de `ws: true` no proxy (já configurado em `web/vite.config.ts`).
 
-Testes: `make test` (envtest + Docker para o Postgres).
+Testes: `make test` (envtest + Docker para o Postgres). Teste end-to-end com dois clusters kind e os dois
+charts: `make test-e2e` (precisa de docker, kind, helm e kubectl; leva vários minutos; roda no CI em `.github/workflows/e2e.yml`).
 
 ## Licença
 
