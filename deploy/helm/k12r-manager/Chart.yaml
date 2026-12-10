@@ -1,0 +1,6 @@
+apiVersion: v2
+name: k12r-manager
+description: "k12r manager: API, web console, kube proxy and tunnel"
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

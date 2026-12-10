@@ -246,3 +246,21 @@ endef
 define gomodver
 $(shell go list -m -f '{{if .Replace}}{{.Replace.Version}}{{else}}{{.Version}}{{end}}' $(1) 2>/dev/null)
 endef
+
+##@ Helm
+
+HELM ?= helm
+HELM_CRDS = deploy/helm/k12r-manager/crds
+
+.PHONY: helm-sync
+helm-sync: manifests ## Copy the generated CRDs into the manager chart.
+	mkdir -p $(HELM_CRDS)
+	cp config/crd/bases/*.yaml $(HELM_CRDS)/
+
+.PHONY: helm-lint
+helm-lint: ## Lint both charts.
+	$(HELM) lint deploy/helm/k12r-manager --set database.url=postgres://u:p@db/k12r
+
+.PHONY: helm-test
+helm-test: ## Render the charts and check the result.
+	go test ./deploy/helm/... -count=1

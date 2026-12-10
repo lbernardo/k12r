@@ -1,0 +1,108 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.21.0
+  name: accessrequests.k12r.io
+spec:
+  group: k12r.io
+  names:
+    kind: AccessRequest
+    listKind: AccessRequestList
+    plural: accessrequests
+    singular: accessrequest
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.user
+      name: User
+      type: string
+    - jsonPath: .spec.rolePermission
+      name: Permission
+      type: string
+    - jsonPath: .status.state
+      name: State
+      type: string
+    - jsonPath: .status.expiresAt
+      name: Expires
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: AccessRequest asks for temporary (just-in-time) access to a RolePermission.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: AccessRequestSpec is an immutable request for temporary access.
+            properties:
+              duration:
+                type: string
+              reason:
+                minLength: 1
+                type: string
+              rolePermission:
+                minLength: 1
+                type: string
+              user:
+                minLength: 1
+                type: string
+            required:
+            - duration
+            - reason
+            - rolePermission
+            - user
+            type: object
+            x-kubernetes-validations:
+            - message: spec is immutable
+              rule: self == oldSelf
+          status:
+            description: AccessRequestStatus is the observed state of an AccessRequest.
+            properties:
+              expiresAt:
+                format: date-time
+                type: string
+              message:
+                description: Message explains automatic decisions (validation failures,
+                  expiration).
+                type: string
+              reviewComment:
+                type: string
+              reviewedAt:
+                format: date-time
+                type: string
+              reviewedBy:
+                type: string
+              state:
+                description: AccessRequestState is the lifecycle state of an AccessRequest.
+                enum:
+                - Pending
+                - Approved
+                - Denied
+                - Expired
+                - Revoked
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

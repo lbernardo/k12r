@@ -1,0 +1,427 @@
+package helm_test
+
+import (
+	"bytes"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	rbacv1 "k8s.io/api/rbac/v1"
+	"sigs.k8s.io/yaml"
+)
+
+const (
+	kindDeployment = "Deployment"
+	kindSecret     = "Secret"
+	kindService    = "Service"
+	kindClusterRol = "ClusterRole"
+	managerChart   = "k12r-manager"
+	dbURL          = "database.url=postgres://u:p@db/k12r"
+)
+
+func render(t *testing.T, chart string, sets ...string) []map[string]any {
+	t.Helper()
+	if _, err := exec.LookPath("helm"); err != nil {
+		t.Skip("helm is not installed")
+	}
+	args := []string{"template", "rel", "./" + chart, "-n", "k12r-system"}
+	for _, s := range sets {
+		args = append(args, "--set", s)
+	}
+	cmd := exec.Command("helm", args...)
+	var out, errb bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errb
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("helm %v: %v\n%s", args, err, errb.String())
+	}
+	var docs []map[string]any
+	for _, part := range strings.Split(out.String(), "\n---") {
+		var m map[string]any
+		if err := yaml.Unmarshal([]byte(part), &m); err != nil || len(m) == 0 {
+			continue
+		}
+		docs = append(docs, m)
+	}
+	return docs
+}
+
+func find(docs []map[string]any, kind, name string) map[string]any {
+	for _, d := range docs {
+		meta, _ := d["metadata"].(map[string]any)
+		if d["kind"] == kind && (name == "" || meta["name"] == name) {
+			return d
+		}
+	}
+	return nil
+}
+
+// get walks a path of map keys and slice indexes such as "spec.template.spec.containers.0.args".
+func get(t *testing.T, doc map[string]any, path string) any {
+	t.Helper()
+	var cur any = doc
+	for _, p := range strings.Split(path, ".") {
+		switch v := cur.(type) {
+		case map[string]any:
+			cur = v[p]
+		case []any:
+			i := 0
+			for _, c := range p {
+				i = i*10 + int(c-'0')
+			}
+			if i >= len(v) {
+				return nil
+			}
+			cur = v[i]
+		default:
+			return nil
+		}
+	}
+	return cur
+}
+
+func args(t *testing.T, dep map[string]any) []string {
+	t.Helper()
+	raw, _ := get(t, dep, "spec.template.spec.containers.0.args").([]any)
+	var out []string
+	for _, a := range raw {
+		out = append(out, a.(string))
+	}
+	return out
+}
+
+func hasArg(list []string, want string) bool {
+	for _, a := range list {
+		if a == want {
+			return true
+		}
+	}
+	return false
+}
+
+func hasPrefix(list []string, prefix string) bool {
+	for _, a := range list {
+		if strings.HasPrefix(a, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func envVar(t *testing.T, dep map[string]any, name string) map[string]any {
+	t.Helper()
+	env, _ := get(t, dep, "spec.template.spec.containers.0.env").([]any)
+	for _, e := range env {
+		m := e.(map[string]any)
+		if m["name"] == name {
+			return m
+		}
+	}
+	return nil
+}
+
+func secretRef(t *testing.T, dep map[string]any, name string) (string, string) {
+	t.Helper()
+	e := envVar(t, dep, name)
+	if e == nil {
+		t.Fatalf("env %s not found", name)
+	}
+	ref := get(t, e, "valueFrom.secretKeyRef").(map[string]any)
+	return ref["name"].(string), ref["key"].(string)
+}
+
+func rulesOf(t *testing.T, doc map[string]any) []rbacv1.PolicyRule {
+	t.Helper()
+	b, err := yaml.Marshal(doc["rules"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rules []rbacv1.PolicyRule
+	if err := yaml.Unmarshal(b, &rules); err != nil {
+		t.Fatal(err)
+	}
+	return rules
+}
+
+func rulesFromFile(t *testing.T, path string) []rbacv1.PolicyRule {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Rules []rbacv1.PolicyRule `json:"rules"`
+	}
+	if err := yaml.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	return doc.Rules
+}
+
+func TestManagerDefaults(t *testing.T) {
+	docs := render(t, managerChart, dbURL)
+	dep := find(docs, kindDeployment, "")
+	if dep == nil {
+		t.Fatal("no Deployment rendered")
+	}
+	a := args(t, dep)
+	if !hasArg(a, "--external-url=https://k12r.example.com") {
+		t.Errorf("args = %v", a)
+	}
+	if !hasArg(a, "--health-probe-bind-address=:8081") {
+		t.Errorf("args = %v", a)
+	}
+	if hasPrefix(a, "--namespace") {
+		t.Errorf("--namespace must not be passed: %v", a)
+	}
+	if e := envVar(t, dep, "POD_NAMESPACE"); get(t, e, "valueFrom.fieldRef.fieldPath") != "metadata.namespace" {
+		t.Errorf("POD_NAMESPACE env = %v", e)
+	}
+	name, key := secretRef(t, dep, "K12R_DATABASE_URL")
+	sec := find(docs, kindSecret, name)
+	if sec == nil || key != "url" {
+		t.Fatalf("database secret %q key %q not rendered", name, key)
+	}
+	if get(t, sec, "stringData.url") != "postgres://u:p@db/k12r" {
+		t.Errorf("secret = %v", sec)
+	}
+	if get(t, dep, "spec.template.spec.securityContext.runAsNonRoot") != true {
+		t.Error("pod is not runAsNonRoot")
+	}
+	if get(t, dep, "spec.template.spec.containers.0.securityContext.readOnlyRootFilesystem") != true {
+		t.Error("root filesystem is writable")
+	}
+	if get(t, dep, "spec.strategy.type") != "Recreate" {
+		t.Errorf("strategy = %v", get(t, dep, "spec.strategy.type"))
+	}
+	svc := find(docs, kindService, "")
+	ports, _ := get(t, svc, "spec.ports").([]any)
+	got := map[string]float64{}
+	for _, p := range ports {
+		m := p.(map[string]any)
+		got[m["name"].(string)] = m["port"].(float64)
+	}
+	if got["https"] != 8443 || got["tunnel"] != 7443 {
+		t.Errorf("service ports = %v", got)
+	}
+	if find(docs, "CustomResourceDefinition", "") != nil {
+		t.Error("CRDs must come from crds/, not templates/")
+	}
+}
+
+func TestManagerRequiresADatabase(t *testing.T) {
+	if _, err := exec.LookPath("helm"); err != nil {
+		t.Skip("helm is not installed")
+	}
+	out, err := exec.Command("helm", "template", "rel", "./"+managerChart, "-n", "k12r-system").CombinedOutput()
+	if err == nil {
+		t.Fatal("expected failure without a database")
+	}
+	s := string(out)
+	if !strings.Contains(s, "database.url") || !strings.Contains(s, "database.existingSecret") ||
+		!strings.Contains(s, "postgresql.enabled") {
+		t.Errorf("message = %s", s)
+	}
+}
+
+func TestManagerExistingSecretWins(t *testing.T) {
+	docs := render(t, managerChart, "database.existingSecret=my-db", dbURL)
+	dep := find(docs, kindDeployment, "")
+	name, key := secretRef(t, dep, "K12R_DATABASE_URL")
+	if name != "my-db" || key != "url" {
+		t.Errorf("ref = %s/%s", name, key)
+	}
+	for _, d := range docs {
+		if d["kind"] == kindSecret {
+			t.Errorf("unexpected Secret %v", d["metadata"])
+		}
+	}
+}
+
+func TestManagerPostgresql(t *testing.T) {
+	docs := render(t, managerChart, "postgresql.enabled=true")
+	sts := find(docs, "StatefulSet", "")
+	if sts == nil {
+		t.Fatal("no StatefulSet")
+	}
+	if get(t, sts, "spec.template.spec.containers.0.image") != "postgres:17-alpine" {
+		t.Errorf("image = %v", get(t, sts, "spec.template.spec.containers.0.image"))
+	}
+	var pgSvc string
+	for _, d := range docs {
+		if d["kind"] == kindService && strings.HasSuffix(get(t, d, "metadata.name").(string), "-postgresql") {
+			pgSvc = get(t, d, "metadata.name").(string)
+		}
+	}
+	if pgSvc == "" {
+		t.Fatal("no PostgreSQL Service")
+	}
+	pg := find(docs, kindSecret, pgSvc)
+	if pg == nil {
+		t.Fatal("no PostgreSQL Secret")
+	}
+	pw, _ := get(t, pg, "stringData.password").(string)
+	if pw == "" {
+		t.Fatal("empty password")
+	}
+	dep := find(docs, kindDeployment, "")
+	name, _ := secretRef(t, dep, "K12R_DATABASE_URL")
+	sec := find(docs, kindSecret, name)
+	if sec == nil {
+		t.Fatal("no DSN secret")
+	}
+	url, _ := get(t, sec, "stringData.url").(string)
+	if !strings.HasPrefix(url, "postgres://k12r:") ||
+		!strings.HasSuffix(url, "@"+pgSvc+":5432/k12r?sslmode=disable") {
+		t.Errorf("url = %s", url)
+	}
+	if !strings.Contains(url, ":"+pw+"@") {
+		t.Error("DSN password differs from the PostgreSQL password")
+	}
+}
+
+func TestManagerConfigFlows(t *testing.T) {
+	docs := render(t, managerChart, dbURL,
+		"externalUrl=https://k.example.com", "tunnelExternalAddress=k.example.com:30743",
+		"config.auditFailClosed=true", "config.leaderElect=true", "config.requireMfaForAdmins=false",
+		"tunnelHostnames={a.example.com,10.0.0.1}")
+	dep := find(docs, kindDeployment, "")
+	a := args(t, dep)
+	for _, want := range []string{
+		"--external-url=https://k.example.com",
+		"--tunnel-external-address=k.example.com:30743",
+		"--audit-fail-closed=true",
+		"--leader-elect=true",
+		"--require-mfa-for-admins=false",
+		"--tunnel-hostnames=a.example.com,10.0.0.1",
+	} {
+		if !hasArg(a, want) {
+			t.Errorf("missing %s in %v", want, a)
+		}
+	}
+	if get(t, dep, "spec.strategy.type") != "RollingUpdate" {
+		t.Errorf("strategy = %v", get(t, dep, "spec.strategy.type"))
+	}
+}
+
+func TestManagerTLSSecret(t *testing.T) {
+	docs := render(t, managerChart, dbURL, "tls.existingSecret=my-tls")
+	dep := find(docs, kindDeployment, "")
+	a := args(t, dep)
+	if !hasArg(a, "--tls-cert-file=/etc/k12r/tls/tls.crt") || !hasArg(a, "--tls-key-file=/etc/k12r/tls/tls.key") {
+		t.Errorf("args = %v", a)
+	}
+	mounts, _ := get(t, dep, "spec.template.spec.containers.0.volumeMounts").([]any)
+	ok := false
+	for _, m := range mounts {
+		mm := m.(map[string]any)
+		if mm["mountPath"] == "/etc/k12r/tls" && mm["readOnly"] == true {
+			ok = true
+		}
+	}
+	if !ok {
+		t.Errorf("mounts = %v", mounts)
+	}
+	vols, _ := get(t, dep, "spec.template.spec.volumes").([]any)
+	found := false
+	for _, v := range vols {
+		if get(t, v.(map[string]any), "secret.secretName") == "my-tls" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("volumes = %v", vols)
+	}
+}
+
+func TestManagerOIDC(t *testing.T) {
+	docs := render(t, managerChart, dbURL, "oidc.issuerUrl=https://idp.example.com", "oidc.clientId=k12r",
+		"oidc.clientSecretExistingSecret=idp")
+	dep := find(docs, kindDeployment, "")
+	a := args(t, dep)
+	if !hasArg(a, "--oidc-issuer-url=https://idp.example.com") || !hasArg(a, "--oidc-client-id=k12r") {
+		t.Errorf("args = %v", a)
+	}
+	name, key := secretRef(t, dep, "K12R_OIDC_CLIENT_SECRET")
+	if name != "idp" || key != "client-secret" {
+		t.Errorf("ref = %s/%s", name, key)
+	}
+
+	docs = render(t, managerChart, dbURL)
+	dep = find(docs, kindDeployment, "")
+	if hasPrefix(args(t, dep), "--oidc-") || envVar(t, dep, "K12R_OIDC_CLIENT_SECRET") != nil {
+		t.Error("OIDC settings rendered without an issuer")
+	}
+}
+
+func TestManagerRBAC(t *testing.T) {
+	docs := render(t, managerChart, dbURL)
+	cr := find(docs, kindClusterRol, "")
+	if cr == nil {
+		t.Fatal("no ClusterRole")
+	}
+	want := rulesFromFile(t, "../../config/rbac/role.yaml")
+	if got := rulesOf(t, cr); !reflect.DeepEqual(got, want) {
+		t.Errorf("ClusterRole rules differ:\n got %v\nwant %v", got, want)
+	}
+	if find(docs, "Role", "") != nil {
+		t.Error("leader election Role rendered by default")
+	}
+	if find(docs, kindClusterRol, "rel-k12r-metrics-auth") != nil {
+		t.Error("metrics auth role rendered by default")
+	}
+	if !hasArg(args(t, find(docs, kindDeployment, "")), "--metrics-bind-address=0") {
+		t.Error("metrics should be disabled by default")
+	}
+
+	docs = render(t, managerChart, dbURL, "config.leaderElect=true", "metrics.address=:8443", "metrics.secure=true")
+	role := find(docs, "Role", "")
+	if role == nil {
+		t.Fatal("no leader election Role")
+	}
+	if got, want := rulesOf(t, role), rulesFromFile(t, "../../config/rbac/leader_election_role.yaml"); !reflect.DeepEqual(got, want) {
+		t.Errorf("leader election rules differ:\n got %v\nwant %v", got, want)
+	}
+	if find(docs, "RoleBinding", "") == nil {
+		t.Error("no leader election RoleBinding")
+	}
+	var metrics map[string]any
+	for _, d := range docs {
+		if d["kind"] == kindClusterRol && strings.HasSuffix(get(t, d, "metadata.name").(string), "metrics-auth") {
+			metrics = d
+		}
+	}
+	if metrics == nil {
+		t.Fatal("no metrics auth ClusterRole")
+	}
+	if got, want := rulesOf(t, metrics), rulesFromFile(t, "../../config/rbac/metrics_auth_role.yaml"); !reflect.DeepEqual(got, want) {
+		t.Errorf("metrics auth rules differ:\n got %v\nwant %v", got, want)
+	}
+	a := args(t, find(docs, kindDeployment, ""))
+	if !hasArg(a, "--metrics-bind-address=:8443") || !hasArg(a, "--metrics-secure=true") {
+		t.Errorf("args = %v", a)
+	}
+}
+
+func TestManagerCRDsMatchTheGeneratedOnes(t *testing.T) {
+	files, err := filepath.Glob("../../config/crd/bases/*.yaml")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no generated CRDs: %v", err)
+	}
+	for _, f := range files {
+		want, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.ReadFile(filepath.Join(managerChart, "crds", filepath.Base(f)))
+		if err != nil {
+			t.Errorf("%s: %v (run make helm-sync)", filepath.Base(f), err)
+			continue
+		}
+		if !bytes.Equal(got, want) {
+			t.Errorf("%s drifted (run make helm-sync)", filepath.Base(f))
+		}
+	}
+}

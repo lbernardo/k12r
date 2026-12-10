@@ -1,0 +1,157 @@
+{{- $fullname := include "k12r-manager.fullname" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "k12r-manager.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  {{- if .Values.config.leaderElect }}
+  strategy:
+    type: RollingUpdate
+  {{- else }}
+  strategy:
+    type: Recreate
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "k12r-manager.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/default-container: manager
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "k12r-manager.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $fullname }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 10
+      containers:
+      - name: manager
+        image: {{ include "k12r-manager.image" . | quote }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        args:
+        - --external-url={{ .Values.externalUrl }}
+        - --health-probe-bind-address=:8081
+        {{- if .Values.tunnelExternalAddress }}
+        - --tunnel-external-address={{ .Values.tunnelExternalAddress }}
+        {{- end }}
+        {{- if .Values.tunnelHostnames }}
+        - --tunnel-hostnames={{ join "," .Values.tunnelHostnames }}
+        {{- end }}
+        {{- if .Values.serverHostnames }}
+        - --server-hostnames={{ join "," .Values.serverHostnames }}
+        {{- end }}
+        {{- if .Values.config.webauthnOrigins }}
+        - --webauthn-origins={{ join "," .Values.config.webauthnOrigins }}
+        {{- end }}
+        {{- if .Values.tls.existingSecret }}
+        - --tls-cert-file=/etc/k12r/tls/tls.crt
+        - --tls-key-file=/etc/k12r/tls/tls.key
+        {{- end }}
+        - --cert-ttl={{ .Values.config.certTtl }}
+        - --session-ttl={{ .Values.config.sessionTtl }}
+        - --audit-retention={{ .Values.config.auditRetention }}
+        - --audit-fail-closed={{ .Values.config.auditFailClosed }}
+        - --require-mfa-for-admins={{ .Values.config.requireMfaForAdmins }}
+        - --leader-elect={{ .Values.config.leaderElect }}
+        - --metrics-bind-address={{ .Values.metrics.address }}
+        - --metrics-secure={{ .Values.metrics.secure }}
+        {{- if .Values.oidc.issuerUrl }}
+        - --oidc-issuer-url={{ .Values.oidc.issuerUrl }}
+        - --oidc-client-id={{ required "set oidc.clientId with oidc.issuerUrl" .Values.oidc.clientId }}
+        - --oidc-groups-claim={{ .Values.oidc.groupsClaim }}
+        - --oidc-auto-provision={{ .Values.oidc.autoProvision }}
+        - --oidc-scopes={{ join "," .Values.oidc.scopes }}
+        {{- end }}
+        {{- range .Values.extraArgs }}
+        - {{ . | quote }}
+        {{- end }}
+        env:
+        - name: K12R_DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "k12r-manager.databaseSecretName" . }}
+              key: url
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        {{- if and .Values.oidc.issuerUrl .Values.oidc.clientSecretExistingSecret }}
+        - name: K12R_OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.oidc.clientSecretExistingSecret }}
+              key: client-secret
+        {{- end }}
+        ports:
+        - name: health
+          containerPort: 8081
+          protocol: TCP
+        - name: https
+          containerPort: 8443
+          protocol: TCP
+        - name: tunnel
+          containerPort: 7443
+          protocol: TCP
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8081
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 8081
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        securityContext:
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        {{- with .Values.resources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        {{- if .Values.tls.existingSecret }}
+        - name: tls
+          mountPath: /etc/k12r/tls
+          readOnly: true
+        {{- end }}
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      {{- if .Values.tls.existingSecret }}
+      - name: tls
+        secret:
+          secretName: {{ .Values.tls.existingSecret }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

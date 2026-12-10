@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "k12r-manager.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "k12r-manager.labels" . | nindent 4 }}
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "k12r-manager.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: https
+    port: 8443
+    targetPort: https
+    {{- if and .Values.service.httpsNodePort (ne .Values.service.type "ClusterIP") }}
+    nodePort: {{ .Values.service.httpsNodePort }}
+    {{- end }}
+  - name: tunnel
+    port: 7443
+    targetPort: tunnel
+    {{- if and .Values.service.tunnelNodePort (ne .Values.service.type "ClusterIP") }}
+    nodePort: {{ .Values.service.tunnelNodePort }}
+    {{- end }}

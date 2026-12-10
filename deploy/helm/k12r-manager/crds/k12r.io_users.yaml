@@ -1,0 +1,132 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.21.0
+  name: users.k12r.io
+spec:
+  group: k12r.io
+  names:
+    kind: User
+    listKind: UserList
+    plural: users
+    singular: user
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.email
+      name: Email
+      type: string
+    - jsonPath: .spec.disabled
+      name: Disabled
+      type: boolean
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: User is a person allowed to use k12r.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: UserSpec is the desired state of a User.
+            properties:
+              authProvider:
+                default: local
+                description: AuthProvider identifies how a user authenticates.
+                enum:
+                - local
+                - oidc
+                type: string
+              disabled:
+                description: Disabled blocks login and revokes all cluster access.
+                type: boolean
+              displayName:
+                type: string
+              email:
+                minLength: 3
+                type: string
+              rolePermissions:
+                description: RolePermissions granted directly to this user.
+                items:
+                  type: string
+                type: array
+              roles:
+                description: Roles inside the k12r platform.
+                items:
+                  description: PlatformRole is a role inside the k12r platform itself
+                    (not in target clusters).
+                  enum:
+                  - admin
+                  - viewer
+                  type: string
+                type: array
+            required:
+            - email
+            type: object
+          status:
+            description: UserStatus is the observed state of a User.
+            properties:
+              effectivePermissions:
+                items:
+                  description: EffectivePermission is one resolved (cluster, RolePermission)
+                    grant.
+                  properties:
+                    cluster:
+                      type: string
+                    expiresAt:
+                      format: date-time
+                      type: string
+                    rolePermission:
+                      type: string
+                    source:
+                      description: Source is "direct", "group:<name>" or "request:<name>".
+                      type: string
+                  required:
+                  - cluster
+                  - rolePermission
+                  - source
+                  type: object
+                type: array
+              groups:
+                description: Groups the user belongs to (members + OIDC mapping).
+                items:
+                  type: string
+                type: array
+              idpGroups:
+                description: IdPGroups are the groups claimed by the identity provider
+                  at last OIDC login.
+                items:
+                  type: string
+                type: array
+              lastLogin:
+                format: date-time
+                type: string
+              mfaEnabled:
+                type: boolean
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

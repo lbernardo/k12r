@@ -1,0 +1,20 @@
+k12r manager installed in namespace {{ .Release.Namespace }}.
+
+Console: {{ .Values.externalUrl }}
+
+On the first start k12r creates the "admin" user with a random password. Read it with:
+
+  kubectl -n {{ .Release.Namespace }} get secret k12r-initial-admin -o jsonpath='{.data.password}' | base64 -d; echo
+
+The Service {{ include "k12r-manager.fullname" . }} exposes https (8443) and the agent tunnel (7443).
+{{- if eq .Values.service.type "ClusterIP" }}
+It is ClusterIP: use "kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "k12r-manager.fullname" . }} 8443:8443"
+or set service.type to NodePort or LoadBalancer (and tunnelExternalAddress) to reach it.
+{{- end }}
+{{- if .Values.postgresql.enabled }}
+
+WARNING: the bundled PostgreSQL is a single instance with no replication or backups.
+Use database.existingSecret for production.
+{{- end }}
+
+Helm does not upgrade crds/: on upgrades run "kubectl apply -f deploy/helm/k12r-manager/crds" first.

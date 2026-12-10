@@ -1,0 +1,72 @@
+image:
+  repository: k12r
+  tag: ""            # defaults to the chart appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Where users reach k12r. Required: it must be an https URL.
+externalUrl: https://k12r.example.com
+
+# host:port agents use to reach the tunnel. Empty: the host of externalUrl with the tunnel port.
+tunnelExternalAddress: ""
+# Extra DNS names or IPs in the tunnel and HTTPS certificates issued by the k12r CA.
+tunnelHostnames: [localhost, 127.0.0.1]
+serverHostnames: [localhost, 127.0.0.1]
+
+# Serve HTTPS with your own certificate (a kubernetes.io/tls Secret) instead of one issued by the k12r CA.
+tls:
+  existingSecret: ""
+
+database:
+  url: ""            # postgres://user:pass@host:5432/db?sslmode=require (stored in a Secret)
+  existingSecret: "" # a Secret with the DSN in key `url`; wins over database.url
+
+# A single PostgreSQL instance for trials: no replication, no backups.
+postgresql:
+  enabled: false
+  image: postgres:17-alpine
+  storage: 5Gi
+  storageClassName: ""
+  auth:
+    username: k12r
+    password: ""     # generated when empty and kept across upgrades
+    database: k12r
+
+config:
+  certTtl: 8h
+  sessionTtl: 12h
+  auditRetention: 2160h
+  auditFailClosed: false
+  requireMfaForAdmins: true
+  leaderElect: false
+  webauthnOrigins: []
+
+oidc:
+  issuerUrl: ""
+  clientId: ""
+  clientSecretExistingSecret: ""  # Secret with the client secret in key `client-secret`
+  groupsClaim: groups
+  autoProvision: true
+  scopes: [openid, email, profile]
+
+# Controller metrics: "0" disables the endpoint. With secure=true it is served over HTTPS
+# behind authn/authz (this also renders the tokenreviews/subjectaccessreviews ClusterRole).
+metrics:
+  address: "0"
+  secure: true
+
+service:
+  type: ClusterIP
+  httpsNodePort: null
+  tunnelNodePort: null
+  annotations: {}
+
+replicaCount: 1
+resources:
+  requests: {cpu: 50m, memory: 96Mi}
+  limits: {memory: 256Mi}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podAnnotations: {}
+extraArgs: []
