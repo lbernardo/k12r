@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 64" width="400" height="128" role="img" aria-label="k12r"><title>k12r</title>
+  <g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M17 10V54" stroke="#0e1726"/>
+    <path d="M17 32 45 52" stroke="#0e1726" stroke-opacity="0.32"/>
+    <path d="M17 32 45 12" stroke="#3b4bf2"/>
+  </g>
+  <circle cx="17" cy="32" r="6.5" fill="#0e1726"/>
+  <circle cx="45" cy="52" r="5.5" fill="#0e1726" fill-opacity="0.32"/>
+  <circle cx="45" cy="12" r="6.5" fill="#3b4bf2"/>
+  <circle cx="45" cy="12" r="11" fill="none" stroke="#3b4bf2" stroke-opacity=".28" stroke-width="2"/>
+  <g transform="translate(82 0)" fill="none" stroke="#0e1726" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 12V50M24 26 6 41M12 35 25 50"/>
+    <path d="M37 22 46 12V50"/>
+    <path d="M57 23C57 16 61 12 68 12S79 16 79 23C79 29 75 33 67 40L57 50H81"/>
+    <path d="M94 28V50M94 38C94 30 99 26 107 26"/>
+  </g>
+  <circle cx="189" cy="26" r="4.8" fill="#3b4bf2" />
+</svg>

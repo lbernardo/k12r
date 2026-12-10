@@ -86,10 +86,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 }
 .brand { display: flex; align-items: baseline; gap: 0.5rem; color: var(--ink); min-width: 8.5rem; }
 .brand:hover { text-decoration: none; }
-.brand .mark { width: 1.5rem; height: 1.5rem; align-self: center; stroke: none; }
-.m-line { stroke: var(--accent); stroke-width: 2.5; }
-.m-dot { fill: var(--ink); stroke: none; }
+.brand .mark { width: 1.75rem; height: 1.75rem; align-self: center; stroke: none; }
+.brand .mark path { fill: none; stroke-width: 6; stroke-linecap: round; }
+.m-ink { stroke: var(--ink); }
+.m-acc { stroke: var(--accent); }
+.m-fill { fill: var(--ink); stroke: none; }
 .m-lit { fill: var(--accent); stroke: none; }
+.m-dim { opacity: 0.35; }
 .brand-name { font: 600 1.25rem/1 var(--display); letter-spacing: -0.01em; }
 .brand-sub { font: 500 0.6875rem/1 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
 
