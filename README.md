@@ -183,6 +183,11 @@ personificação, o mesmo RBAC e o mesmo audit do `kubectl` (eventos com
 console (checagem de `Origin`). Para usar o dev server (`make web-dev`) como origem,
 passe `--webauthn-origins http://localhost:5173` ao manager.
 
+Na página do cluster, a aba "Resources" lista pods, workloads, services e events
+(sem Secrets), abre o YAML de cada objeto e, para pods, os logs em streaming e um
+terminal (xterm.js). O terminal exige `pods/exec` no RBAC do usuário no cluster, e o
+dev server precisa de `ws: true` no proxy (já configurado em `web/vite.config.ts`).
+
 Testes: `make test` (envtest + Docker para o Postgres).
 
 ## Licença

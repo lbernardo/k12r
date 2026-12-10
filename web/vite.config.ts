@@ -23,7 +23,7 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: Object.fromEntries(
-      proxied.map((path) => [path, { target, changeOrigin: true, secure: false, headers: { origin: target } }]),
+      proxied.map((path) => [path, { target, changeOrigin: true, secure: false, ws: true, headers: { origin: target } }]),
     ),
   },
   test: {
