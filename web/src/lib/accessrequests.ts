@@ -24,6 +24,9 @@ export function useAccessRequest(name: string) {
   return useQuery({
     queryKey: [...requestsKey, 'one', name],
     queryFn: ({ signal }) => api.get<AccessRequest>(`/api/v1/accessrequests/${enc(name)}`, signal),
+    // A pending request changes under the page: the controller validates a new
+    // one, and an approver may decide it. Keep it fresh until it is decided.
+    refetchInterval: (q) => (q.state.data?.state === 'Pending' ? 5_000 : false),
   })
 }
 
