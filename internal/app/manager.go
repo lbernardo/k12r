@@ -182,6 +182,7 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		AuditLog:        audit.PGQuerier{Pool: db.Pool},
 		Settings:        settings(o),
 		Proxy:           kubeProxy,
+		Console:         kubeProxy,
 		Log:             log.WithName("api"),
 	})
 	if err != nil {

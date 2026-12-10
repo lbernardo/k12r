@@ -27,7 +27,8 @@ func TestConsoleServesIndexForClientRoutes(t *testing.T) {
 		h := rec.Header()
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `id="root"`) ||
 			h.Get("Cache-Control") != "no-store" || h.Get("X-Frame-Options") != "DENY" ||
-			!strings.Contains(h.Get("Content-Security-Policy"), "script-src 'self';") {
+			!strings.Contains(h.Get("Content-Security-Policy"), "script-src 'self';") ||
+			!strings.Contains(h.Get("Content-Security-Policy"), "connect-src 'self' wss://k12r.example.com;") {
 			t.Fatalf("%s: %d %v\n%s", path, rec.Code, h, rec.Body)
 		}
 	}

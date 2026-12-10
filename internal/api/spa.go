@@ -3,15 +3,24 @@ package api
 import (
 	"io/fs"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 )
 
 // consoleCSP allows only the console's own files. Inline styles are allowed
 // because Radix injects a <style> element to lock scrolling behind dialogs.
-const consoleCSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-	"img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; " +
-	"base-uri 'none'; form-action 'self'"
+// The one WebSocket target is the console's own host, because not every
+// browser lets 'self' cover ws and wss.
+func consoleCSP(external *url.URL) string {
+	ws := "wss"
+	if external.Scheme == "http" {
+		ws = "ws"
+	}
+	return "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+		"img-src 'self' data:; font-src 'self'; connect-src 'self' " + ws + "://" + external.Host + "; " +
+		"frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+}
 
 // consoleMissing is served when the binary was built without the console.
 const consoleMissing = `<!doctype html>
@@ -36,7 +45,7 @@ func (s *Server) handleConsole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h := w.Header()
-	h.Set("Content-Security-Policy", consoleCSP)
+	h.Set("Content-Security-Policy", consoleCSP(s.cfg.ExternalURL))
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "same-origin")

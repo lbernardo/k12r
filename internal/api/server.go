@@ -53,8 +53,10 @@ type Config struct {
 	// does not know by itself (session TTL, retention, OIDC details).
 	Settings apitypes.Settings
 	Proxy    http.Handler // mounted on /k8s/
-	Now      func() time.Time
-	Log      logr.Logger
+	// Console serves the web console's requests to clusters; nil disables them.
+	Console Console
+	Now     func() time.Time
+	Log     logr.Logger
 }
 
 // Server is the manager's HTTP handler.
@@ -124,6 +126,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /ca.crt", s.handleCA)
 	s.mux.HandleFunc("GET /api/v1/me", s.authenticated(s.handleMe))
 	s.mux.HandleFunc("GET /api/v1/clusters", s.authenticated(s.handleClusters))
+	s.mux.HandleFunc("GET /api/v1/clusters/{name}/kube/{path...}", s.authenticated(s.handleConsoleKube))
 	s.mux.HandleFunc("POST /api/v1/auth/logout", s.authenticated(s.handleLogout))
 	s.mux.HandleFunc("GET /api/v1/auth/providers", s.handleProviders)
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.jsonPost(s.handleAPILogin))
