@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -21,6 +22,10 @@ import (
 	"github.com/k12r/k12r/internal/auth"
 	"github.com/k12r/k12r/internal/rbac"
 )
+
+// statusClientClosedRequest is what the audit log records for a request its
+// client abandoned before the cluster answered (nginx's non-standard 499).
+const statusClientClosedRequest = 499
 
 const (
 	PathPrefix      = "/k8s/"
@@ -211,7 +216,13 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, ev audit.Event, 
 		Rewrite:       func(pr *httputil.ProxyRequest) { rewrite(pr, rest, user) },
 		Transport:     rt,
 		FlushInterval: -1,
-		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			if errors.Is(r.Context().Err(), context.Canceled) {
+				// The client went away (a closed tab, Ctrl-C): nothing is wrong with
+				// the cluster, and nobody is left to read an answer.
+				w.WriteHeader(statusClientClosedRequest)
+				return
+			}
 			h.log().Error(err, "Failed to reach cluster through the tunnel", "cluster", cluster)
 			writeStatus(w, http.StatusBadGateway, metav1.StatusReasonServiceUnavailable, fmt.Sprintf("cluster %q did not answer: %v", cluster, err))
 		},
