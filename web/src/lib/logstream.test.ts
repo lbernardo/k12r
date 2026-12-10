@@ -35,3 +35,11 @@ test('streamLog resolves quietly when aborted', async () => {
   ctl.abort()
   await expect(p).resolves.toBeUndefined()
 })
+
+test('streamLog sends no Accept header, which the API server rejects for logs', async () => {
+  const f = vi.fn(async () => new Response('x\n', { status: 200 }))
+  vi.stubGlobal('fetch', f)
+  await streamLog('/x', { signal: new AbortController().signal, onText: () => {} })
+  const init = (f.mock.calls[0] as unknown as [string, RequestInit])[1]
+  expect(new Headers(init.headers).has('accept')).toBe(false)
+})

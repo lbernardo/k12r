@@ -9,7 +9,9 @@ export function appendLines(buffer: string[], chunk: string, carry: string, max:
 
 export async function streamLog(url: string, opts: { signal: AbortSignal; onText: (chunk: string) => void }): Promise<void> {
   try {
-    const res = await fetch(url, { credentials: 'same-origin', signal: opts.signal, headers: { Accept: 'text/plain' } })
+    // No Accept header: the API server answers pods/log with text/plain and
+    // rejects (406) a request that lists only that type.
+    const res = await fetch(url, { credentials: 'same-origin', signal: opts.signal })
     if (!res.ok) {
       const text = await res.text()
       let body: { code?: unknown; reason?: string; message?: string } = {}
