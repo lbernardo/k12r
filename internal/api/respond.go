@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/k12r/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/apitypes"
 )
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

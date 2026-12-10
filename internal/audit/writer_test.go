@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k12r/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/audit"
 )
 
 type fakeSink struct {

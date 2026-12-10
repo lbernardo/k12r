@@ -15,11 +15,11 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/pki"
-	webui "github.com/k12r/k12r/web"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/pki"
+	webui "github.com/lbernardo/k12r/web"
 )
 
 // Config wires the HTTP server.

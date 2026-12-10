@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/cli"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/cli"
 )
 
 // apiClient is a browser-like client of the manager API: a cookie jar and the CSRF header.

@@ -7,7 +7,7 @@ domain: io
 layout:
 - go.kubebuilder.io/v4
 projectName: k12r
-repo: github.com/k12r/k12r
+repo: github.com/lbernardo/k12r
 resources:
 - api:
     crdVersion: v1
@@ -15,7 +15,7 @@ resources:
   domain: io
   group: k12r
   kind: Cluster
-  path: github.com/k12r/k12r/api/v1alpha1
+  path: github.com/lbernardo/k12r/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
@@ -23,7 +23,7 @@ resources:
   domain: io
   group: k12r
   kind: User
-  path: github.com/k12r/k12r/api/v1alpha1
+  path: github.com/lbernardo/k12r/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
@@ -31,7 +31,7 @@ resources:
   domain: io
   group: k12r
   kind: Group
-  path: github.com/k12r/k12r/api/v1alpha1
+  path: github.com/lbernardo/k12r/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
@@ -39,7 +39,7 @@ resources:
   domain: io
   group: k12r
   kind: RolePermission
-  path: github.com/k12r/k12r/api/v1alpha1
+  path: github.com/lbernardo/k12r/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
@@ -47,6 +47,6 @@ resources:
   domain: io
   group: k12r
   kind: AccessRequest
-  path: github.com/k12r/k12r/api/v1alpha1
+  path: github.com/lbernardo/k12r/api/v1alpha1
   version: v1alpha1
 version: "3"

@@ -12,8 +12,8 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/k12r/k12r/internal/agent"
-	"github.com/k12r/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/agent"
+	"github.com/lbernardo/k12r/internal/agentapi"
 )
 
 type fakeApplier struct{ got agentapi.DesiredState }

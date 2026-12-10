@@ -22,7 +22,7 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"github.com/k12r/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/apitypes"
 )
 
 // LoginOptions configures Login.

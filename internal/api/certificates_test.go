@@ -16,9 +16,9 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func newCSR(t *testing.T) string {

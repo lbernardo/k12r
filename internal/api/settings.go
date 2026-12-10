@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func (s *Server) handleSettings(w http.ResponseWriter, _ *http.Request, _ *auth.Identity) {

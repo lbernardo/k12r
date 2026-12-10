@@ -6,7 +6,7 @@ import (
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 const SessionCookie = "k12r_session"

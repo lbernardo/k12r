@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func (s *Server) secure() bool { return s.cfg.ExternalURL.Scheme == "https" }

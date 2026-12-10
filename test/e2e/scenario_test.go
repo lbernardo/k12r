@@ -17,8 +17,8 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/apitypes"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/apitypes"
 )
 
 const (

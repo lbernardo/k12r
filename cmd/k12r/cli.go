@@ -16,8 +16,8 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/cli"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/cli"
 )
 
 func cliCommands() []*cobra.Command {

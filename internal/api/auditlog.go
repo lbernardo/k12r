@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 // parseAuditFilter reads ?user=&cluster=&type=&verb=&resource=&namespace=

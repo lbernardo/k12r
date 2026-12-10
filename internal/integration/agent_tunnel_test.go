@@ -24,15 +24,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/agent"
-	"github.com/k12r/k12r/internal/agentapi"
-	"github.com/k12r/k12r/internal/fleet"
-	"github.com/k12r/k12r/internal/pki"
-	"github.com/k12r/k12r/internal/rbac"
-	"github.com/k12r/k12r/internal/store"
-	"github.com/k12r/k12r/internal/store/storetest"
-	"github.com/k12r/k12r/internal/tunnel"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/agent"
+	"github.com/lbernardo/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/fleet"
+	"github.com/lbernardo/k12r/internal/pki"
+	"github.com/lbernardo/k12r/internal/rbac"
+	"github.com/lbernardo/k12r/internal/store"
+	"github.com/lbernardo/k12r/internal/store/storetest"
+	"github.com/lbernardo/k12r/internal/tunnel"
 )
 
 var (

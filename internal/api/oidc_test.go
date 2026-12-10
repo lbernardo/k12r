@@ -12,12 +12,12 @@ import (
 
 	"k8s.io/apimachinery/pkg/types"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/api"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/auth/oidctest"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/api"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth/oidctest"
 )
 
 func newOIDCEnv(t *testing.T, idp *oidctest.Provider, autoProvision bool) (*env, string) {

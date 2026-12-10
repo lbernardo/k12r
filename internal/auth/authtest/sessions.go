@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 // MemorySessions is an in-memory auth.SessionStore.

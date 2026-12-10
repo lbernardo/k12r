@@ -18,10 +18,10 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/app"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/app"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 // web is a browser-like API client: a cookie jar and the CSRF header.

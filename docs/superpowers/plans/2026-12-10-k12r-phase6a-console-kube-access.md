@@ -79,8 +79,8 @@ import (
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/audit"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/audit"
 )
 
 func (f *fixture) console(t *testing.T, user, method, cluster, rest string, mutate ...func(*http.Request)) *httptest.ResponseRecorder {
@@ -354,9 +354,9 @@ import (
 	"sync"
 	"testing"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/api"
-	"github.com/k12r/k12r/internal/apitypes"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/api"
+	"github.com/lbernardo/k12r/internal/apitypes"
 )
 
 // fakeConsole stands in for the proxy.
@@ -470,9 +470,9 @@ import (
 	"net/http"
 	"net/url"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/agentapi"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 // Console serves a signed-in user's read-only requests to a cluster

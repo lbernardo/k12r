@@ -19,11 +19,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/auth/authtest"
-	"github.com/k12r/k12r/internal/proxy"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth/authtest"
+	"github.com/lbernardo/k12r/internal/proxy"
 )
 
 var now = time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)

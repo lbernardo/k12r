@@ -8,8 +8,8 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/auth/oidctest"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth/oidctest"
 )
 
 // authorize runs the IdP's authorize step and returns the code.

@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Go: diretiva `go 1.26` no `go.mod` (o `go mod tidy` grava `go 1.26.0`; nenhuma dependência pode elevar para 1.27+).
-- Módulo `github.com/k12r/k12r`; API group `k12r.io/v1alpha1`.
+- Módulo `github.com/lbernardo/k12r`; API group `k12r.io/v1alpha1`.
 - Namespace da plataforma: `k12r-system`.
 - Objetos RBAC gerenciados: label `k12r.io/managed=true` (constante `rbac.ManagedLabel`); o agente **nunca** cria, altera ou apaga objetos sem essa label.
 - Field manager do SSA no agente: `k12r-agent`.
@@ -94,7 +94,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/k12r/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/agentapi"
 )
 
 func clientFor(srv *httptest.Server) *http.Client {
@@ -399,7 +399,7 @@ import (
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	"github.com/k12r/k12r/internal/pki"
+	"github.com/lbernardo/k12r/internal/pki"
 )
 
 var now = time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
@@ -735,8 +735,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/k12r/k12r/internal/pki"
-	"github.com/k12r/k12r/internal/tunnel"
+	"github.com/lbernardo/k12r/internal/pki"
+	"github.com/lbernardo/k12r/internal/tunnel"
 )
 
 type staticAuth map[string]string
@@ -1402,8 +1402,8 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/k12r/k12r/internal/agent"
-	"github.com/k12r/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/agent"
+	"github.com/lbernardo/k12r/internal/agentapi"
 )
 
 type fakeApplier struct{ got agentapi.DesiredState }
@@ -1481,9 +1481,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 
-	"github.com/k12r/k12r/internal/agent"
-	"github.com/k12r/k12r/internal/agentapi"
-	"github.com/k12r/k12r/internal/rbac"
+	"github.com/lbernardo/k12r/internal/agent"
+	"github.com/lbernardo/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/rbac"
 )
 
 var target client.Client
@@ -1617,7 +1617,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/k12r/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/agentapi"
 )
 
 const maxBodyBytes = 16 << 20
@@ -1672,8 +1672,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/k12r/k12r/internal/agentapi"
-	"github.com/k12r/k12r/internal/rbac"
+	"github.com/lbernardo/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/rbac"
 )
 
 // Applier makes the cluster's managed RBAC objects match a DesiredState.
@@ -1814,7 +1814,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 func TestSecretAuthenticator(t *testing.T) {
@@ -1864,10 +1864,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/agent"
-	"github.com/k12r/k12r/internal/agentapi"
-	"github.com/k12r/k12r/internal/rbac"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/agent"
+	"github.com/lbernardo/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/rbac"
 )
 
 func newFakeClient(t *testing.T, objs ...client.Object) client.Client {
@@ -2133,8 +2133,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/controller"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/controller"
 )
 
 // SecretAuthenticator checks an agent token against its Cluster's token Secret.
@@ -2183,8 +2183,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/agentapi"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/agentapi"
 )
 
 const (
@@ -2498,13 +2498,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/agent"
-	"github.com/k12r/k12r/internal/agentapi"
-	"github.com/k12r/k12r/internal/fleet"
-	"github.com/k12r/k12r/internal/pki"
-	"github.com/k12r/k12r/internal/rbac"
-	"github.com/k12r/k12r/internal/tunnel"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/agent"
+	"github.com/lbernardo/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/fleet"
+	"github.com/lbernardo/k12r/internal/pki"
+	"github.com/lbernardo/k12r/internal/rbac"
+	"github.com/lbernardo/k12r/internal/tunnel"
 )
 
 var target client.Client
@@ -2755,9 +2755,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
-	"github.com/k12r/k12r/internal/agent"
-	"github.com/k12r/k12r/internal/agentapi"
-	"github.com/k12r/k12r/internal/tunnel"
+	"github.com/lbernardo/k12r/internal/agent"
+	"github.com/lbernardo/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/tunnel"
 )
 
 type agentOptions struct {
@@ -2857,7 +2857,7 @@ func runAgent(o agentOptions) error {
 
 - [ ] **Step 3: Ligar CA, túnel e fleet em `cmd/k12r/manager.go`**
 
-- imports novos: `"crypto/tls"`, `"time"`, `"sigs.k8s.io/controller-runtime/pkg/client"`, `"github.com/k12r/k12r/internal/fleet"`, `"github.com/k12r/k12r/internal/pki"`, `"github.com/k12r/k12r/internal/tunnel"`.
+- imports novos: `"crypto/tls"`, `"time"`, `"sigs.k8s.io/controller-runtime/pkg/client"`, `"github.com/lbernardo/k12r/internal/fleet"`, `"github.com/lbernardo/k12r/internal/pki"`, `"github.com/lbernardo/k12r/internal/tunnel"`.
 - campos novos em `managerOptions`:
 
 ```go

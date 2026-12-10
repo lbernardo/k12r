@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 func rbacTypeMeta(kind string) metav1.TypeMeta {

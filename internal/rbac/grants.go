@@ -7,7 +7,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/sets"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 // RequestActive reports whether an AccessRequest currently grants access.

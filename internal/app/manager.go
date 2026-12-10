@@ -14,16 +14,16 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 
-	"github.com/k12r/k12r/internal/api"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/controller"
-	"github.com/k12r/k12r/internal/fleet"
-	"github.com/k12r/k12r/internal/pki"
-	"github.com/k12r/k12r/internal/proxy"
-	"github.com/k12r/k12r/internal/store"
-	"github.com/k12r/k12r/internal/tunnel"
+	"github.com/lbernardo/k12r/internal/api"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/controller"
+	"github.com/lbernardo/k12r/internal/fleet"
+	"github.com/lbernardo/k12r/internal/pki"
+	"github.com/lbernardo/k12r/internal/proxy"
+	"github.com/lbernardo/k12r/internal/store"
+	"github.com/lbernardo/k12r/internal/tunnel"
 )
 
 // Options configures the manager's components.

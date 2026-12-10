@@ -8,7 +8,7 @@ import (
 
 	"k8s.io/client-go/rest"
 
-	"github.com/k12r/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/agentapi"
 )
 
 // NewKubeProxy forwards /kube/<path> to the local API server with the agent's

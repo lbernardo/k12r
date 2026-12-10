@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Go: diretiva `go 1.26` no `go.mod` (o `go mod tidy` grava `go 1.26.0`). Depois de **cada** `go get`, rode `grep '^go ' go.mod`; se subir para 1.27+, fixe uma versão anterior da dependência que causou a mudança.
-- Módulo `github.com/k12r/k12r`; API group `k12r.io/v1alpha1`; namespace da plataforma `k12r-system`.
+- Módulo `github.com/lbernardo/k12r`; API group `k12r.io/v1alpha1`; namespace da plataforma `k12r-system`.
 - Subjects/impersonation: `k12r:<user>` e `k12r:<group>` (constante `rbac.SubjectPrefix`).
 - Certificado de usuário: `CN=<user>`, `ExtKeyUsage=ClientAuth`, TTL padrão 8h.
 - Senha: bcrypt (custo 12), 12 a 72 bytes; hash no Secret `user-<name>` (chave `password`, label `k12r.io/user`), **nunca** no spec do User.
@@ -88,7 +88,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/k12r/k12r/internal/proxy"
+	"github.com/lbernardo/k12r/internal/proxy"
 )
 
 func TestParseRequestInfo(t *testing.T) {
@@ -270,7 +270,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
-	"github.com/k12r/k12r/internal/store"
+	"github.com/lbernardo/k12r/internal/store"
 )
 
 // Start runs PostgreSQL 17 in a container and returns a migrated Store and a
@@ -312,7 +312,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/k12r/k12r/internal/store"
+	"github.com/lbernardo/k12r/internal/store"
 )
 
 func TestJanitorRunsEveryJobEvenWhenOneFails(t *testing.T) {
@@ -343,7 +343,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k12r/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/audit"
 )
 
 type fakeSink struct {
@@ -453,9 +453,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/store"
-	"github.com/k12r/k12r/internal/store/storetest"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/store"
+	"github.com/lbernardo/k12r/internal/store/storetest"
 )
 
 var db *store.Store
@@ -888,7 +888,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k12r/k12r/internal/pki"
+	"github.com/lbernardo/k12r/internal/pki"
 )
 
 func csrFor(t *testing.T, key crypto.Signer, cn string) []byte {
@@ -1091,9 +1091,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/store"
-	"github.com/k12r/k12r/internal/store/storetest"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/store"
+	"github.com/lbernardo/k12r/internal/store/storetest"
 )
 
 const ns = "k12r-system"
@@ -1143,8 +1143,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func TestCredentials(t *testing.T) {
@@ -1201,8 +1201,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/auth/authtest"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth/authtest"
 )
 
 func TestPGSessions(t *testing.T) {
@@ -1331,7 +1331,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"golang.org/x/crypto/bcrypt"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch
@@ -1541,7 +1541,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 // MemorySessions is an in-memory auth.SessionStore.
@@ -1642,8 +1642,8 @@ import (
 	"github.com/google/go-cmp/cmp"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func userWithPerms(perms ...v1alpha1.EffectivePermission) *v1alpha1.User {
@@ -1736,9 +1736,9 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/auth/authtest"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth/authtest"
 )
 
 func withClientCert(r *http.Request, cn string) *http.Request {
@@ -1797,8 +1797,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func TestEnsureInitialAdmin(t *testing.T) {
@@ -1864,7 +1864,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 var (
@@ -1976,7 +1976,7 @@ import (
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 const SessionCookie = "k12r_session"
@@ -2048,7 +2048,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 const (
@@ -2243,13 +2243,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/api"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/auth/authtest"
-	"github.com/k12r/k12r/internal/pki"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/api"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth/authtest"
+	"github.com/lbernardo/k12r/internal/pki"
 )
 
 const ns = "k12r-system"
@@ -2431,9 +2431,9 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func TestMe(t *testing.T) {
@@ -2571,9 +2571,9 @@ import (
 	"github.com/go-logr/logr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/pki"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/pki"
 )
 
 // Config wires the HTTP server.
@@ -2648,7 +2648,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/k12r/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/apitypes"
 )
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -2684,9 +2684,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 type identityHandler func(http.ResponseWriter, *http.Request, *auth.Identity)
@@ -2740,7 +2740,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func (s *Server) secure() bool { return s.cfg.ExternalURL.Scheme == "https" }
@@ -2771,10 +2771,10 @@ import (
 	"slices"
 	"strings"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func orEmpty(s []string) []string {
@@ -2932,9 +2932,9 @@ import (
 
 	"k8s.io/apimachinery/pkg/types"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func loginForm(username, password, next string) *http.Request {
@@ -3136,9 +3136,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 //go:embed templates/*.html
@@ -3499,8 +3499,8 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/auth/oidctest"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth/oidctest"
 )
 
 // authorize runs the IdP's authorize step and returns the code.
@@ -3568,11 +3568,11 @@ import (
 
 	"k8s.io/apimachinery/pkg/types"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/api"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/auth/oidctest"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/api"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth/oidctest"
 )
 
 func newOIDCEnv(t *testing.T, idp *oidctest.Provider, autoProvision bool) (*env, string) {
@@ -3846,9 +3846,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"golang.org/x/oauth2"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 const (
@@ -4058,9 +4058,9 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func newCSR(t *testing.T) string {
@@ -4189,10 +4189,10 @@ import (
 
 	"golang.org/x/oauth2"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 const cliCodeTTL = 2 * time.Minute
@@ -4406,8 +4406,8 @@ import (
 
 	"k8s.io/client-go/rest"
 
-	"github.com/k12r/k12r/internal/agent"
-	"github.com/k12r/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/agent"
+	"github.com/lbernardo/k12r/internal/agentapi"
 )
 
 func noInfo(context.Context) (agentapi.Info, error) { return agentapi.Info{}, nil }
@@ -4547,11 +4547,11 @@ import (
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/auth/authtest"
-	"github.com/k12r/k12r/internal/proxy"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth/authtest"
+	"github.com/lbernardo/k12r/internal/proxy"
 )
 
 var now = time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
@@ -4814,7 +4814,7 @@ import (
 
 	"k8s.io/client-go/rest"
 
-	"github.com/k12r/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/agentapi"
 )
 
 // NewKubeProxy forwards /kube/<path> to the local API server with the agent's
@@ -4918,12 +4918,12 @@ import (
 	"github.com/go-logr/logr"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/agentapi"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/rbac"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/rbac"
 )
 
 const (
@@ -5209,9 +5209,9 @@ import (
 	"golang.org/x/oauth2"
 	"k8s.io/client-go/tools/clientcmd"
 
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/cli"
-	"github.com/k12r/k12r/internal/pki"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/cli"
+	"github.com/lbernardo/k12r/internal/pki"
 )
 
 // fakeManager implements the manager endpoints the CLI uses, for a user
@@ -5578,7 +5578,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/k12r/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/apitypes"
 )
 
 // APIError is an error answered by the manager.
@@ -5727,7 +5727,7 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"github.com/k12r/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/apitypes"
 )
 
 // LoginOptions configures Login.
@@ -5885,7 +5885,7 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 
-	"github.com/k12r/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/apitypes"
 )
 
 const contextPrefix = "k12r-"
@@ -6012,8 +6012,8 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/cli"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/cli"
 )
 
 func cliCommands() []*cobra.Command {
@@ -6302,8 +6302,8 @@ import (
 
 	"github.com/go-logr/logr"
 
-	"github.com/k12r/k12r/internal/api"
-	"github.com/k12r/k12r/internal/pki"
+	"github.com/lbernardo/k12r/internal/api"
+	"github.com/lbernardo/k12r/internal/pki"
 )
 
 func TestHTTPServerServesTLSAndStops(t *testing.T) {
@@ -6447,15 +6447,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 
-	"github.com/k12r/k12r/internal/api"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/controller"
-	"github.com/k12r/k12r/internal/fleet"
-	"github.com/k12r/k12r/internal/pki"
-	"github.com/k12r/k12r/internal/proxy"
-	"github.com/k12r/k12r/internal/store"
-	"github.com/k12r/k12r/internal/tunnel"
+	"github.com/lbernardo/k12r/internal/api"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/controller"
+	"github.com/lbernardo/k12r/internal/fleet"
+	"github.com/lbernardo/k12r/internal/pki"
+	"github.com/lbernardo/k12r/internal/proxy"
+	"github.com/lbernardo/k12r/internal/store"
+	"github.com/lbernardo/k12r/internal/tunnel"
 )
 
 // Options configures the manager's components.
@@ -6889,7 +6889,7 @@ func TestMain(m *testing.M) {
 }
 ```
 
-Imports novos: `path/filepath`, `k8s.io/client-go/rest`, `github.com/k12r/k12r/internal/store`, `github.com/k12r/k12r/internal/store/storetest`. `TestAgentSyncsRBACThroughTunnel` não muda.
+Imports novos: `path/filepath`, `k8s.io/client-go/rest`, `github.com/lbernardo/k12r/internal/store`, `github.com/lbernardo/k12r/internal/store/storetest`. `TestAgentSyncsRBACThroughTunnel` não muda.
 
 Run: `go test ./internal/integration/...` → PASS (o teste da Fase 2 continua verde com os CRDs instalados).
 
@@ -6933,15 +6933,15 @@ import (
 	ctrlconfig "sigs.k8s.io/controller-runtime/pkg/config"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/agent"
-	"github.com/k12r/k12r/internal/agentapi"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/app"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/cli"
-	"github.com/k12r/k12r/internal/controller"
-	"github.com/k12r/k12r/internal/tunnel"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/agent"
+	"github.com/lbernardo/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/app"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/cli"
+	"github.com/lbernardo/k12r/internal/controller"
+	"github.com/lbernardo/k12r/internal/tunnel"
 )
 
 const ns = "k12r-system"

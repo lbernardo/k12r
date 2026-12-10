@@ -1,4 +1,4 @@
-module github.com/k12r/k12r
+module github.com/lbernardo/k12r
 
 go 1.26.0
 

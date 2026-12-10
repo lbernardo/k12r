@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Go: diretiva `go 1.26` no `go.mod`. Esta fase não adiciona dependências; se algum `go get`/`go mod tidy` mudar a linha, rode `grep '^go ' go.mod` e volte para `go 1.26.0`.
-- Módulo `github.com/k12r/k12r`; API group `k12r.io/v1alpha1`; namespace da plataforma `k12r-system`.
+- Módulo `github.com/lbernardo/k12r`; API group `k12r.io/v1alpha1`; namespace da plataforma `k12r-system`.
 - Erros da API REST: `{"code": "...", "message": "...", "details": {}}` (helpers `writeError`/`writeJSON` de `internal/api/respond.go`).
 - Mutações autenticadas por sessão exigem o header `X-CSRF-Token` (já garantido por `s.authenticated`).
 - Endpoints JSON **não autenticados** que criam sessão (`/api/v1/auth/login`, `/api/v1/auth/mfa`) exigem `Content-Type: application/json` e Origin igual à URL externa (ou ausente).
@@ -104,7 +104,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 // rfcSecret is the RFC 6238 SHA-1 test key "12345678901234567890".
@@ -671,7 +671,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 // MemorySessions is an in-memory auth.SessionStore.
@@ -815,7 +815,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func TestLimiter(t *testing.T) {
@@ -1273,11 +1273,11 @@ import (
 
 	"k8s.io/apimachinery/pkg/types"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/api"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/api"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 const password = "correct horse battery"
@@ -1461,10 +1461,10 @@ import (
 	"strings"
 	"time"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 const (
@@ -2000,9 +2000,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func TestAdminAndReaderRoles(t *testing.T) {
@@ -2184,8 +2184,8 @@ package api
 import (
 	"net/http"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 // canRead: admins and viewers read every platform object.
@@ -2232,10 +2232,10 @@ import (
 	"errors"
 	"net/http"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func requireSession(w http.ResponseWriter, id *auth.Identity) bool {
@@ -2522,9 +2522,9 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
 )
 
 type itemList[T any] struct {
@@ -2657,7 +2657,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	"github.com/k12r/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/apitypes"
 )
 
 func TestKubeErrorMapping(t *testing.T) {
@@ -2733,9 +2733,9 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 // +kubebuilder:rbac:groups=k12r.io,resources=users;groups;rolepermissions;clusters,verbs=get;list;watch;create;update;patch;delete
@@ -2969,7 +2969,7 @@ package api
 import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 func groupKind() kind {
@@ -3116,9 +3116,9 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
 )
 
 func (e *env) getUser(name string) v1alpha1.User {
@@ -3220,9 +3220,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
 )
 
 func TestClusterList(t *testing.T) {
@@ -3423,11 +3423,11 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/controller"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/controller"
 )
 
 func (s *Server) handleClusters(w http.ResponseWriter, r *http.Request, id *auth.Identity) {
@@ -3693,8 +3693,8 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/apitypes"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/apitypes"
 )
 
 func TestRolePermissionPreview(t *testing.T) {
@@ -3777,11 +3777,11 @@ package api
 import (
 	"net/http"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/controller"
-	"github.com/k12r/k12r/internal/rbac"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/controller"
+	"github.com/lbernardo/k12r/internal/rbac"
 )
 
 // handlePreview computes, without saving, what a RolePermission would grant:
@@ -3901,7 +3901,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k12r/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/audit"
 )
 
 func TestPGQuerierFiltersAndPages(t *testing.T) {
@@ -4213,9 +4213,9 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/k12r/k12r/internal/api"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/api"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
 )
 
 type fakeAuditLog struct {
@@ -4324,9 +4324,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 // parseAuditFilter reads ?user=&cluster=&type=&verb=&resource=&namespace=
@@ -4541,8 +4541,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/k12r/k12r/internal/api"
-	"github.com/k12r/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/api"
+	"github.com/lbernardo/k12r/internal/apitypes"
 )
 
 func TestSettings(t *testing.T) {
@@ -4577,7 +4577,7 @@ package api
 import (
 	"net/http"
 
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 func (s *Server) handleSettings(w http.ResponseWriter, _ *http.Request, _ *auth.Identity) {
@@ -4599,7 +4599,7 @@ Em `internal/api/server.go`: acrescente ao `Config`
 	Settings apitypes.Settings
 ```
 
-(importe `github.com/k12r/k12r/internal/apitypes`) e, em `routes()`:
+(importe `github.com/lbernardo/k12r/internal/apitypes`) e, em `routes()`:
 
 ```go
 	s.mux.HandleFunc("GET /api/v1/settings", s.admin(s.handleSettings))
@@ -4777,10 +4777,10 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/app"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/app"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 // web is a browser-like API client: a cookie jar and the CSRF header.

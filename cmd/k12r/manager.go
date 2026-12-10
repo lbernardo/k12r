@@ -21,11 +21,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	k12rv1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/app"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/controller"
-	"github.com/k12r/k12r/internal/store"
+	k12rv1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/app"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/controller"
+	"github.com/lbernardo/k12r/internal/store"
 )
 
 type managerOptions struct {

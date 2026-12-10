@@ -3,7 +3,7 @@ package rbac
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 func cluster(name string, labels map[string]string) v1alpha1.Cluster {

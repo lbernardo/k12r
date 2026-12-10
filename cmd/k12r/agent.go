@@ -19,9 +19,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
-	"github.com/k12r/k12r/internal/agent"
-	"github.com/k12r/k12r/internal/agentapi"
-	"github.com/k12r/k12r/internal/tunnel"
+	"github.com/lbernardo/k12r/internal/agent"
+	"github.com/lbernardo/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/tunnel"
 )
 
 type agentOptions struct {

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k12r/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 // rfcSecret is the RFC 6238 SHA-1 test key "12345678901234567890".

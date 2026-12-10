@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Go: diretiva `go 1.26` no `go.mod` (sem linha `toolchain` acima de 1.26); imagem Docker `golang:1.26`.
-- Módulo Go: `github.com/k12r/k12r`.
+- Módulo Go: `github.com/lbernardo/k12r`.
 - API group/versão: `k12r.io/v1alpha1`; todos os CRDs **cluster-scoped**.
 - Namespace da plataforma (Secrets): `k12r-system` (flag `--namespace`, env `POD_NAMESPACE`).
 - Subjects/objetos RBAC gerados usam prefixo `k12r:`; todo objeto gerado tem label `k12r.io/managed=true` e `k12r.io/role-permission=<nome>`.
@@ -70,7 +70,7 @@
 Na raiz `/Users/lbernardo/development/k12r` (já tem `docs/` e `.git`):
 
 ```bash
-kubebuilder init --plugins go/v4 --domain io --repo github.com/k12r/k12r --project-name k12r --owner "The k12r Authors"
+kubebuilder init --plugins go/v4 --domain io --repo github.com/lbernardo/k12r --project-name k12r --owner "The k12r Authors"
 for kind in Cluster User Group RolePermission AccessRequest; do
   kubebuilder create api --group k12r --version v1alpha1 --kind "$kind" --resource --controller=false
 done
@@ -148,7 +148,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	k12rv1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	k12rv1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 type managerOptions struct {
@@ -260,7 +260,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Test: `api/v1alpha1/validation_test.go`
 
 **Interfaces:**
-- Produces (pacote `github.com/k12r/k12r/api/v1alpha1`, importado como `v1alpha1`):
+- Produces (pacote `github.com/lbernardo/k12r/api/v1alpha1`, importado como `v1alpha1`):
   - `Cluster{Spec ClusterSpec; Status ClusterStatus}`, `ClusterSpec{DisplayName, Description string; AgentTokenSecretRef *corev1.LocalObjectReference}`, `ClusterStatus{Phase ClusterPhase; AgentTokenSecretRef *corev1.LocalObjectReference; LastHeartbeat *metav1.Time; KubernetesVersion, AgentVersion string; RBACSync RBACSyncStatus; Conditions []metav1.Condition}`, consts `ClusterPhasePending|Connected|Disconnected`.
   - `User{Spec UserSpec; Status UserStatus}`, `UserSpec{Email, DisplayName string; AuthProvider AuthProvider; Disabled bool; Roles []PlatformRole; RolePermissions []string}`, `UserStatus{Groups, IdPGroups []string; EffectivePermissions []EffectivePermission; LastLogin *metav1.Time; MFAEnabled bool}`, `EffectivePermission{Cluster, RolePermission, Source string; ExpiresAt *metav1.Time}`.
   - `Group{Spec GroupSpec}`, `GroupSpec{DisplayName string; Members, OIDCGroups, RolePermissions []string}`.
@@ -290,7 +290,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 var k8sClient client.Client
@@ -859,7 +859,7 @@ package rbac
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 func cluster(name string, labels map[string]string) v1alpha1.Cluster {
@@ -899,7 +899,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 func TestUserGroups(t *testing.T) {
@@ -945,7 +945,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 func TestMatchClusters(t *testing.T) {
@@ -1005,7 +1005,7 @@ package rbac
 import (
 	"time"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 const (
@@ -1048,7 +1048,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/sets"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 // UserGroups returns the sorted names of groups the user belongs to, either as an
@@ -1085,7 +1085,7 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/util/sets"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 // MatchClusters returns the sorted names of existing clusters selected by the
@@ -1153,7 +1153,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 var now = time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
@@ -1271,7 +1271,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/sets"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 // RequestActive reports whether an AccessRequest currently grants access.
@@ -1382,7 +1382,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 func managedLabels(rp string) map[string]string {
@@ -1474,7 +1474,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 func rbacTypeMeta(kind string) metav1.TypeMeta {
@@ -1598,7 +1598,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
-	"github.com/k12r/k12r/internal/store"
+	"github.com/lbernardo/k12r/internal/store"
 )
 
 func TestOpenRunsMigrations(t *testing.T) {
@@ -1789,7 +1789,7 @@ Expected: PASS.
 - [ ] **Step 7: Ligar o store no manager**
 
 Em `cmd/k12r/manager.go`:
-- adicionar import `"errors"` e `"github.com/k12r/k12r/internal/store"`;
+- adicionar import `"errors"` e `"github.com/lbernardo/k12r/internal/store"`;
 - adicionar campo `databaseURL string` em `managerOptions`;
 - em `newManagerCommand`, após a flag `--namespace`:
 
@@ -1884,7 +1884,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 const testNamespace = "k12r-system"
@@ -1967,7 +1967,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 var _ = Describe("ClusterReconciler", func() {
@@ -2082,7 +2082,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 const clusterLabel = "k12r.io/cluster"
@@ -2170,7 +2170,7 @@ func (r *ClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 - [ ] **Step 5: Ligar no manager**
 
-Em `cmd/k12r/manager.go`: importar `"github.com/k12r/k12r/internal/controller"`; em `ctrl.Options{...}` adicionar `Cache: controller.CacheOptions(o.namespace),`; após criar o manager:
+Em `cmd/k12r/manager.go`: importar `"github.com/lbernardo/k12r/internal/controller"`; em `ctrl.Options{...}` adicionar `Cache: controller.CacheOptions(o.namespace),`; após criar o manager:
 
 ```go
 	if err := controller.Setup(mgr, controller.Options{Namespace: o.namespace}); err != nil {
@@ -2223,7 +2223,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 func getAR(name string) func(Gomega) v1alpha1.AccessRequestStatus {
@@ -2325,7 +2325,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 // AccessRequestReconciler validates new requests and expires approved ones.
@@ -2588,7 +2588,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 )
 
 var _ = Describe("AccessReconciler", func() {
@@ -2698,8 +2698,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/rbac"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/rbac"
 )
 
 // accessKey is the single work-queue key: every change triggers a full recompute.

@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/k12r/k12r/internal/proxy"
+	"github.com/lbernardo/k12r/internal/proxy"
 )
 
 func TestParseRequestInfo(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k12r/k12r/internal/pki"
+	"github.com/lbernardo/k12r/internal/pki"
 )
 
 func csrFor(t *testing.T, key crypto.Signer, cn string) []byte {

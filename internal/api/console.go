@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"net/url"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/agentapi"
-	"github.com/k12r/k12r/internal/auth"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/auth"
 )
 
 // Console serves a signed-in user's read-only requests to a cluster

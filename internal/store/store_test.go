@@ -7,7 +7,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
-	"github.com/k12r/k12r/internal/store"
+	"github.com/lbernardo/k12r/internal/store"
 )
 
 func TestOpenRunsMigrations(t *testing.T) {

@@ -759,8 +759,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/k12r/k12r/internal/api"
-	"github.com/k12r/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/api"
+	"github.com/lbernardo/k12r/internal/apitypes"
 )
 
 func consoleEnv(t *testing.T, ui fstest.MapFS) *env {
@@ -920,7 +920,7 @@ func (s *Server) serveIndex(w http.ResponseWriter, r *http.Request) {
 
 Em `internal/api/server.go`:
 
-1. Importe `"io/fs"` e `webui "github.com/k12r/k12r/web"`.
+1. Importe `"io/fs"` e `webui "github.com/lbernardo/k12r/web"`.
 2. No `Config`, depois de `RequireAdminMFA`, acrescente:
 
 ```go
@@ -1051,12 +1051,12 @@ import (
 
 	"k8s.io/apimachinery/pkg/types"
 
-	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
-	"github.com/k12r/k12r/internal/api"
-	"github.com/k12r/k12r/internal/apitypes"
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/auth"
-	"github.com/k12r/k12r/internal/auth/oidctest"
+	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/api"
+	"github.com/lbernardo/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/auth/oidctest"
 )
 
 func newOIDCEnv(t *testing.T, idp *oidctest.Provider, autoProvision bool) (*env, string) {
@@ -1221,7 +1221,7 @@ Em `internal/integration/access_test.go`, substitua o corpo da goroutine de `ope
 		}()
 ```
 
-Acrescente os imports que faltarem (`bytes`, `encoding/json`, `github.com/k12r/k12r/internal/apitypes`). Atualize o comentário de `login` para "signs in like the web console would, and runs the CLI flow".
+Acrescente os imports que faltarem (`bytes`, `encoding/json`, `github.com/lbernardo/k12r/internal/apitypes`). Atualize o comentário de `login` para "signs in like the web console would, and runs the CLI flow".
 
 - [ ] **Step 8: Run the Go tests**
 

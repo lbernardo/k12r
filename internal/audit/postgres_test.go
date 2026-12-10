@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k12r/k12r/internal/audit"
-	"github.com/k12r/k12r/internal/store"
-	"github.com/k12r/k12r/internal/store/storetest"
+	"github.com/lbernardo/k12r/internal/audit"
+	"github.com/lbernardo/k12r/internal/store"
+	"github.com/lbernardo/k12r/internal/store/storetest"
 )
 
 var db *store.Store

@@ -14,7 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/k12r/k12r/internal/agentapi"
+	"github.com/lbernardo/k12r/internal/agentapi"
 )
 
 func clientFor(srv *httptest.Server) *http.Client {

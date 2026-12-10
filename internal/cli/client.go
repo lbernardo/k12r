@@ -14,7 +14,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/k12r/k12r/internal/apitypes"
+	"github.com/lbernardo/k12r/internal/apitypes"
 )
 
 // APIError is an error answered by the manager.
