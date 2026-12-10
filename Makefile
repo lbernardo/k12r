@@ -260,6 +260,7 @@ helm-sync: manifests ## Copy the generated CRDs into the manager chart.
 .PHONY: helm-lint
 helm-lint: ## Lint both charts.
 	$(HELM) lint deploy/helm/k12r-manager --set database.url=postgres://u:p@db/k12r
+	$(HELM) lint deploy/helm/k12r-agent --set cluster=dev --set managerAddress=k12r.example.com:7443 --set token=tkn --set caCert=PEM
 
 .PHONY: helm-test
 helm-test: ## Render the charts and check the result.

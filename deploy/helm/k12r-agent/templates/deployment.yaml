@@ -1,0 +1,77 @@
+{{- $fullname := include "k12r-agent.fullname" . -}}
+{{- $secret := include "k12r-agent.secretName" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "k12r-agent.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "k12r-agent.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "k12r-agent.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $fullname }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: agent
+        image: {{ include "k12r-agent.image" . | quote }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: ["/k12r"]
+        args:
+        - agent
+        {{- if .Values.serverName }}
+        - --server-name={{ .Values.serverName }}
+        {{- end }}
+        env:
+        - name: K12R_CLUSTER
+          valueFrom:
+            secretKeyRef: {name: {{ $secret }}, key: cluster}
+        - name: K12R_MANAGER_ADDRESS
+          valueFrom:
+            secretKeyRef: {name: {{ $secret }}, key: manager-address}
+        - name: K12R_AGENT_TOKEN
+          valueFrom:
+            secretKeyRef: {name: {{ $secret }}, key: token}
+        volumeMounts:
+        - name: ca
+          mountPath: /etc/k12r
+          readOnly: true
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+      volumes:
+      - name: ca
+        secret:
+          secretName: {{ $secret }}
+          items:
+          - key: ca.crt
+            path: ca.crt
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

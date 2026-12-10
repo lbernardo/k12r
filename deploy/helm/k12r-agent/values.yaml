@@ -1,0 +1,19 @@
+image:
+  repository: k12r
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+cluster: ""            # the k12r Cluster name this agent serves
+managerAddress: ""     # host:port of the tunnel, as shown on the cluster's Agent tab
+token: ""              # agent token (stored in a Secret)
+caCert: ""             # PEM of the k12r CA (`/ca.crt` of the manager, or the cluster's Agent tab)
+existingSecret: ""     # a Secret with keys cluster, manager-address, token and ca.crt; wins over the four above
+serverName: ""         # override the manager's TLS server name
+
+resources:
+  requests: {cpu: 10m, memory: 32Mi}
+  limits: {memory: 128Mi}
+nodeSelector: {}
+tolerations: []
+affinity: {}

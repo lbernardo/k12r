@@ -425,3 +425,123 @@ func TestManagerCRDsMatchTheGeneratedOnes(t *testing.T) {
 		}
 	}
 }
+
+const (
+	agentChart = "k12r-agent"
+	agentName  = "rel-k12r-agent"
+)
+
+var agentSets = []string{"cluster=dev", "managerAddress=k12r.example.com:7443", "token=tkn", "caCert=PEM"}
+
+func TestAgentDefaults(t *testing.T) {
+	docs := render(t, agentChart, agentSets...)
+	sec := find(docs, kindSecret, agentName)
+	if sec == nil {
+		t.Fatal("agent Secret not rendered")
+	}
+	for k, v := range map[string]string{
+		"cluster": "dev", "manager-address": "k12r.example.com:7443", "token": "tkn", "ca.crt": "PEM",
+	} {
+		sd := get(t, sec, "stringData").(map[string]any)
+		if got, _ := sd[k].(string); strings.TrimSpace(got) != v {
+			t.Errorf("stringData.%s = %v, want %s", k, got, v)
+		}
+	}
+	dep := find(docs, kindDeployment, agentName)
+	if dep == nil {
+		t.Fatal("no Deployment rendered")
+	}
+	for env, key := range map[string]string{
+		"K12R_CLUSTER": "cluster", "K12R_MANAGER_ADDRESS": "manager-address", "K12R_AGENT_TOKEN": "token",
+	} {
+		n, k := secretRef(t, dep, env)
+		if n != agentName || k != key {
+			t.Errorf("%s -> %s/%s", env, n, k)
+		}
+	}
+	if !reflect.DeepEqual(get(t, dep, "spec.template.spec.containers.0.command"), []any{"/k12r"}) {
+		t.Errorf("command = %v", get(t, dep, "spec.template.spec.containers.0.command"))
+	}
+	if !reflect.DeepEqual(args(t, dep), []string{"agent"}) {
+		t.Errorf("args = %v", args(t, dep))
+	}
+	if get(t, dep, "spec.template.spec.volumes.0.secret.secretName") != agentName {
+		t.Errorf("volumes = %v", get(t, dep, "spec.template.spec.volumes"))
+	}
+	if get(t, dep, "spec.template.spec.containers.0.volumeMounts.0.mountPath") != "/etc/k12r" {
+		t.Errorf("mounts = %v", get(t, dep, "spec.template.spec.containers.0.volumeMounts"))
+	}
+	if get(t, dep, "spec.template.spec.volumes.0.secret.items.0.path") != "ca.crt" {
+		t.Error("ca.crt is not projected as ca.crt")
+	}
+	if get(t, dep, "spec.template.spec.securityContext.runAsNonRoot") != true {
+		t.Error("pod is not runAsNonRoot")
+	}
+	if get(t, dep, "spec.template.spec.containers.0.securityContext.readOnlyRootFilesystem") != true {
+		t.Error("root filesystem is writable")
+	}
+	if get(t, dep, "spec.template.spec.serviceAccountName") != agentName || find(docs, "ServiceAccount", agentName) == nil {
+		t.Error("ServiceAccount missing or not used")
+	}
+	cr := find(docs, kindClusterRol, agentName)
+	if cr == nil {
+		t.Fatal("no ClusterRole")
+	}
+	if want := rulesFromFile(t, "../../config/agent/rbac.yaml"); !reflect.DeepEqual(rulesOf(t, cr), want) {
+		t.Errorf("rules = %v, want %v", rulesOf(t, cr), want)
+	}
+	crb := find(docs, "ClusterRoleBinding", agentName)
+	if crb == nil {
+		t.Fatal("no ClusterRoleBinding")
+	}
+	if get(t, crb, "roleRef.name") != agentName || get(t, crb, "subjects.0.name") != agentName ||
+		get(t, crb, "subjects.0.namespace") != "k12r-system" {
+		t.Errorf("binding = %v", crb)
+	}
+}
+
+func TestAgentExistingSecret(t *testing.T) {
+	docs := render(t, agentChart, "existingSecret=mine")
+	if find(docs, kindSecret, "") != nil {
+		t.Error("no Secret should be rendered")
+	}
+	dep := find(docs, kindDeployment, "")
+	if n, _ := secretRef(t, dep, "K12R_CLUSTER"); n != "mine" {
+		t.Errorf("env secret = %s", n)
+	}
+	if get(t, dep, "spec.template.spec.volumes.0.secret.secretName") != "mine" {
+		t.Error("CA volume does not use the existing Secret")
+	}
+}
+
+func TestAgentRequiresItsSettings(t *testing.T) {
+	if _, err := exec.LookPath("helm"); err != nil {
+		t.Skip("helm is not installed")
+	}
+	cases := []struct {
+		want string
+		sets []string
+	}{
+		{"cluster", nil},
+		{"managerAddress", []string{"cluster=dev"}},
+		{"token", []string{"cluster=dev", "managerAddress=h:7443", "caCert=PEM"}},
+		{"caCert", []string{"cluster=dev", "managerAddress=h:7443", "token=t"}},
+	}
+	for _, c := range cases {
+		args := []string{"template", "rel", "./" + agentChart, "-n", "k12r-system"}
+		for _, s := range c.sets {
+			args = append(args, "--set", s)
+		}
+		out, err := exec.Command("helm", args...).CombinedOutput()
+		if err == nil || !strings.Contains(string(out), c.want) {
+			t.Errorf("%s: err=%v out=%s", c.want, err, out)
+		}
+	}
+}
+
+func TestAgentServerName(t *testing.T) {
+	docs := render(t, agentChart, append([]string{"serverName=k12r.internal"}, agentSets...)...)
+	if a := args(t, find(docs, kindDeployment, "")); !hasArg(a, "--server-name=k12r.internal") {
+		t.Errorf("args = %v", a)
+	}
+}

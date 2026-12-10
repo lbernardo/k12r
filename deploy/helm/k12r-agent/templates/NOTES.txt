@@ -1,0 +1,7 @@
+k12r agent installed in namespace {{ .Release.Namespace }}.
+
+Check that it connected to the manager:
+
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "k12r-agent.fullname" . }}
+
+The cluster should show as connected in the k12r console.
