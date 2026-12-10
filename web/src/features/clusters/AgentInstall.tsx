@@ -49,7 +49,7 @@ export function AgentInstall({ cluster }: { cluster: string }) {
         </li>
         <li>
           <p className="mb-2">
-            With kubectl pointing at the cluster, run this from a checkout of the k12r repository, in the folder with{' '}
+            With kubectl pointing at the cluster, run this with Helm from a checkout of the k12r repository (the chart path is relative to it until the charts are published), in the folder with{' '}
             <code className="font-mono">k12r-ca.crt</code>:
           </p>
           <CodeBlock copy={commands}>{commands}</CodeBlock>

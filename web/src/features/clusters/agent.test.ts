@@ -5,18 +5,16 @@ test('shellQuote leaves safe values alone and quotes the rest', () => {
   expect(shellQuote("it's")).toBe(`'it'\\''s'`)
 })
 
-test('agentCommands creates the secret idempotently and applies the manifests', () => {
+test('agentCommands installs the agent chart', () => {
   const out = agentCommands({ cluster: 'dev', token: 'tok en', tunnelAddress: 'k12r.example.com:7443', caCert: 'PEM' })
   expect(out).toBe(
     [
-      'kubectl create namespace k12r-system --dry-run=client -o yaml | kubectl apply -f -',
-      'kubectl -n k12r-system create secret generic k12r-agent \\',
-      '  --from-literal=cluster=dev \\',
-      '  --from-literal=manager-address=k12r.example.com:7443 \\',
-      "  --from-literal=token='tok en' \\",
-      '  --from-file=ca.crt=k12r-ca.crt \\',
-      '  --dry-run=client -o yaml | kubectl apply -f -',
-      'kubectl apply -k config/agent',
+      'helm upgrade --install k12r-agent ./deploy/helm/k12r-agent \\',
+      '  --namespace k12r-system --create-namespace \\',
+      '  --set cluster=dev \\',
+      '  --set managerAddress=k12r.example.com:7443 \\',
+      "  --set token='tok en' \\",
+      '  --set-file caCert=k12r-ca.crt',
     ].join('\n'),
   )
 })

@@ -7,8 +7,73 @@ agentes com túnel reverso e interface web.
 
 Design: [docs/superpowers/specs/2026-12-08-k12r-design.md](docs/superpowers/specs/2026-12-08-k12r-design.md).
 
-> Estado atual: **Fase 4 — API de gestão e console web** (sobre CRDs, controllers, agente/túnel,
-> proxy, CLI e audit das fases anteriores).
+> Estado atual: **Fase 7 — instalação com Helm** (charts `k12r-manager` e `k12r-agent`, sobre CRDs,
+> controllers, agente/túnel, proxy, CLI, audit e console web das fases anteriores).
+
+## Instalação com Helm
+
+Dois charts em `deploy/helm/`: `k12r-manager` (cluster manager) e `k12r-agent` (um por cluster de destino).
+Os charts ainda não são publicados: use-os a partir de um checkout do repositório. A imagem padrão é
+`k12r` (ajuste com `image.repository` e `image.tag`; o agente usa a mesma imagem).
+
+### Manager
+
+Teste rápido, com o PostgreSQL embutido (instância única, sem replicação nem backup):
+
+```bash
+helm upgrade --install k12r ./deploy/helm/k12r-manager \
+  --namespace k12r-system --create-namespace \
+  --set externalUrl=https://k12r.example.com \
+  --set postgresql.enabled=true
+```
+
+Produção: use um banco gerenciado e um Secret existente com o DSN na chave `url`:
+
+```bash
+kubectl -n k12r-system create secret generic k12r-database \
+  --from-literal=url='postgres://k12r:senha@db.example.com:5432/k12r?sslmode=require'
+helm upgrade --install k12r ./deploy/helm/k12r-manager \
+  --namespace k12r-system --create-namespace \
+  --set externalUrl=https://k12r.example.com \
+  --set database.existingSecret=k12r-database
+```
+
+Senha inicial do usuário `admin`:
+
+```bash
+kubectl -n k12r-system get secret k12r-initial-admin -o jsonpath='{.data.password}' | base64 -d; echo
+```
+
+O Service expõe o HTTPS (8443) e o túnel dos agentes (7443). Para alcançá-los de fora, use
+`--set service.type=LoadBalancer` (ou `NodePort`, com `service.httpsNodePort` e `service.tunnelNodePort`) e
+informe o endereço do túnel com `--set tunnelExternalAddress=k12r.example.com:7443`. Para um certificado
+próprio use `tls.existingSecret` (Secret `kubernetes.io/tls`). O chart não cria Ingress.
+
+### Agente
+
+Em cada cluster de destino, com o kubectl apontando para ele, salve a CA do k12r como `k12r-ca.crt`
+(aba Agent do cluster no console) e rode, a partir de um checkout do repositório:
+
+```bash
+helm upgrade --install k12r-agent ./deploy/helm/k12r-agent \
+  --namespace k12r-system --create-namespace \
+  --set cluster=<cluster> \
+  --set managerAddress=<tunnelAddress> \
+  --set token=<token> \
+  --set-file caCert=k12r-ca.crt
+```
+
+O console mostra este comando já preenchido. Com `existingSecret` o agente lê um Secret seu
+(chaves `cluster`, `manager-address`, `token` e `ca.crt`).
+
+### Atualização
+
+O Helm não atualiza o diretório `crds/`. Em cada atualização do manager, aplique os CRDs antes:
+
+```bash
+kubectl apply -f deploy/helm/k12r-manager/crds
+helm upgrade k12r ./deploy/helm/k12r-manager --namespace k12r-system --reuse-values
+```
 
 ## Desenvolvimento
 
@@ -51,8 +116,9 @@ KUBECONFIG=/tmp/target.kubeconfig go run ./cmd/k12r agent \
   --manager-address localhost:7443 --cluster dev-br --ca-file /tmp/k12r-ca.crt
 ```
 
-Dentro do cluster: crie o Secret `k12r-agent` (chaves `cluster`, `manager-address`, `token`, `ca.crt`)
-em `k12r-system` e aplique `kubectl apply -k config/agent`. O agente precisa de `escalate`/`bind`
+Dentro do cluster: instale o chart do agente (veja "Instalação com Helm") ou, em desenvolvimento, crie o
+Secret `k12r-agent` (chaves `cluster`, `manager-address`, `token`, `ca.crt`) em `k12r-system` e aplique
+`kubectl apply -k config/agent`. O agente precisa de `escalate`/`bind`
 em objetos RBAC, mas só cria, altera ou remove objetos com a label `k12r.io/managed=true`.
 
 ### Acesso de usuários (login, kubectl e audit)

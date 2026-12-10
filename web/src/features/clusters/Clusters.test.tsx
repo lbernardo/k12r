@@ -68,5 +68,5 @@ test('shows who has access and reveals the agent command on request', async () =
   await user.click(screen.getByRole('tab', { name: 'Agent' }))
   expect(calls.some((c) => c.path.endsWith('/agent'))).toBe(false)
   await user.click(screen.getByRole('button', { name: 'Show install command' }))
-  expect(await screen.findByText(/--from-literal=token=s3cr3t/)).toBeInTheDocument()
+  expect(await screen.findByText(/--set token=s3cr3t/)).toBeInTheDocument()
 })
