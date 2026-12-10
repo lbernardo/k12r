@@ -7,6 +7,7 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { ClusterDetailPage } from '@/features/clusters/ClusterDetailPage'
 import { ClusterFormPage } from '@/features/clusters/ClusterFormPage'
 import { ClustersPage } from '@/features/clusters/ClustersPage'
+import { LogsPage } from '@/features/resources/LogsPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { GroupDetailPage } from '@/features/groups/GroupDetailPage'
 import { GroupFormPage } from '@/features/groups/GroupFormPage'
@@ -29,6 +30,7 @@ export const appRoutes: RouteObject[] = [
   { path: 'clusters', element: <ClustersPage /> },
   { path: 'clusters/new', element: <RequireRole role="admin"><ClusterFormPage /></RequireRole> },
   { path: 'clusters/:name', element: <ClusterDetailPage /> },
+  { path: 'clusters/:name/logs/:ns/:pod', element: <LogsPage /> },
   { path: 'clusters/:name/edit', element: <RequireRole role="admin"><ClusterFormPage /></RequireRole> },
   { path: 'access', element: <AccessRequestsPage /> },
   { path: 'access/new', element: <RequestAccessPage /> },

@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { enc } from '@/lib/api'
 import type { KindDef } from '@/lib/kinds'
 import type { KubeObject } from '@/lib/kube'
@@ -21,13 +22,13 @@ export function ObjectDrawer({ cluster, kind, object, onClose }: {
           <div className="flex items-center gap-2">
             {kind.id === 'pods' && ns && (
               <>
-                <a href={`/clusters/${enc(cluster)}/logs/${enc(ns)}/${enc(object.metadata.name)}`} className={buttonClass('secondary', 'sm')}>
+                <Link to={`/clusters/${enc(cluster)}/logs/${enc(ns)}/${enc(object.metadata.name)}`} className={buttonClass('secondary', 'sm')}>
                   Logs
-                </a>
+                </Link>
                 <a
                   href={`/clusters/${enc(cluster)}/terminal/${enc(ns)}/${enc(object.metadata.name)}`}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener"
                   className={buttonClass('secondary', 'sm')}
                 >
                   Terminal
