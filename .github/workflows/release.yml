@@ -1,0 +1,73 @@
+name: Release
+
+# Publishes the container image to Docker Hub when a version tag is pushed
+# (for example v0.1.0). The repository needs two secrets:
+#   DOCKERHUB_USERNAME  the Docker Hub user or organization that owns the image
+#   DOCKERHUB_TOKEN     an access token with Read & Write scope for that account
+# The image is published as <DOCKERHUB_USERNAME>/k12r.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions: {}
+
+jobs:
+  image:
+    name: Build and push the image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Clone the code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      # The charts default to image.tag = appVersion, so a release whose tag
+      # differs from it would ship charts that point at an image that does not exist.
+      - name: Check the tag matches the chart appVersion
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          for chart in deploy/helm/k12r-manager deploy/helm/k12r-agent; do
+            app=$(sed -n 's/^appVersion: "\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$chart/Chart.yaml")
+            if [ "v$app" != "$TAG" ]; then
+              echo "::error::tag $TAG does not match appVersion v$app in $chart/Chart.yaml"
+              exit 1
+            fi
+          done
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Compute the image tags
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        with:
+          images: ${{ secrets.DOCKERHUB_USERNAME }}/k12r
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
