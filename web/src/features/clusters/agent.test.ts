@@ -9,7 +9,7 @@ test('agentCommands installs the agent chart', () => {
   const out = agentCommands({ cluster: 'dev', token: 'tok en', tunnelAddress: 'k12r.example.com:7443', caCert: 'PEM' })
   expect(out).toBe(
     [
-      'helm upgrade --install k12r-agent ./deploy/helm/k12r-agent \\',
+      'helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.1.0 \\',
       '  --namespace k12r-system --create-namespace \\',
       '  --set cluster=dev \\',
       '  --set managerAddress=k12r.example.com:7443 \\',

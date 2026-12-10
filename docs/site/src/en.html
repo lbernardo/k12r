@@ -50,16 +50,12 @@
   <div class="callout warn"><span class="label">Trial only</span><p>This uses the bundled single-instance PostgreSQL and a locally built image. For production, read <a href="#install">Install the manager</a>.</p></div>
 
   <ol class="steps">
-    <li><strong>Get the code and build the image</strong>
-      <p>The charts and the image are not published yet, so you build from a checkout. The agent uses the same image.</p>
-<pre data-lang="bash"><code>git clone &lt;your-k12r-repository&gt; k12r &amp;&amp; cd k12r
-docker build -t k12r:dev .
-kind create cluster --name hub
-kind load docker-image k12r:dev --name hub</code></pre></li>
+    <li><strong>Create a cluster</strong>
+      <p>Any cluster works. The image (<code>lbernardo12/k12r</code>) and the charts are published on Docker Hub, so nothing needs to be built.</p>
+<pre data-lang="bash"><code>kind create cluster --name hub</code></pre></li>
     <li><strong>Install the manager</strong>
-<pre data-lang="bash"><code>helm upgrade --install k12r ./deploy/helm/k12r-manager \
+<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
   --namespace k12r-system --create-namespace \
-  --set image.repository=k12r --set image.tag=dev --set image.pullPolicy=Never \
   --set externalUrl=https://localhost:8443 \
   --set postgresql.enabled=true
 kubectl -n k12r-system port-forward svc/k12r 8443:8443 7443:7443</code></pre></li>
@@ -91,10 +87,10 @@ kubectl delete pod web -n default   <span class="tk-c"># forbidden</span></code>
     <li>A DNS name and TLS for the console (<code>externalUrl</code> must be <code>https</code>).</li>
     <li>Network reach from every target cluster to the manager's tunnel port (7443 by default). Agents always dial out; the manager never needs to reach targets.</li>
   </ul>
-  <div class="callout"><span class="label">Charts and image</span><p>They are not published yet. Use the charts from a checkout (<code>deploy/helm/k12r-manager</code> and <code>deploy/helm/k12r-agent</code>) and build the image with <code>docker build -t k12r:&lt;tag&gt; .</code>. Set <code>image.repository</code>, <code>image.tag</code> and <code>image.pullPolicy</code> to match.</p></div>
+  <div class="callout"><span class="label">Charts and image</span><p>They are on Docker Hub: the image is <code>lbernardo12/k12r</code> and the charts are <code>oci://registry-1.docker.io/lbernardo12/k12r-manager</code> and <code>.../k12r-agent</code>. To run your own build, use <code>docker build -t k12r:&lt;tag&gt; .</code>, install the charts from a checkout (<code>./deploy/helm/k12r-manager</code>, <code>./deploy/helm/k12r-agent</code>) and set <code>image.repository</code>, <code>image.tag</code> and <code>image.pullPolicy</code> to match.</p></div>
 
   <h3 data-id="install-trial">Trial: bundled PostgreSQL</h3>
-<pre data-lang="bash"><code>helm upgrade --install k12r ./deploy/helm/k12r-manager \
+<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set postgresql.enabled=true</code></pre>
@@ -106,7 +102,7 @@ kubectl delete pod web -n default   <span class="tk-c"># forbidden</span></code>
 kubectl -n k12r-system create secret generic k12r-database \
   --from-literal=url='postgres://k12r:PASSWORD@db.example.com:5432/k12r?sslmode=require'
 
-helm upgrade --install k12r ./deploy/helm/k12r-manager \
+helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
   --namespace k12r-system \
   --set externalUrl=https://k12r.example.com \
   --set database.existingSecret=k12r-database</code></pre>
@@ -129,9 +125,9 @@ helm upgrade --install k12r ./deploy/helm/k12r-manager \
 
   <h3 data-id="install-upgrade">Upgrading</h3>
   <p>Helm does not upgrade the <code>crds/</code> directory, so apply the CRDs first:</p>
-<pre data-lang="bash"><code>kubectl apply -f deploy/helm/k12r-manager/crds
-helm upgrade k12r ./deploy/helm/k12r-manager --namespace k12r-system --reuse-values</code></pre>
-  <p>Upgrade agents with <code>helm upgrade k12r-agent ./deploy/helm/k12r-agent --namespace k12r-system --reuse-values</code>.</p>
+<pre data-lang="bash"><code>helm show crds oci://registry-1.docker.io/lbernardo12/k12r-manager --version &lt;new-version&gt; | kubectl apply -f -
+helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version &lt;new-version&gt; --namespace k12r-system --reuse-values</code></pre>
+  <p>Upgrade agents with <code>helm upgrade k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version &lt;new-version&gt; --namespace k12r-system --reuse-values</code>.</p>
 </section>
 
 <section class="chapter" data-id="clusters" data-title="Connect clusters" data-group="Set up">
@@ -152,7 +148,7 @@ spec:
 
   <h3 data-id="clusters-agent">Install the agent</h3>
   <p>The cluster's <em>Agent</em> tab in the console shows this command already filled in. Run it with <code>kubectl</code> pointing at the <strong>target</strong> cluster:</p>
-<pre data-lang="bash"><code>helm upgrade --install k12r-agent ./deploy/helm/k12r-agent \
+<pre data-lang="bash"><code>helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.1.0 \
   --namespace k12r-system --create-namespace \
   --set cluster=prod-us \
   --set managerAddress=k12r.example.com:7443 \
@@ -163,7 +159,7 @@ spec:
 
   <h3 data-id="clusters-same">Manager and agent in the same cluster</h3>
   <p>To let people reach the hub itself through k12r, install an agent on it too. The agent talks to the manager inside the cluster using the Service DNS name (<code>RELEASE.NAMESPACE.svc</code>, here <code>k12r.k12r-system.svc</code>), which must be in <code>tunnelHostnames</code> so the tunnel certificate is valid for it.</p>
-<pre data-lang="bash"><code>helm upgrade --install k12r ./deploy/helm/k12r-manager \
+<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set postgresql.enabled=true \
@@ -181,7 +177,7 @@ EOF
 TOKEN=$(kubectl -n k12r-system get secret hub-agent-token -o jsonpath='{.data.token}' | base64 -d)
 curl -sk https://k12r.example.com/ca.crt -o k12r-ca.crt   # use --cacert if the certificate is trusted
 
-helm upgrade --install k12r-agent ./deploy/helm/k12r-agent \
+helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.1.0 \
   --namespace k12r-system \
   --set cluster=hub \
   --set managerAddress=k12r.k12r-system.svc:7443 \
@@ -282,8 +278,8 @@ spec:
   <p class="lede">Sign in once, pick a cluster, and keep using plain <code>kubectl</code>.</p>
 
   <h3 data-id="cli-install">Install</h3>
-  <p>There are no published releases yet. Build it from a checkout:</p>
-<pre data-lang="bash"><code>go install ./cmd/k12r        # or: go build -o k12r ./cmd/k12r</code></pre>
+  <p>With Go installed:</p>
+<pre data-lang="bash"><code>go install github.com/lbernardo/k12r/cmd/k12r@latest   # or, in a checkout: go build -o k12r ./cmd/k12r</code></pre>
 
   <h3 data-id="cli-use">Everyday commands</h3>
 <pre data-lang="bash"><code>k12r init --server https://k12r.example.com --ca-file k12r-ca.crt   # once: save the server and its CA
@@ -353,7 +349,7 @@ k12r logout</code></pre>
   <h2>Single sign-on</h2>
   <p class="lede">Sign in with OpenID Connect (authorization code with PKCE).</p>
 <pre data-lang="bash"><code>kubectl -n k12r-system create secret generic k12r-oidc --from-literal=client-secret=SECRET
-helm upgrade k12r ./deploy/helm/k12r-manager --namespace k12r-system --reuse-values \
+helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version &lt;new-version&gt; --namespace k12r-system --reuse-values \
   --set oidc.issuerUrl=https://idp.example.com \
   --set oidc.clientId=k12r \
   --set oidc.clientSecretExistingSecret=k12r-oidc \
