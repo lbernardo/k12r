@@ -1,38 +1,43 @@
 # k12r
 
-Plataforma open source para gerenciar o acesso de usuários a clusters Kubernetes —
-uma alternativa ao Teleport focada em Kubernetes. Roda como operator num *cluster manager*
-(CRDs `Cluster`, `User`, `Group`, `RolePermission` e `AccessRequest`), com proxy,
-agentes com túnel reverso e interface web.
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-Design: [docs/superpowers/specs/2026-12-08-k12r-design.md](docs/superpowers/specs/2026-12-08-k12r-design.md).
+<p align="center"><img src="docs/site/assets/brand/logo.svg" alt="k12r" width="240"></p>
 
-> Estado atual: **Fases 1 a 7 completas** (CRDs, controllers, agente/túnel, proxy, CLI, audit, console web,
-> charts Helm e teste end-to-end em kind).
+An open-source platform to manage user access to Kubernetes clusters: a Teleport alternative focused on
+Kubernetes. It runs as an operator in a *manager cluster* (CRDs `Cluster`, `User`, `Group`,
+`RolePermission` and `AccessRequest`), with a proxy, reverse-tunnel agents and a web console.
 
-Documentação completa (inglês e português, com troca de idioma na página): abra [docs/site/index.html](docs/site/index.html)
-no navegador. Para editar, altere `docs/site/src/*.html` e rode `node docs/site/build.mjs`.
+Design: [docs/superpowers/specs/2026-12-08-k12r-design.md](docs/superpowers/specs/2026-12-08-k12r-design.md) (Portuguese).
 
-## Arquitetura
+> Current state: **phases 1 to 7 complete** (CRDs, controllers, agent/tunnel, proxy, CLI, audit, web console,
+> Helm charts and an end-to-end test on kind).
 
-O manager roda num cluster (o *hub*) como operator, com PostgreSQL, e serve o console, a API e o proxy do
-`kubectl`. Cada cluster de destino roda um agente que abre um túnel reverso até o manager; as requisições dos
-usuários chegam ao apiserver de destino por esse túnel, com *impersonation*, e o RBAC é avaliado no destino.
+Full documentation, in English and Portuguese with an in-page language switch: open
+[docs/site/index.html](docs/site/index.html) in a browser. To edit it, change `docs/site/src/*.html` and run
+`node docs/site/build.mjs`.
 
-Guias: [instalação](docs/instalacao.md), [operação](docs/operacao.md) e [segurança](docs/seguranca.md).
-Charts: [`k12r-manager`](deploy/helm/k12r-manager) e [`k12r-agent`](deploy/helm/k12r-agent).
+## Architecture
 
-## Instalação com Helm
+The manager runs in one cluster (the *hub*) as an operator, with PostgreSQL, and serves the console, the API and
+the `kubectl` proxy. Each target cluster runs an agent that opens a reverse tunnel to the manager; user requests
+reach the target API server through that tunnel, with impersonation, and RBAC is evaluated at the target.
 
-Dois charts em `deploy/helm/`: `k12r-manager` (cluster manager) e `k12r-agent` (um por cluster de destino).
-Imagem e charts estão no Docker Hub: imagem `lbernardo12/k12r` e charts
-`oci://registry-1.docker.io/lbernardo12/k12r-manager` e `.../k12r-agent` (o agente usa a mesma imagem).
-Para usar um build seu, troque o chart por `./deploy/helm/k12r-manager` (ou `k12r-agent`) e ajuste
-`image.repository` e `image.tag`.
+Guides (in Portuguese; the documentation site above has them in English): [installation](docs/instalacao.md),
+[operations](docs/operacao.md) and [security](docs/seguranca.md).
+Charts: [`k12r-manager`](deploy/helm/k12r-manager) and [`k12r-agent`](deploy/helm/k12r-agent).
+
+## Installing with Helm
+
+Two charts live in `deploy/helm/`: `k12r-manager` (the manager cluster) and `k12r-agent` (one per target cluster).
+The image and the charts are on Docker Hub: image `lbernardo12/k12r`, charts
+`oci://registry-1.docker.io/lbernardo12/k12r-manager` and `.../k12r-agent` (the agent uses the same image).
+To run your own build, use `./deploy/helm/k12r-manager` (or `k12r-agent`) instead of the chart reference and
+set `image.repository` and `image.tag`.
 
 ### Manager
 
-Teste rápido, com o PostgreSQL embutido (instância única, sem replicação nem backup):
+Quick trial, with the bundled PostgreSQL (a single instance, no replication or backups):
 
 ```bash
 helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
@@ -41,32 +46,32 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
   --set postgresql.enabled=true
 ```
 
-Produção: use um banco gerenciado e um Secret existente com o DSN na chave `url`:
+Production: use a managed database and an existing Secret with the DSN under the key `url`:
 
 ```bash
 kubectl -n k12r-system create secret generic k12r-database \
-  --from-literal=url='postgres://k12r:senha@db.example.com:5432/k12r?sslmode=require'
+  --from-literal=url='postgres://k12r:password@db.example.com:5432/k12r?sslmode=require'
 helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set database.existingSecret=k12r-database
 ```
 
-Senha inicial do usuário `admin`:
+Initial password of the `admin` user:
 
 ```bash
 kubectl -n k12r-system get secret k12r-initial-admin -o jsonpath='{.data.password}' | base64 -d; echo
 ```
 
-O Service expõe o HTTPS (8443) e o túnel dos agentes (7443). Para alcançá-los de fora, use
-`--set service.type=LoadBalancer` (ou `NodePort`, com `service.httpsNodePort` e `service.tunnelNodePort`) e
-informe o endereço do túnel com `--set tunnelExternalAddress=k12r.example.com:7443`. Para um certificado
-próprio use `tls.existingSecret` (Secret `kubernetes.io/tls`). O chart não cria Ingress.
+The Service exposes HTTPS (8443) and the agent tunnel (7443). To reach them from outside, use
+`--set service.type=LoadBalancer` (or `NodePort`, with `service.httpsNodePort` and `service.tunnelNodePort`) and
+set the tunnel address with `--set tunnelExternalAddress=k12r.example.com:7443`. For your own certificate use
+`tls.existingSecret` (a `kubernetes.io/tls` Secret). The chart does not create an Ingress.
 
-### Agente
+### Agent
 
-Em cada cluster de destino, com o kubectl apontando para ele, salve a CA do k12r como `k12r-ca.crt`
-(aba Agent do cluster no console) e rode, a partir de um checkout do repositório:
+In each target cluster, with kubectl pointing at it, save the k12r CA as `k12r-ca.crt` (the cluster's Agent tab
+in the console) and run:
 
 ```bash
 helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.1.0 \
@@ -77,31 +82,31 @@ helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-ag
   --set-file caCert=k12r-ca.crt
 ```
 
-O console mostra este comando já preenchido. Com `existingSecret` o agente lê um Secret seu
-(chaves `cluster`, `manager-address`, `token` e `ca.crt`).
+The console shows this command already filled in. With `existingSecret` the agent reads a Secret of yours
+(keys `cluster`, `manager-address`, `token` and `ca.crt`).
 
-### Atualização
+### Upgrading
 
-O Helm não atualiza o diretório `crds/`. Em cada atualização do manager, aplique os CRDs antes:
+Helm does not upgrade the `crds/` directory. On every manager upgrade, apply the CRDs first:
 
 ```bash
-helm show crds oci://registry-1.docker.io/lbernardo12/k12r-manager --version <versão> | kubectl apply -f -
-helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version <versão> --namespace k12r-system --reuse-values
+helm show crds oci://registry-1.docker.io/lbernardo12/k12r-manager --version <version> | kubectl apply -f -
+helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version <version> --namespace k12r-system --reuse-values
 ```
 
-## Desenvolvimento
+## Development
 
-Requisitos: Go 1.26, Docker, kubectl e um cluster local (kind recomendado).
+Requirements: Go 1.26, Docker, kubectl and a local cluster (kind recommended).
 
 ```bash
 kind create cluster --name k12r-dev
-make install                         # instala os CRDs no contexto atual
-eval "$(./hack/dev-postgres.sh)"     # sobe Postgres e exporta K12R_DATABASE_URL
+make install                         # installs the CRDs in the current context
+eval "$(./hack/dev-postgres.sh)"     # starts Postgres and exports K12R_DATABASE_URL
 kubectl create namespace k12r-system
-make run                             # roda o manager localmente
+make run                             # runs the manager locally
 ```
 
-Em outro terminal:
+In another terminal:
 
 ```bash
 kubectl apply -k config/samples
@@ -109,19 +114,19 @@ kubectl get clusters.k12r.io,users.k12r.io,rolepermissions.k12r.io,accessrequest
 kubectl get users.k12r.io alice -o jsonpath='{.status.effectivePermissions}'
 ```
 
-Aprovar uma AccessRequest (até a API existir):
+Approving an AccessRequest without the API:
 
 ```bash
 kubectl patch accessrequests.k12r.io alice-prod-view --subresource=status --type=merge \
   -p '{"status":{"state":"Approved","reviewedBy":"bob"}}'
 ```
 
-### Conectar um cluster de destino (agente)
+### Connecting a target cluster (agent)
 
-O manager abre o túnel em `:7443` e cria a CA no Secret `k12r-ca` no primeiro boot.
-Para cada `Cluster`, o token do agente fica em `k12r-system/<cluster>-agent-token`.
+The manager opens the tunnel on `:7443` and creates the CA in the Secret `k12r-ca` on first boot.
+For each `Cluster`, the agent token is in `k12r-system/<cluster>-agent-token`.
 
-Rodando o agente localmente contra outro cluster (ex.: um segundo kind):
+Running the agent locally against another cluster (for example a second kind cluster):
 
 ```bash
 kubectl -n k12r-system get secret k12r-ca -o jsonpath='{.data.tls\.crt}' | base64 -d > /tmp/k12r-ca.crt
@@ -130,105 +135,102 @@ KUBECONFIG=/tmp/target.kubeconfig go run ./cmd/k12r agent \
   --manager-address localhost:7443 --cluster dev-br --ca-file /tmp/k12r-ca.crt
 ```
 
-Dentro do cluster: instale o chart do agente (veja "Instalação com Helm"). Apenas no caminho de desenvolvimento, crie o
-Secret `k12r-agent` (chaves `cluster`, `manager-address`, `token`, `ca.crt`) em `k12r-system` e aplique
-`kubectl apply -k config/agent`. O agente precisa de `escalate`/`bind`
-em objetos RBAC, mas só cria, altera ou remove objetos com a label `k12r.io/managed=true`.
+Inside a cluster: install the agent chart (see "Installing with Helm"). Only on the development path, create the
+Secret `k12r-agent` (keys `cluster`, `manager-address`, `token`, `ca.crt`) in `k12r-system` and apply
+`kubectl apply -k config/agent`. The agent needs `escalate`/`bind` on RBAC objects, but it only creates, changes
+or removes objects labelled `k12r.io/managed=true`.
 
-### Acesso de usuários (login, kubectl e audit)
+### User access (login, kubectl and audit)
 
-No primeiro boot o manager cria o usuário `admin` e guarda a senha em `k12r-system/k12r-initial-admin`:
+On first boot the manager creates the `admin` user and keeps its password in `k12r-system/k12r-initial-admin`:
 
 ```bash
 kubectl -n k12r-system get secret k12r-initial-admin -o jsonpath='{.data.password}' | base64 -d
 ```
 
-O manager serve HTTPS em `:8443` (`--listen-address`) com um certificado da CA do k12r para
-`--server-hostnames`; em produção use `--tls-cert-file`/`--tls-key-file` e `--external-url`.
+The manager serves HTTPS on `:8443` (`--listen-address`) with a certificate from the k12r CA for
+`--server-hostnames`; in production use `--tls-cert-file`/`--tls-key-file` and `--external-url`.
 
 ```bash
-k12r init --server https://localhost:8443 --ca-file /tmp/k12r-ca.crt   # salva o servidor e a CA (sem flags, pergunta)
-k12r login                          # abre o browser; --no-browser só imprime a URL
-k12r clusters                       # clusters a que você tem acesso
-k12r use dev-br                     # cria o contexto k12r-dev-br no kubeconfig e troca para ele
+k12r init --server https://localhost:8443 --ca-file /tmp/k12r-ca.crt   # saves the server and the CA (asks when run without flags)
+k12r login                          # opens the browser; --no-browser only prints the URL
+k12r clusters                       # clusters you can access
+k12r use dev-br                     # creates the k12r-dev-br kubeconfig context and switches to it
 kubectl get pods -n team-a
-k12r passwd                         # troca a sua senha local
-k12r admin set-password alice       # admin define a senha de outro usuário local
+k12r passwd                         # changes your local password
+k12r admin set-password alice       # an admin sets another local user's password
 k12r logout
 ```
 
-O certificado client vale `--cert-ttl` (8h); rode `k12r login` de novo para renová-lo (o
-kubeconfig não muda). O k12r encaminha as requisições ao cluster como `k12r:<usuário>` /
-`k12r:<grupo>` via impersonation; o RBAC continua sendo avaliado pelo apiserver do cluster de
-destino.
+The client certificate is valid for `--cert-ttl` (8h); run `k12r login` again to renew it (the kubeconfig does
+not change). k12r forwards requests to the cluster as `k12r:<user>` / `k12r:<group>` through impersonation; RBAC
+is still evaluated by the target cluster's API server.
 
-SSO: `--oidc-issuer-url`, `--oidc-client-id` e `K12R_OIDC_CLIENT_SECRET`; callback em
-`<external-url>/auth/oidc/callback`. Grupos do IdP (claim `--oidc-groups-claim`) entram via
+SSO: `--oidc-issuer-url`, `--oidc-client-id` and `K12R_OIDC_CLIENT_SECRET`; callback at
+`<external-url>/auth/oidc/callback`. IdP groups (claim `--oidc-groups-claim`) come in through
 `Group.spec.oidcGroups`.
 
-Audit: tabela `audit_events` no Postgres, retida por `--audit-retention` (90 dias). Por padrão o
-proxy continua funcionando se o audit falhar; `--audit-fail-closed` faz ele responder 503.
+Audit: the `audit_events` table in Postgres, kept for `--audit-retention` (90 days). By default the proxy keeps
+working if the audit fails; `--audit-fail-closed` makes it answer 503.
 
-MFA: admins locais precisam de TOTP (`--require-mfa-for-admins`, padrão ligado). No próximo login
-o k12r mostra a chave (e o link `otpauth://`) para cadastrar num app autenticador e pede o código.
-Usuários sem papel de admin podem ativar o TOTP pela API (`POST /api/v1/me/mfa`). Um admin
-reseta o TOTP de outro usuário com `DELETE /api/v1/users/<nome>/mfa`. Usuários OIDC usam o MFA do IdP.
+MFA: local admins need TOTP (`--require-mfa-for-admins`, on by default). On the next sign-in k12r shows the key
+(and the `otpauth://` link) to add to an authenticator app and asks for the code. Users without the admin role
+can turn TOTP on through the API (`POST /api/v1/me/mfa`). An admin resets another user's TOTP with
+`DELETE /api/v1/users/<name>/mfa`. OIDC users rely on the IdP's MFA.
 
-### Console web
+### Web console
 
-O manager serve o console em `https://<external-url>/`. Pelo console você pode:
+The manager serves the console at `https://<external-url>/`. In the console you can:
 
-- entrar com senha + TOTP ou SSO;
-- gerenciar clusters (com o comando de instalação do agente), usuários, grupos e permissões, com preview do RBAC aplicado;
-- consultar o audit log com filtros compartilháveis pela URL;
-- baixar um kubeconfig (a chave é gerada no navegador e só o CSR vai ao servidor);
-- pedir acesso temporário, e aprovar, negar ou revogar pedidos (Access requests).
+- sign in with a password plus TOTP, or with SSO;
+- manage clusters (with the agent install command), users, groups and permissions, with a preview of the RBAC that will be applied;
+- query the audit log with filters you can share through the URL;
+- download a kubeconfig (the key is generated in the browser and only the CSR goes to the server);
+- request temporary access, and approve, deny or revoke requests (Access requests).
 
-O console é uma SPA React em `web/` (yarn), embutida no binário pelo pacote Go `web`:
+The console is a React SPA in `web/` (yarn), embedded in the binary by the Go package `web`:
 
 ```bash
-make web-build build        # gera web/dist e compila o k12r com o console embutido
-make web-test               # typecheck + testes unitários (Vitest)
+make web-build build        # builds web/dist and compiles k12r with the console embedded
+make web-test               # typecheck + unit tests (Vitest)
 ```
 
-Sem `make web-build`, o binário continua funcionando: a API e a CLI respondem, e `/` mostra
-uma página pedindo a build do console.
+Without `make web-build` the binary still works: the API and the CLI answer, and `/` shows a page asking for
+the console build.
 
-Para desenvolver o console com hot reload contra um manager local:
+To develop the console with hot reload against a local manager:
 
 ```bash
-make run                    # manager em https://localhost:8443 (--external-url padrão)
+make run                    # manager at https://localhost:8443 (the default --external-url)
 make web-dev                # http://localhost:5173
 ```
 
-O dev server repassa `/api`, `/auth`, `/cli`, `/ca.crt` e `/k8s` ao manager (mude o alvo com
-`K12R_API`; o manager precisa rodar com `--external-url` igual a esse alvo). O SSO só funciona
-abrindo o manager direto, porque o IdP volta para o `--external-url`.
+The dev server forwards `/api`, `/auth`, `/cli`, `/ca.crt` and `/k8s` to the manager (change the target with
+`K12R_API`; the manager must run with an `--external-url` equal to that target). SSO only works when you open the
+manager directly, because the IdP redirects back to `--external-url`.
 
-Chaves de segurança (Touch ID, Windows Hello, chaves USB) como segundo fator exigem que o
-`--external-url` seja HTTPS com nome de domínio (ou `localhost`). O navegador assina a origem
-real da página, que o proxy não reescreve: com um `--external-url` em `localhost`, o manager já
-aceita `http://localhost:5173` e `http://localhost:4173`; para outras origens use
-`--webauthn-origins` (env `K12R_WEBAUTHN_ORIGINS`).
+Security keys (Touch ID, Windows Hello, USB keys) as a second factor need `--external-url` to be HTTPS with a
+domain name (or `localhost`). The browser signs the page's real origin, which the proxy does not rewrite: with
+an `--external-url` on `localhost` the manager already accepts `http://localhost:5173` and
+`http://localhost:4173`; for other origins use `--webauthn-origins` (env `K12R_WEBAUTHN_ORIGINS`).
 
-### API de gestão
+### Management API
 
-A interface web (Fase 4b) usa a API REST em `/api/v1`, que também serve para automação com o
-certificado da CLI (`~/.k12r/`):
+The web UI uses the REST API at `/api/v1`, which also serves automation with the CLI's certificate (`~/.k12r/`):
 
-| Recurso | Rotas | Quem |
+| Resource | Routes | Who |
 |---|---|---|
-| Login | `POST /api/v1/auth/login`, `POST /api/v1/auth/mfa`, `GET /api/v1/auth/providers` | todos |
-| Perfil | `GET /api/v1/me`, `/api/v1/me/mfa*`, `/api/v1/me/sessions` | todos (sessão web para MFA) |
-| Users, Groups, RolePermissions | `GET/POST /api/v1/<recurso>`, `GET/PUT/DELETE /api/v1/<recurso>/<nome>` | leitura: admin/viewer; escrita: admin |
-| Clusters | `GET /api/v1/clusters` (todos), `POST`, `GET/PUT/DELETE /api/v1/clusters/<nome>`, `.../agent` (admin), `.../access` | |
-| Prévia de RBAC | `POST /api/v1/rolepermissions/preview` | admin/viewer |
-| Audit | `GET /api/v1/audit?user=&cluster=&type=&status=4xx&since=&limit=&cursor=`, `GET /api/v1/audit/<id>` | todos (sem papel: só os próprios eventos) |
-| Configurações | `GET /api/v1/settings` | admin |
+| Sign-in | `POST /api/v1/auth/login`, `POST /api/v1/auth/mfa`, `GET /api/v1/auth/providers` | everyone |
+| Profile | `GET /api/v1/me`, `/api/v1/me/mfa*`, `/api/v1/me/sessions` | everyone (web session for MFA) |
+| Users, Groups, RolePermissions | `GET/POST /api/v1/<resource>`, `GET/PUT/DELETE /api/v1/<resource>/<name>` | read: admin/viewer; write: admin |
+| Clusters | `GET /api/v1/clusters` (everyone), `POST`, `GET/PUT/DELETE /api/v1/clusters/<name>`, `.../agent` (admin), `.../access` | |
+| RBAC preview | `POST /api/v1/rolepermissions/preview` | admin/viewer |
+| Audit | `GET /api/v1/audit?user=&cluster=&type=&status=4xx&since=&limit=&cursor=`, `GET /api/v1/audit/<id>` | everyone (without a role: only your own events) |
+| Settings | `GET /api/v1/settings` | admin |
 
-Atualizações (`PUT`) exigem `metadata.resourceVersion`; um conflito responde `409`. Toda escrita
-gera um evento `crd.create`/`crd.update`/`crd.delete` no audit. Instale o agente com o token e a
-CA de `GET /api/v1/clusters/<nome>/agent`; o endereço do túnel vem de `--tunnel-external-address`.
+Updates (`PUT`) need `metadata.resourceVersion`; a conflict answers `409`. Every write produces a
+`crd.create`/`crd.update`/`crd.delete` audit event. Install the agent with the token and the CA from
+`GET /api/v1/clusters/<name>/agent`; the tunnel address comes from `--tunnel-external-address`.
 
 ```bash
 CERT=~/.k12r
@@ -236,42 +238,41 @@ curl --cacert $CERT/server-ca.crt --cert $CERT/client.crt --key $CERT/client.key
   https://localhost:8443/api/v1/audit?type=crd.update
 ```
 
-### Solicitações de acesso (JIT)
+### Access requests (JIT)
 
-RolePermissions com `requestable: true` podem ser pedidas por qualquer usuário, por até `maxRequestDuration`.
-Quem aprova: usuários em `approvers.users`, membros de `approvers.groups` e admins (ninguém aprova a
-própria solicitação). A aprovação libera o acesso na hora e ele expira sozinho; aprovadores e admins
-podem revogar antes, e o solicitante pode cancelar enquanto estiver `Pending`.
+RolePermissions with `requestable: true` can be requested by any user, for up to `maxRequestDuration`.
+Approvers are the users in `approvers.users`, the members of `approvers.groups` and admins (nobody approves their
+own request). An approval grants access at once and it expires on its own; approvers and admins can revoke it
+earlier, and the requester can cancel while it is `Pending`.
 
 ```bash
 curl -sk -b cookies https://localhost:8443/api/v1/requestable-permissions
 curl -sk -b cookies -X POST https://localhost:8443/api/v1/accessrequests -H 'X-CSRF-Token: …' \
   -d '{"rolePermission":"prod-view","duration":"2h","reason":"INC-1234"}'
 curl -sk -b cookies 'https://localhost:8443/api/v1/accessrequests?scope=review&state=Pending'
-curl -sk -b cookies -X POST https://localhost:8443/api/v1/accessrequests/<nome>/approve -H 'X-CSRF-Token: …' -d '{"comment":"ok"}'
+curl -sk -b cookies -X POST https://localhost:8443/api/v1/accessrequests/<name>/approve -H 'X-CSRF-Token: …' -d '{"comment":"ok"}'
 ```
 
-Eventos de audit: `accessrequest.create`, `.approve`, `.deny` e `.revoke`. A expiração automática aparece
-no `state` da solicitação, não no audit.
+Audit events: `accessrequest.create`, `.approve`, `.deny` and `.revoke`. Automatic expiry shows in the request's
+`state`, not in the audit log.
 
-### Acesso do console aos clusters
+### Console access to clusters
 
-O console lê recursos, logs e abre terminais com a sessão do navegador, por
-`GET /api/v1/clusters/<cluster>/kube/<caminho da API do Kubernetes>`. É a mesma
-personificação, o mesmo RBAC e o mesmo audit do `kubectl` (eventos com
-`details.via = "console"`). O que muda: só leitura (GET), nunca Secrets, nada de
-`proxy`, e upgrades (WebSocket) só para `pods/exec` e só a partir do próprio
-console (checagem de `Origin`). Para usar o dev server (`make web-dev`) como origem,
-passe `--webauthn-origins http://localhost:5173` ao manager.
+The console reads resources, logs and opens terminals with the browser session, through
+`GET /api/v1/clusters/<cluster>/kube/<Kubernetes API path>`. It is the same impersonation, the same RBAC and the
+same audit as `kubectl` (events with `details.via = "console"`). What changes: read-only (GET), never Secrets, no
+`proxy`, and upgrades (WebSocket) only for `pods/exec` and only from the console itself (an `Origin` check). To use
+the dev server (`make web-dev`) as the origin, pass `--webauthn-origins http://localhost:5173` to the manager.
 
-Na página do cluster, a aba "Resources" lista pods, workloads, services e events
-(sem Secrets), abre o YAML de cada objeto e, para pods, os logs em streaming e um
-terminal (xterm.js). O terminal exige `get` e `create` em `pods/exec` no RBAC do usuário no cluster, e o
-dev server precisa de `ws: true` no proxy (já configurado em `web/vite.config.ts`).
+On a cluster's page, the "Resources" tab lists pods, workloads, services and events (no Secrets), opens each
+object's YAML and, for pods, streams the logs and opens a terminal (xterm.js). The terminal needs `get` and
+`create` on `pods/exec` in the user's RBAC in the cluster, and the dev server needs `ws: true` in its proxy
+(already set in `web/vite.config.ts`).
 
-Testes: `make test` (envtest + Docker para o Postgres). Teste end-to-end com dois clusters kind e os dois
-charts: `make test-e2e` (precisa de docker, kind, helm e kubectl; leva vários minutos; roda no CI em `.github/workflows/e2e.yml`).
+Tests: `make test` (envtest + Docker for Postgres). End-to-end test with two kind clusters and both charts:
+`make test-e2e` (needs docker, kind, helm and kubectl; takes several minutes; runs in CI in
+`.github/workflows/e2e.yml`).
 
-## Licença
+## License
 
 Apache License 2.0.
