@@ -20,6 +20,9 @@ Os eventos ficam na tabela `audit_events`. Consulte pelo console (filtros compar
 `GET /api/v1/audit?user=&cluster=&type=&status=4xx&since=&limit=&cursor=`. Quem não tem papel de admin/viewer só
 vê os próprios eventos.
 
+O status `499` num evento `kube.request` significa que o cliente desistiu antes de o cluster responder (uma aba
+fechada no console, Ctrl-C no `kubectl`). Não indica falha do cluster; um `502` sim.
+
 Com `config.auditFailClosed=false` (padrão) o proxy continua atendendo se o audit falhar, e você perde eventos.
 Com `true` o proxy responde 503 enquanto o audit não puder gravar: mais seguro, menos disponível.
 
