@@ -173,6 +173,16 @@ curl -sk -b cookies -X POST https://localhost:8443/api/v1/accessrequests/<nome>/
 Eventos de audit: `accessrequest.create`, `.approve`, `.deny` e `.revoke`. A expiração automática aparece
 no `state` da solicitação, não no audit.
 
+### Acesso do console aos clusters
+
+O console lê recursos, logs e abre terminais com a sessão do navegador, por
+`GET /api/v1/clusters/<cluster>/kube/<caminho da API do Kubernetes>`. É a mesma
+personificação, o mesmo RBAC e o mesmo audit do `kubectl` (eventos com
+`details.via = "console"`). O que muda: só leitura (GET), nunca Secrets, nada de
+`proxy`, e upgrades (WebSocket) só para `pods/exec` e só a partir do próprio
+console (checagem de `Origin`). Para usar o dev server (`make web-dev`) como origem,
+passe `--webauthn-origins http://localhost:5173` ao manager.
+
 Testes: `make test` (envtest + Docker para o Postgres).
 
 ## Licença
