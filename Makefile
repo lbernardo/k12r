@@ -265,3 +265,9 @@ helm-lint: ## Lint both charts.
 .PHONY: helm-test
 helm-test: ## Render the charts and check the result.
 	go test ./deploy/helm/... -count=1
+
+##@ End-to-end
+
+.PHONY: test-e2e
+test-e2e: ## Run the end-to-end test in kind (needs docker, kind, helm and kubectl; takes several minutes).
+	go test -tags e2e ./test/e2e -count=1 -timeout 30m -v
