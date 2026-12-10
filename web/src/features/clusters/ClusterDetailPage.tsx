@@ -19,6 +19,7 @@ import { Properties, Section } from '@/ui/Section'
 import { phaseTone, StatusBadge, Tag } from '@/ui/Status'
 import { Tab, TabList, TabPanel, Tabs } from '@/ui/Tabs'
 import { useToast } from '@/ui/Toast'
+import { ResourcesPanel } from '@/features/resources/ResourcesPanel'
 import { AgentInstall } from './AgentInstall'
 
 export function ClusterDetailPage() {
@@ -81,6 +82,7 @@ export function ClusterDetailPage() {
           <TabList label="Cluster sections">
             <Tab value="overview">Overview</Tab>
             {reader && <Tab value="access">Access</Tab>}
+            {summary?.accessible && <Tab value="resources">Resources</Tab>}
             {admin && <Tab value="agent">Agent</Tab>}
           </TabList>
           <TabPanel value="overview">
@@ -123,6 +125,11 @@ export function ClusterDetailPage() {
           {reader && (
             <TabPanel value="access">
               <ClusterAccessTable cluster={name} />
+            </TabPanel>
+          )}
+          {summary?.accessible && (
+            <TabPanel value="resources">
+              <ResourcesPanel cluster={name} />
             </TabPanel>
           )}
           {admin && (
