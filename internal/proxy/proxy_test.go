@@ -16,6 +16,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1alpha1 "github.com/k12r/k12r/api/v1alpha1"
@@ -87,6 +88,7 @@ type fixture struct {
 	upstream *upstream
 	audit    *recorder
 	sessions *authtest.MemorySessions
+	users    client.Client
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -112,9 +114,10 @@ func newFixture(t *testing.T) *fixture {
 	for _, u := range users {
 		b = b.WithObjects(u)
 	}
-	f := &fixture{upstream: newUpstream(t), audit: &recorder{}, sessions: authtest.NewMemorySessions()}
+	reader := b.Build()
+	f := &fixture{users: reader, upstream: newUpstream(t), audit: &recorder{}, sessions: authtest.NewMemorySessions()}
 	f.handler = &proxy.Handler{
-		Auth:    &auth.Authenticator{Reader: b.Build(), Sessions: f.sessions},
+		Auth:    &auth.Authenticator{Reader: reader, Sessions: f.sessions},
 		Tunnels: tunnels{"dev": f.upstream.url()},
 		Audit:   f.audit,
 		Now:     func() time.Time { return now },

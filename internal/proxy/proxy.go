@@ -70,13 +70,8 @@ func splitClusterPath(p string) (cluster, rest string, ok bool) {
 	return cluster, "/" + rest, true
 }
 
-func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	start := h.now()
-	cluster, rest, ok := splitClusterPath(r.URL.Path)
-	if !ok {
-		writeStatus(w, http.StatusNotFound, metav1.StatusReasonNotFound, "expected /k8s/<cluster>/<kubernetes API path>")
-		return
-	}
+// newEvent starts the audit event of a request to a cluster.
+func (h *Handler) newEvent(r *http.Request, start time.Time, cluster, rest string) (audit.Event, RequestInfo) {
 	info := ParseRequestInfo(r.Method, rest, r.URL.Query())
 	ev := audit.Event{
 		Time: start, Type: audit.TypeKubeRequest, Username: certUsername(r),
@@ -87,6 +82,17 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !info.IsResourceRequest {
 		ev.Details = map[string]any{"path": rest}
 	}
+	return ev, info
+}
+
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	start := h.now()
+	cluster, rest, ok := splitClusterPath(r.URL.Path)
+	if !ok {
+		writeStatus(w, http.StatusNotFound, metav1.StatusReasonNotFound, "expected /k8s/<cluster>/<kubernetes API path>")
+		return
+	}
+	ev, info := h.newEvent(r, start, cluster, rest)
 	w.Header().Set(RequestIDHeader, ev.RequestID)
 
 	// Refused authentications are audited too, under the name the client
@@ -121,8 +127,39 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(http.StatusUnauthorized, metav1.StatusReasonUnauthorized, "no_client_certificate", needCert)
 		return
 	}
-	user := id.User
+	h.serve(w, r, ev, info, id.User, cluster, rest, nil)
+}
+
+// ServeConsole serves a request of the web console: the API server already
+// authenticated the user's browser session. Console requests are read-only and
+// pass the console policy before they enter the same pipeline as kubectl's.
+func (h *Handler) ServeConsole(w http.ResponseWriter, r *http.Request, user *v1alpha1.User, cluster, rest string) {
+	start := h.now()
+	ev, info := h.newEvent(r, start, cluster, rest)
 	ev.Username, ev.Groups = user.Name, user.Status.Groups
+	w.Header().Set(RequestIDHeader, ev.RequestID)
+	extra := map[string]any{"via": "console"}
+	if reason := consoleRefusal(info, agentapi.IsUpgrade(r.Header), rest); reason != "" {
+		ev.StatusCode = http.StatusForbidden
+		ev.Details = mergeDetails(ev.Details, extra)
+		ev.Details["reason"] = reason
+		h.Audit.Record(ev)
+		writeStatus(w, http.StatusForbidden, metav1.StatusReasonForbidden, consoleMessages[reason])
+		return
+	}
+	h.serve(w, r, ev, info, user, cluster, rest, extra)
+}
+
+// serve runs what both entry points share, for an authenticated user: the
+// cluster access check, fail-closed audit, tunnel lookup, session and watch
+// events, and the impersonating reverse proxy. extra is added to event details.
+func (h *Handler) serve(w http.ResponseWriter, r *http.Request, ev audit.Event, info RequestInfo, user *v1alpha1.User, cluster, rest string, extra map[string]any) {
+	start := ev.Time
+	ev.Username, ev.Groups = user.Name, user.Status.Groups
+	ev.Details = mergeDetails(ev.Details, extra)
+	if len(ev.Details) == 0 {
+		ev.Details = nil
+	}
 
 	if !auth.HasClusterAccess(user, cluster, start) {
 		ev.StatusCode = http.StatusForbidden
@@ -150,7 +187,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if upgrade {
 			open.Type = audit.TypeKubeSessionStart
 		}
-		open.Details = sessionDetails(r, rest, upgrade)
+		open.Details = sessionDetails(r, rest, upgrade, extra)
 		h.Audit.Record(open)
 	}
 
@@ -166,7 +203,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if upgrade {
 				ev.Type = audit.TypeKubeSessionEnd
 			}
-			ev.Details = sessionDetails(r, rest, upgrade)
+			ev.Details = sessionDetails(r, rest, upgrade, extra)
 		}
 		h.Audit.Record(ev)
 	}()
@@ -204,7 +241,7 @@ func rewrite(pr *httputil.ProxyRequest, rest string, user *v1alpha1.User) {
 	}
 }
 
-func sessionDetails(r *http.Request, rest string, upgrade bool) map[string]any {
+func sessionDetails(r *http.Request, rest string, upgrade bool, extra map[string]any) map[string]any {
 	d := map[string]any{"path": rest}
 	if upgrade {
 		q := r.URL.Query()
@@ -215,7 +252,17 @@ func sessionDetails(r *http.Request, rest string, upgrade bool) map[string]any {
 			d["command"] = cmd
 		}
 	}
-	return d
+	return mergeDetails(d, extra)
+}
+
+func mergeDetails(base, extra map[string]any) map[string]any {
+	if base == nil {
+		base = map[string]any{}
+	}
+	for k, v := range extra {
+		base[k] = v
+	}
+	return base
 }
 
 // certUsername is the user named by a verified client certificate, if any.
