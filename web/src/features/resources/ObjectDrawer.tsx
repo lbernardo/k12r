@@ -13,7 +13,7 @@ export function ObjectDrawer({ cluster, kind, object, onClose }: {
   object: KubeObject | undefined
   onClose: () => void
 }) {
-  const text = object ? objectYaml(object) : ''
+  const text = object ? objectYaml(object, kind) : ''
   const ns = object?.metadata.namespace
   return (
     <Drawer open={!!object} onOpenChange={(open) => !open && onClose()} title={object ? `${kind.label} / ${object.metadata.name}` : kind.label}>

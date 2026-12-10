@@ -8,8 +8,7 @@ import { ResourcesPanel } from './ResourcesPanel'
 const routes = [{ path: '/r', element: <RequireAuth><ResourcesPanel cluster="dev" /></RequireAuth> }]
 
 const pod = (name: string, extra: Record<string, unknown> = {}, ns = 'default') => ({
-  apiVersion: 'v1',
-  kind: 'Pod',
+  // like the items of a real list: no apiVersion or kind
   metadata: { name, namespace: ns, creationTimestamp: '2020-01-01T00:00:00Z', managedFields: [{ manager: 'kubelet' }] },
   status: { phase: 'Running', containerStatuses: [{ ready: true, restartCount: 0 }, { ready: true, restartCount: 0 }] },
   ...extra,
@@ -73,6 +72,7 @@ test('a row opens the drawer with the YAML and pod actions', async () => {
   expect(router.state.location.search).toBe('?obj=web-1')
   const dialog = await screen.findByRole('dialog')
   expect(dialog).toHaveTextContent('kind: Pod')
+  expect(dialog).toHaveTextContent('apiVersion: v1')
   expect(dialog).not.toHaveTextContent('managedFields')
   expect(within(dialog).getByRole('link', { name: 'Logs' })).toHaveAttribute('href', '/clusters/dev/logs/default/web-1')
   const term = within(dialog).getByRole('link', { name: 'Terminal' })
