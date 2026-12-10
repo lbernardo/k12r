@@ -145,7 +145,8 @@ O manager serve HTTPS em `:8443` (`--listen-address`) com um certificado da CA d
 `--server-hostnames`; em produção use `--tls-cert-file`/`--tls-key-file` e `--external-url`.
 
 ```bash
-k12r login --server https://localhost:8443 --ca-file /tmp/k12r-ca.crt   # abre o browser
+k12r init --server https://localhost:8443 --ca-file /tmp/k12r-ca.crt   # salva o servidor e a CA (sem flags, pergunta)
+k12r login                          # abre o browser; --no-browser só imprime a URL
 k12r clusters                       # clusters a que você tem acesso
 k12r use dev-br                     # cria o contexto k12r-dev-br no kubeconfig e troca para ele
 kubectl get pods -n team-a

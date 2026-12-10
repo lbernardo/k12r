@@ -147,7 +147,8 @@ go install ./cmd/k12r        # num checkout; ou: go build -o k12r ./cmd/k12r
 Uso:
 
 ```bash
-k12r login --server https://k12r.example.com --ca-file k12r-ca.crt   # abre o browser; --no-browser só imprime a URL
+k12r init --server https://k12r.example.com --ca-file k12r-ca.crt   # uma vez: salva o servidor e a CA (sem flags, pergunta)
+k12r login             # abre o browser; --no-browser só imprime a URL
 k12r clusters          # clusters a que você tem acesso
 k12r use prod-us       # cria o contexto k12r-prod-us no kubeconfig e troca para ele
 kubectl get pods -n team-a

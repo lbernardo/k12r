@@ -107,6 +107,9 @@ func NewAPI(p Paths) (*API, Config, error) {
 	if err != nil {
 		return nil, Config{}, err
 	}
+	if cfg.Username == "" {
+		return nil, Config{}, ErrNotLoggedIn
+	}
 	base, err := url.Parse(cfg.Server)
 	if err != nil {
 		return nil, Config{}, fmt.Errorf("stored server URL: %w", err)

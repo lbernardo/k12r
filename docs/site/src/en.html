@@ -71,7 +71,8 @@ kubectl -n k12r-system port-forward svc/k12r 8443:8443 7443:7443</code></pre></l
     <li><strong>Create a permission and a user</strong>
       <p>Create a user <code>alice</code>, a permission that grants the built-in <code>view</code> ClusterRole in the <code>default</code> namespace of <code>hub</code>, and a group <code>devs</code> containing alice with that permission. See <a href="#permissions-example">a complete example</a>.</p></li>
     <li><strong>Use it as alice</strong>
-<pre data-lang="bash"><code>k12r login --server https://localhost:8443 --ca-file k12r-ca.crt
+<pre data-lang="bash"><code>k12r init --server https://localhost:8443 --ca-file k12r-ca.crt
+k12r login
 k12r use hub
 kubectl get pods -n default      <span class="tk-c"># allowed</span>
 kubectl delete pod web -n default   <span class="tk-c"># forbidden</span></code></pre>
@@ -285,13 +286,15 @@ spec:
 <pre data-lang="bash"><code>go install ./cmd/k12r        # or: go build -o k12r ./cmd/k12r</code></pre>
 
   <h3 data-id="cli-use">Everyday commands</h3>
-<pre data-lang="bash"><code>k12r login --server https://k12r.example.com --ca-file k12r-ca.crt   # opens the browser
+<pre data-lang="bash"><code>k12r init --server https://k12r.example.com --ca-file k12r-ca.crt   # once: save the server and its CA
+k12r login               # opens the browser
 k12r clusters            # clusters you can reach
 k12r use prod-us         # create the k12r-prod-us context and switch to it
 kubectl get pods -n team-a
 k12r passwd              # change your local password
 k12r logout</code></pre>
   <ul>
+    <li><code>k12r init</code> without flags asks for the server and the CA file, and shows the current values. The CA is copied into the CLI's state directory, so you can delete the original. Running it again updates the values; pointing at another server forgets the previous sign-in. <code>k12r logout</code> keeps these settings. <code>login --server</code> and <code>--ca-file</code> still override them.</li>
     <li><code>k12r login --no-browser</code> only prints the sign-in URL.</li>
     <li>An administrator sets another local user's password with <code>k12r admin set-password alice</code> (requires being signed in).</li>
     <li>State (certificate, CA, key) lives in <code>~/.k12r</code>, or in the directory named by <code>K12R_HOME</code>.</li>

@@ -71,7 +71,8 @@ kubectl -n k12r-system port-forward svc/k12r 8443:8443 7443:7443</code></pre></l
     <li><strong>Crie uma permissão e um usuário</strong>
       <p>Crie o usuário <code>alice</code>, uma permissão que concede o ClusterRole <code>view</code> no namespace <code>default</code> do <code>hub</code>, e um grupo <code>devs</code> com a alice e essa permissão. Veja <a href="#permissions-example">um exemplo completo</a>.</p></li>
     <li><strong>Use como alice</strong>
-<pre data-lang="bash"><code>k12r login --server https://localhost:8443 --ca-file k12r-ca.crt
+<pre data-lang="bash"><code>k12r init --server https://localhost:8443 --ca-file k12r-ca.crt
+k12r login
 k12r use hub
 kubectl get pods -n default      <span class="tk-c"># permitido</span>
 kubectl delete pod web -n default   <span class="tk-c"># negado</span></code></pre>
@@ -285,13 +286,15 @@ spec:
 <pre data-lang="bash"><code>go install ./cmd/k12r        # ou: go build -o k12r ./cmd/k12r</code></pre>
 
   <h3 data-id="cli-use">Comandos do dia a dia</h3>
-<pre data-lang="bash"><code>k12r login --server https://k12r.example.com --ca-file k12r-ca.crt   # abre o navegador
+<pre data-lang="bash"><code>k12r init --server https://k12r.example.com --ca-file k12r-ca.crt   # uma vez: salva o servidor e a CA
+k12r login               # abre o navegador
 k12r clusters            # clusters que você alcança
 k12r use prod-us         # cria o contexto k12r-prod-us e troca para ele
 kubectl get pods -n team-a
 k12r passwd              # troca sua senha local
 k12r logout</code></pre>
   <ul>
+    <li><code>k12r init</code> sem flags pergunta o servidor e o arquivo da CA, mostrando os valores atuais. A CA é copiada para o diretório de estado da CLI, então você pode apagar o original. Rodar de novo atualiza os valores; apontar para outro servidor esquece o login anterior. O <code>k12r logout</code> mantém essas configurações. <code>login --server</code> e <code>--ca-file</code> continuam sobrescrevendo.</li>
     <li><code>k12r login --no-browser</code> apenas imprime a URL de login.</li>
     <li>Um administrador define a senha de outro usuário local com <code>k12r admin set-password alice</code> (é preciso estar logado).</li>
     <li>O estado (certificado, CA, chave) fica em <code>~/.k12r</code>, ou no diretório indicado por <code>K12R_HOME</code>.</li>

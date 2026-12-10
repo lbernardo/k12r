@@ -52,6 +52,12 @@ func Login(ctx context.Context, opts LoginOptions) (Config, error) {
 	if err != nil || base.Scheme != "https" || base.Host == "" {
 		return Config{}, fmt.Errorf("--server must be an https URL, got %q", opts.Server)
 	}
+	if opts.CAFile == "" {
+		// The CA stored by `k12r init` (or a previous login) verifies the server.
+		if _, err := os.Stat(opts.Paths.ServerCA()); err == nil {
+			opts.CAFile = opts.Paths.ServerCA()
+		}
+	}
 	tlsCfg, err := tlsConfig(opts.CAFile, opts.Paths, false)
 	if err != nil {
 		return Config{}, err

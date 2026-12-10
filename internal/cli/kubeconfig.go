@@ -96,18 +96,23 @@ func RemoveFromKubeconfig(kubeconfig string, cfg Config) error {
 }
 
 // Logout removes the kubeconfig entries and the stored key and certificate.
+// The server and CA saved by Init stay.
 func Logout(p Paths, kubeconfig string) error {
 	cfg, err := LoadConfig(p)
 	if err != nil {
 		return err
 	}
+	if cfg.Username == "" {
+		return ErrNotLoggedIn
+	}
 	if err := RemoveFromKubeconfig(kubeconfig, cfg); err != nil {
 		return err
 	}
-	for _, f := range []string{p.Key(), p.Cert(), p.ServerCA(), p.Config()} {
+	for _, f := range []string{p.Key(), p.Cert()} {
 		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}
-	return nil
+	// The server and its CA are settings (`k12r init`), not part of the login.
+	return saveConfig(p, Config{Server: cfg.Server})
 }
