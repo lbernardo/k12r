@@ -24,6 +24,7 @@ import (
 	k12rv1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
 	"github.com/lbernardo/k12r/internal/app"
 	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/backup"
 	"github.com/lbernardo/k12r/internal/controller"
 	"github.com/lbernardo/k12r/internal/store"
 )
@@ -54,6 +55,10 @@ type managerOptions struct {
 	oidcGroupsClaim       string
 	oidcAutoProvision     bool
 	oidcScopes            []string
+	backupEnabled         bool
+	backupSchedule        string
+	backupRetention       int
+	backupS3              backup.S3Config
 	zap                   zap.Options
 }
 
@@ -138,6 +143,13 @@ func newCommand() *cobra.Command {
 	f.StringVar(&o.oidcGroupsClaim, "oidc-groups-claim", "groups", "ID token claim holding the user's groups")
 	f.BoolVar(&o.oidcAutoProvision, "oidc-auto-provision", true, "Create a User on the first SSO login")
 	f.StringSliceVar(&o.oidcScopes, "oidc-scopes", []string{"openid", "email", "profile"}, "OIDC scopes")
+	f.BoolVar(&o.backupEnabled, "backup-enabled", false,
+		"Back up to S3 on a schedule, configured by flags (read-only in the console); "+
+			"credentials come from K12R_BACKUP_ACCESS_KEY_ID, K12R_BACKUP_SECRET_ACCESS_KEY and K12R_BACKUP_PASSPHRASE")
+	f.StringVar(&o.backupSchedule, "backup-schedule", backup.DefaultSchedule, "Backup schedule: five-field cron expression, UTC")
+	f.IntVar(&o.backupRetention, "backup-retention", backup.DefaultRetention, "Number of backups kept")
+	addS3Flags(f, &o.backupS3, "backup-")
+	cmd.AddCommand(newRestoreCommand())
 	gfs := flag.NewFlagSet("zap", flag.ExitOnError)
 	o.zap.BindFlags(gfs)
 	f.AddGoFlagSet(gfs)
@@ -225,6 +237,14 @@ func runManager(o managerOptions) error {
 			GroupsClaim:   o.oidcGroupsClaim,
 			AutoProvision: o.oidcAutoProvision,
 		}
+	}
+	if o.backupEnabled {
+		st := backup.Settings{Enabled: true, Schedule: o.backupSchedule, Retention: o.backupRetention, S3: o.backupS3,
+			Credentials: backupCredentialsFromEnv()}
+		if err := st.Validate(); err != nil {
+			return fmt.Errorf("--backup-enabled: %w", err)
+		}
+		appOpts.Backup = &st
 	}
 	if _, err := app.Setup(ctx, mgr, setupClient, db, appOpts); err != nil {
 		return err

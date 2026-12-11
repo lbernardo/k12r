@@ -27,6 +27,10 @@ const (
 	TypeCRDDelete         = "crd.delete"
 	TypeAgentTokenViewed  = "cluster.agent_token_viewed"
 
+	TypeBackupCompleted  = "backup.completed"
+	TypeBackupFailed     = "backup.failed"
+	TypeBackupConfigured = "backup.configured"
+
 	TypeAccessRequestCreate  = "accessrequest.create"
 	TypeAccessRequestApprove = "accessrequest.approve"
 	TypeAccessRequestDeny    = "accessrequest.deny"

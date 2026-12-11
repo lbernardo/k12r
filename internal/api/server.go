@@ -52,7 +52,9 @@ type Config struct {
 	// Settings holds the values GET /api/v1/settings reports that the API
 	// does not know by itself (session TTL, retention, OIDC details).
 	Settings apitypes.Settings
-	Proxy    http.Handler // mounted on /k8s/
+	// Backup serves the Settings → Backup endpoints; nil answers 503.
+	Backup BackupService
+	Proxy  http.Handler // mounted on /k8s/
 	// Console serves the web console's requests to clusters; nil disables them.
 	Console Console
 	Now     func() time.Time
@@ -167,6 +169,11 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/accessrequests/{name}/deny", s.authenticated(s.decide(verbDeny)))
 	s.mux.HandleFunc("POST /api/v1/accessrequests/{name}/revoke", s.authenticated(s.decide(verbRevoke)))
 	s.mux.HandleFunc("GET /api/v1/settings", s.admin(s.handleSettings))
+	s.mux.HandleFunc("GET /api/v1/backup", s.admin(s.handleBackupGet))
+	s.mux.HandleFunc("PUT /api/v1/backup", s.admin(s.handleBackupPut))
+	s.mux.HandleFunc("POST /api/v1/backup/test", s.admin(s.handleBackupTest))
+	s.mux.HandleFunc("POST /api/v1/backup/run", s.admin(s.handleBackupRun))
+	s.mux.HandleFunc("GET /api/v1/backup/objects", s.admin(s.handleBackupList))
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}

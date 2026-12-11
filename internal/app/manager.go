@@ -18,6 +18,7 @@ import (
 	"github.com/lbernardo/k12r/internal/apitypes"
 	"github.com/lbernardo/k12r/internal/audit"
 	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/backup"
 	"github.com/lbernardo/k12r/internal/controller"
 	"github.com/lbernardo/k12r/internal/fleet"
 	"github.com/lbernardo/k12r/internal/pki"
@@ -54,6 +55,9 @@ type Options struct {
 	// be used from, such as the console's dev server.
 	WebAuthnOrigins []string
 	OIDC            *auth.OIDCConfig // nil disables single sign-on
+	// Backup, when set, is the backup configuration from Helm values: it is
+	// shown read-only in the console. Nil leaves backups to the console.
+	Backup *backup.Settings
 
 	Log logr.Logger
 }
@@ -124,6 +128,15 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		return nil, fmt.Errorf("add janitor: %w", err)
 	}
 
+	// Automatic backups to S3 (off until configured).
+	backups := &backup.Service{
+		Static: o.Backup, Store: &backup.SecretStore{Client: setupClient, Namespace: o.Namespace},
+		DB: db.Pool, Reader: mgr.GetAPIReader(), Namespace: o.Namespace, Audit: writer, Log: log.WithName("backup"),
+	}
+	if err := mgr.Add(backups); err != nil {
+		return nil, fmt.Errorf("add backup scheduler: %w", err)
+	}
+
 	// Local accounts.
 	created, err := auth.EnsureInitialAdmin(ctx, setupClient, &auth.Credentials{Client: setupClient, Namespace: o.Namespace}, o.Namespace)
 	if err != nil {
@@ -181,6 +194,7 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		WebAuthnOrigins: o.WebAuthnOrigins,
 		AuditLog:        audit.PGQuerier{Pool: db.Pool},
 		Settings:        settings(o),
+		Backup:          backups,
 		Proxy:           kubeProxy,
 		Console:         kubeProxy,
 		Log:             log.WithName("api"),
