@@ -321,7 +321,17 @@ spec:
   <p class="lede">Entre uma vez, escolha um cluster e continue usando o <code>kubectl</code> de sempre.</p>
 
   <h3 data-id="cli-install">Instalar</h3>
-  <p>Com Go instalado:</p>
+  <p>Com Homebrew (macOS e Linux):</p>
+<pre data-lang="bash"><code>brew install lbernardo/k12r/k12r
+k12r --version</code></pre>
+  <p>Ou baixe o arquivo do seu sistema na <a href="https://github.com/lbernardo/k12r/releases/latest">última release</a> (<code>darwin</code>, <code>linux</code> ou <code>windows</code>, em <code>amd64</code> ou <code>arm64</code>), confira com o <code>checksums.txt</code> e coloque o binário no <code>PATH</code>:</p>
+<pre data-lang="bash"><code>VERSION=0.3.0 OS=linux ARCH=amd64     # OS: darwin | linux; ARCH: amd64 | arm64
+curl -fsSLO https://github.com/lbernardo/k12r/releases/download/v${VERSION}/k12r_${VERSION}_${OS}_${ARCH}.tar.gz
+curl -fsSLO https://github.com/lbernardo/k12r/releases/download/v${VERSION}/checksums.txt
+sha256sum --ignore-missing -c checksums.txt        # no macOS: shasum -a 256 --ignore-missing -c checksums.txt
+tar -xzf k12r_${VERSION}_${OS}_${ARCH}.tar.gz k12r
+sudo install -m 0755 k12r /usr/local/bin/k12r</code></pre>
+  <p>No Windows o arquivo é um <code>.zip</code> com o <code>k12r.exe</code>. Com Go instalado, você também pode compilar:</p>
 <pre data-lang="bash"><code>go install github.com/lbernardo/k12r/cmd/k12r@latest   # ou, num checkout: go build -o k12r ./cmd/k12r</code></pre>
 
   <h3 data-id="cli-use">Comandos do dia a dia</h3>

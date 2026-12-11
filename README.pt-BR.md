@@ -91,6 +91,16 @@ helm show crds oci://registry-1.docker.io/lbernardo12/k12r-manager --version <ve
 helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version <versão> --namespace k12r-system --reuse-values
 ```
 
+## Instalação da CLI
+
+```bash
+brew install lbernardo/k12r/k12r
+```
+
+Ou baixe o arquivo do seu SO/arquitetura (`darwin`, `linux`, `windows` × `amd64`, `arm64`) na
+[última release](https://github.com/lbernardo/k12r/releases/latest) e confira com o `checksums.txt`
+(`sha256sum --ignore-missing -c checksums.txt`). Os comandos passo a passo estão no site da documentação.
+
 ## Desenvolvimento
 
 Requisitos: Go 1.26, Docker, kubectl e um cluster local (kind recomendado).
