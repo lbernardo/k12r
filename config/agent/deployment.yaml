@@ -22,8 +22,7 @@ spec:
       containers:
       - name: agent
         image: k12r:dev
-        command: ["/k12r"]
-        args: ["agent"]
+        command: ["/k12r-agent"]
         env:
         - name: K12R_CLUSTER
           valueFrom:

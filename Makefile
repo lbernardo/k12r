@@ -78,12 +78,14 @@ lint-config: golangci-lint ## Verify golangci-lint linter configuration
 ##@ Build
 
 .PHONY: build
-build: manifests generate fmt vet ## Build manager binary.
+build: manifests generate fmt vet ## Build the k12r CLI, the manager and the agent.
 	go build -o bin/k12r ./cmd/k12r
+	go build -o bin/k12r-manager ./cmd/k12r-manager
+	go build -o bin/k12r-agent ./cmd/k12r-agent
 
 .PHONY: run
 run: manifests generate fmt vet ## Run a controller from your host.
-	go run ./cmd/k12r manager --metrics-secure=false
+	go run ./cmd/k12r-manager --metrics-secure=false
 
 ##@ Web console
 

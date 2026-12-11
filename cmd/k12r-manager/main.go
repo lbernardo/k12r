@@ -79,11 +79,22 @@ func envOr(key, def string) string {
 	return def
 }
 
-func newManagerCommand() *cobra.Command {
+// version is overridden at build time with -ldflags "-X main.version=...".
+var version = "dev"
+
+func main() {
+	if err := newCommand().Execute(); err != nil {
+		os.Exit(1)
+	}
+}
+
+func newCommand() *cobra.Command {
 	var o managerOptions
 	cmd := &cobra.Command{
-		Use:   "manager",
-		Short: "Run the k12r cluster manager (controllers, API, proxy)",
+		Use:          "k12r-manager",
+		Short:        "Run the k12r manager: controllers, API, web console, kube proxy and agent tunnel",
+		SilenceUsage: true,
+		Version:      version,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			return runManager(o)
 		},

@@ -128,7 +128,7 @@ Rodando o agente localmente contra outro cluster (ex.: um segundo kind):
 ```bash
 kubectl -n k12r-system get secret k12r-ca -o jsonpath='{.data.tls\.crt}' | base64 -d > /tmp/k12r-ca.crt
 export K12R_AGENT_TOKEN=$(kubectl -n k12r-system get secret dev-br-agent-token -o jsonpath='{.data.token}' | base64 -d)
-KUBECONFIG=/tmp/target.kubeconfig go run ./cmd/k12r agent \
+KUBECONFIG=/tmp/target.kubeconfig go run ./cmd/k12r-agent \
   --manager-address localhost:7443 --cluster dev-br --ca-file /tmp/k12r-ca.crt
 ```
 

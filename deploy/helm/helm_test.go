@@ -459,11 +459,11 @@ func TestAgentDefaults(t *testing.T) {
 			t.Errorf("%s -> %s/%s", env, n, k)
 		}
 	}
-	if !reflect.DeepEqual(get(t, dep, "spec.template.spec.containers.0.command"), []any{"/k12r"}) {
+	if !reflect.DeepEqual(get(t, dep, "spec.template.spec.containers.0.command"), []any{"/k12r-agent"}) {
 		t.Errorf("command = %v", get(t, dep, "spec.template.spec.containers.0.command"))
 	}
-	if !reflect.DeepEqual(args(t, dep), []string{"agent"}) {
-		t.Errorf("args = %v", args(t, dep))
+	if len(args(t, dep)) != 0 {
+		t.Errorf("args = %v, want none", args(t, dep))
 	}
 	if get(t, dep, "spec.template.spec.volumes.0.secret.secretName") != agentName {
 		t.Errorf("volumes = %v", get(t, dep, "spec.template.spec.volumes"))

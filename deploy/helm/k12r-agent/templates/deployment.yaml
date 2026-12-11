@@ -29,10 +29,9 @@ spec:
       - name: agent
         image: {{ include "k12r-agent.image" . | quote }}
         imagePullPolicy: {{ .Values.image.pullPolicy }}
-        command: ["/k12r"]
-        args:
-        - agent
+        command: ["/k12r-agent"]
         {{- if .Values.serverName }}
+        args:
         - --server-name={{ .Values.serverName }}
         {{- end }}
         env:

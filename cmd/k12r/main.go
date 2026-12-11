@@ -16,7 +16,6 @@ func main() {
 		SilenceUsage: true,
 		Version:      version,
 	}
-	root.AddCommand(newManagerCommand(), newAgentCommand())
 	root.AddCommand(cliCommands()...)
 	if err := root.Execute(); err != nil {
 		os.Exit(1)

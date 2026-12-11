@@ -33,11 +33,22 @@ type agentOptions struct {
 	zap            zap.Options
 }
 
-func newAgentCommand() *cobra.Command {
+// version is overridden at build time with -ldflags "-X main.version=...".
+var version = "dev"
+
+func main() {
+	if err := newCommand().Execute(); err != nil {
+		os.Exit(1)
+	}
+}
+
+func newCommand() *cobra.Command {
 	var o agentOptions
 	cmd := &cobra.Command{
-		Use:   "agent",
-		Short: "Run the k12r agent inside a target cluster",
+		Use:          "k12r-agent",
+		Short:        "Run the k12r agent inside a target cluster",
+		SilenceUsage: true,
+		Version:      version,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			return runAgent(o)
 		},
