@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { msg } from '@/i18n'
 import { GeneralSettings } from './GeneralSettings'
+import { NotificationsSettings } from './NotificationsSettings'
 
 export interface SettingsSection {
   /** Path under /settings; '' is the section shown first. */
@@ -15,4 +16,5 @@ export interface SettingsSection {
  */
 export const settingsSections: SettingsSection[] = [
   { path: '', label: msg('General'), element: <GeneralSettings /> },
+  { path: 'notifications', label: msg('Notifications'), element: <NotificationsSettings /> },
 ]
