@@ -12,6 +12,6 @@ func (s *Server) handleSettings(w http.ResponseWriter, _ *http.Request, _ *auth.
 	st.TunnelAddress = s.cfg.TunnelAddress
 	st.CertTTL = s.cfg.CertTTL.String()
 	st.RequireAdminMFA = s.cfg.RequireAdminMFA
-	st.OIDC.Enabled = s.cfg.OIDC != nil
+	st.OIDC = s.oidcSettings()
 	writeJSON(w, http.StatusOK, st)
 }

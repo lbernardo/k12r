@@ -22,6 +22,7 @@ import (
 	"github.com/lbernardo/k12r/internal/fleet"
 	"github.com/lbernardo/k12r/internal/pki"
 	"github.com/lbernardo/k12r/internal/proxy"
+	"github.com/lbernardo/k12r/internal/settings"
 	"github.com/lbernardo/k12r/internal/store"
 	"github.com/lbernardo/k12r/internal/tunnel"
 )
@@ -63,6 +64,8 @@ type Components struct {
 	CA       *pki.CA
 	Registry *tunnel.Registry
 	Audit    *audit.Writer
+	// Settings holds the runtime settings edited from the console.
+	Settings *settings.Store
 }
 
 // Setup creates every component and adds it to mgr. setupClient must not be
@@ -133,13 +136,31 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		log.Info("Created initial admin; its password is in a Secret", "user", auth.InitialAdminName, "secret", o.Namespace+"/"+auth.InitialAdminSecret)
 	}
 
-	var oidcClient *auth.OIDC
-	if o.OIDC != nil {
-		cfg := *o.OIDC
-		cfg.RedirectURL = o.ExternalURL.JoinPath("auth/oidc/callback").String()
-		if oidcClient, err = auth.NewOIDC(ctx, cfg); err != nil {
+	// Runtime settings; secrets in them are sealed with a key derived from the CA's.
+	settingsKey, err := settings.DeriveKey(ca.KeyPEM, "settings")
+	if err != nil {
+		return nil, err
+	}
+	settingsStore, err := settings.New(settings.PGBackend{Pool: db.Pool}, settingsKey)
+	if err != nil {
+		return nil, err
+	}
+
+	// Single sign-on: flags/Helm win; otherwise the console's stored config applies.
+	oidcManager := &auth.OIDCManager{
+		Store:       settingsStore,
+		RedirectURL: o.ExternalURL.JoinPath("auth/oidc/callback").String(),
+		Static:      o.OIDC,
+	}
+	if err := oidcManager.Start(ctx); err != nil {
+		if o.OIDC != nil {
 			return nil, fmt.Errorf("OIDC provider: %w", err)
 		}
+		// A stored config that fails must not lock everyone out: local sign-in still works.
+		log.Error(err, "Could not apply the stored single sign-on config; single sign-on is off")
+	}
+	if err := mgr.Add(oidcRefresher{m: oidcManager, log: log.WithName("oidc")}); err != nil {
+		return nil, fmt.Errorf("add OIDC refresher: %w", err)
 	}
 
 	// HTTPS: login pages, API and kube proxy.
@@ -173,14 +194,15 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		ServerCA:        serverCA,
 		ExternalURL:     o.ExternalURL,
 		CertTTL:         o.CertTTL,
-		OIDC:            oidcClient,
+		OIDCManager:     oidcManager,
 		Audit:           writer,
 		Namespace:       o.Namespace,
 		TunnelAddress:   tunnelExternalAddress(o),
 		RequireAdminMFA: o.RequireAdminMFA,
 		WebAuthnOrigins: o.WebAuthnOrigins,
 		AuditLog:        audit.PGQuerier{Pool: db.Pool},
-		Settings:        settings(o),
+		Settings:        settingsView(o),
+		SettingsStore:   settingsStore,
 		Proxy:           kubeProxy,
 		Console:         kubeProxy,
 		Log:             log.WithName("api"),
@@ -203,7 +225,7 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 	}); err != nil {
 		return nil, fmt.Errorf("add HTTPS server: %w", err)
 	}
-	return &Components{CA: ca, Registry: registry, Audit: writer}, nil
+	return &Components{CA: ca, Registry: registry, Audit: writer, Settings: settingsStore}, nil
 }
 
 func tunnelExternalAddress(o Options) string {
@@ -221,7 +243,7 @@ func tunnelExternalAddress(o Options) string {
 	return net.JoinHostPort(o.ExternalURL.Hostname(), port)
 }
 
-func settings(o Options) apitypes.Settings {
+func settingsView(o Options) apitypes.Settings {
 	sessionTTL := o.SessionTTL
 	if sessionTTL <= 0 {
 		sessionTTL = auth.DefaultSessionTTL
@@ -237,3 +259,17 @@ func settings(o Options) apitypes.Settings {
 	}
 	return st
 }
+
+// oidcRefresher applies single sign-on changes saved on other replicas.
+type oidcRefresher struct {
+	m   *auth.OIDCManager
+	log logr.Logger
+}
+
+func (r oidcRefresher) Start(ctx context.Context) error {
+	r.m.Run(ctx, 30*time.Second, func(err error) { r.log.Error(err, "Could not apply the stored single sign-on config") })
+	return nil
+}
+
+// NeedLeaderElection is false: every replica serves sign-ins.
+func (oidcRefresher) NeedLeaderElection() bool { return false }

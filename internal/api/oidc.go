@@ -38,7 +38,7 @@ func (s *Server) setFlowCookie(w http.ResponseWriter, value string, maxAge int) 
 }
 
 func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
-	if s.cfg.OIDC == nil {
+	if s.oidc() == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -58,7 +58,7 @@ func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setFlowCookie(w, sealed, int(oidcFlowTTL.Seconds()))
-	http.Redirect(w, r, s.cfg.OIDC.AuthCodeURL(f.State, f.Nonce, f.Verifier), http.StatusFound)
+	http.Redirect(w, r, s.oidc().AuthCodeURL(f.State, f.Nonce, f.Verifier), http.StatusFound)
 }
 
 // loginError sends the browser back to the console's sign-in page, which
@@ -72,7 +72,7 @@ func loginError(w http.ResponseWriter, r *http.Request, next, code string) {
 }
 
 func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
-	if s.cfg.OIDC == nil {
+	if s.oidc() == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -101,12 +101,17 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusUnauthorized, "", "identity provider error: "+e)
 		return
 	}
-	claims, err := s.cfg.OIDC.Exchange(r.Context(), q.Get("code"), f.Verifier, f.Nonce)
+	client := s.oidc()
+	if client == nil {
+		fail(http.StatusUnauthorized, "", "single sign-on was turned off")
+		return
+	}
+	claims, err := client.Exchange(r.Context(), q.Get("code"), f.Verifier, f.Nonce)
 	if err != nil {
 		fail(http.StatusUnauthorized, "", err.Error())
 		return
 	}
-	user, err := s.oidcUser(r.Context(), claims)
+	user, err := s.oidcUser(r.Context(), client, claims)
 	if err != nil {
 		fail(http.StatusForbidden, claims.Email, err.Error())
 		return
@@ -121,13 +126,13 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 
 // oidcUser finds the User for the claims, provisioning it when allowed. Local
 // accounts can never be taken over through OIDC.
-func (s *Server) oidcUser(ctx context.Context, claims auth.Claims) (*v1alpha1.User, error) {
+func (s *Server) oidcUser(ctx context.Context, client *auth.OIDC, claims auth.Claims) (*v1alpha1.User, error) {
 	u, err := auth.FindUserByEmail(ctx, s.cfg.Client, claims.Email)
 	if err != nil {
 		return nil, err
 	}
 	if u == nil {
-		if !s.cfg.OIDC.AutoProvision() {
+		if !client.AutoProvision() {
 			return nil, errors.New("user is not provisioned")
 		}
 		u = &v1alpha1.User{

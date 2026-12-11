@@ -244,14 +244,40 @@ type AuditPage struct {
 	Next  string       `json:"next,omitempty"`
 }
 
-// OIDCSettings is the single sign-on configuration, without secrets.
+// OIDCSettings is the single sign-on configuration, without the client
+// secret: SecretSet only says whether one is stored. Source is "helm" when the
+// deployment sets it (read-only in the console), "console" when an admin did,
+// and empty when single sign-on is off. RedirectURL is what to register at the
+// identity provider.
 type OIDCSettings struct {
 	Enabled       bool     `json:"enabled"`
+	Source        string   `json:"source,omitempty"`
 	IssuerURL     string   `json:"issuerURL,omitempty"`
 	ClientID      string   `json:"clientID,omitempty"`
+	SecretSet     bool     `json:"secretSet"`
 	GroupsClaim   string   `json:"groupsClaim,omitempty"`
 	Scopes        []string `json:"scopes,omitempty"`
 	AutoProvision bool     `json:"autoProvision"`
+	RedirectURL   string   `json:"redirectURL,omitempty"`
+}
+
+// OIDCConfigRequest is the body of PUT /api/v1/settings/oidc and of the test
+// action. An empty ClientSecret keeps the stored one.
+type OIDCConfigRequest struct {
+	IssuerURL     string   `json:"issuerURL"`
+	ClientID      string   `json:"clientID"`
+	ClientSecret  string   `json:"clientSecret,omitempty"`
+	GroupsClaim   string   `json:"groupsClaim,omitempty"`
+	Scopes        []string `json:"scopes,omitempty"`
+	AutoProvision bool     `json:"autoProvision"`
+}
+
+// OIDCTestResult is the answer of POST /api/v1/settings/oidc/test.
+type OIDCTestResult struct {
+	Issuer                string   `json:"issuer"`
+	AuthorizationEndpoint string   `json:"authorizationEndpoint"`
+	TokenEndpoint         string   `json:"tokenEndpoint"`
+	Warnings              []string `json:"warnings,omitempty"`
 }
 
 // Settings is the read-only manager configuration shown to admins. Durations

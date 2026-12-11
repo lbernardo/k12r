@@ -17,7 +17,8 @@ import { PermissionDetailPage } from '@/features/permissions/PermissionDetailPag
 import { PermissionFormPage } from '@/features/permissions/PermissionFormPage'
 import { PermissionsPage } from '@/features/permissions/PermissionsPage'
 import { ProfilePage } from '@/features/profile/ProfilePage'
-import { SettingsPage } from '@/features/settings/SettingsPage'
+import { SettingsLayout } from '@/features/settings/SettingsLayout'
+import { settingsSections } from '@/features/settings/sections'
 import { UserDetailPage } from '@/features/users/UserDetailPage'
 import { UserFormPage } from '@/features/users/UserFormPage'
 import { UsersPage } from '@/features/users/UsersPage'
@@ -51,7 +52,11 @@ export const appRoutes: RouteObject[] = [
   { path: 'permissions/:name/edit', element: <RequireRole role="admin"><PermissionFormPage /></RequireRole> },
   { path: 'audit', element: <AuditPage /> },
   { path: 'profile', element: <ProfilePage /> },
-  { path: 'settings', element: <RequireRole role="admin"><SettingsPage /></RequireRole> },
+  {
+    path: 'settings',
+    element: <RequireRole role="admin"><SettingsLayout /></RequireRole>,
+    children: settingsSections.map((s) => (s.path ? { path: s.path, element: s.element } : { index: true, element: s.element })),
+  },
   { path: '*', element: <NotFound /> },
 ]
 

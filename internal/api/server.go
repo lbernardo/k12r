@@ -19,6 +19,7 @@ import (
 	"github.com/lbernardo/k12r/internal/audit"
 	"github.com/lbernardo/k12r/internal/auth"
 	"github.com/lbernardo/k12r/internal/pki"
+	"github.com/lbernardo/k12r/internal/settings"
 	webui "github.com/lbernardo/k12r/web"
 )
 
@@ -34,6 +35,9 @@ type Config struct {
 	ExternalURL *url.URL
 	CertTTL     time.Duration // default 8h
 	OIDC        *auth.OIDC    // nil disables single sign-on
+	// OIDCManager, when set, replaces OIDC: it holds the client that can be
+	// reconfigured at runtime and serves /api/v1/settings/oidc.
+	OIDCManager *auth.OIDCManager
 	// RequireAdminMFA makes local admins enroll and use a second factor.
 	RequireAdminMFA bool
 	// WebAuthnOrigins are origins besides ExternalURL that security keys may
@@ -52,7 +56,10 @@ type Config struct {
 	// Settings holds the values GET /api/v1/settings reports that the API
 	// does not know by itself (session TTL, retention, OIDC details).
 	Settings apitypes.Settings
-	Proxy    http.Handler // mounted on /k8s/
+	// SettingsStore keeps runtime settings edited from the console (see
+	// package settings); nil disables them.
+	SettingsStore *settings.Store
+	Proxy         http.Handler // mounted on /k8s/
 	// Console serves the web console's requests to clusters; nil disables them.
 	Console Console
 	Now     func() time.Time
@@ -167,6 +174,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/accessrequests/{name}/deny", s.authenticated(s.decide(verbDeny)))
 	s.mux.HandleFunc("POST /api/v1/accessrequests/{name}/revoke", s.authenticated(s.decide(verbRevoke)))
 	s.mux.HandleFunc("GET /api/v1/settings", s.admin(s.handleSettings))
+	s.mux.HandleFunc("GET /api/v1/settings/oidc", s.admin(s.handleGetOIDCSettings))
+	s.mux.HandleFunc("PUT /api/v1/settings/oidc", s.admin(s.handlePutOIDCSettings))
+	s.mux.HandleFunc("DELETE /api/v1/settings/oidc", s.admin(s.handleDeleteOIDCSettings))
+	s.mux.HandleFunc("POST /api/v1/settings/oidc/test", s.admin(s.handleTestOIDCSettings))
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}

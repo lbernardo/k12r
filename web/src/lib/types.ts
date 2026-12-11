@@ -187,14 +187,37 @@ export interface Settings {
   auditRetention: string
   auditFailClosed: boolean
   requireAdminMFA: boolean
-  oidc: {
-    enabled: boolean
-    issuerURL?: string
-    clientID?: string
-    groupsClaim?: string
-    scopes?: string[]
-    autoProvision: boolean
-  }
+  oidc: OIDCSettings
+}
+
+/** Single sign-on as the API reports it; the client secret is never included. */
+export interface OIDCSettings {
+  enabled: boolean
+  /** "helm" when the deployment sets it (read-only here), "console" when an admin did. */
+  source?: 'helm' | 'console'
+  issuerURL?: string
+  clientID?: string
+  secretSet: boolean
+  groupsClaim?: string
+  scopes?: string[]
+  autoProvision: boolean
+  redirectURL?: string
+}
+
+export interface OIDCConfigRequest {
+  issuerURL: string
+  clientID: string
+  clientSecret?: string
+  groupsClaim?: string
+  scopes?: string[]
+  autoProvision: boolean
+}
+
+export interface OIDCTestResult {
+  issuer: string
+  authorizationEndpoint: string
+  tokenEndpoint: string
+  warnings?: string[]
 }
 
 export type LoginStatus = 'ok' | 'mfa_required' | 'mfa_enrollment_required'

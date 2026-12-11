@@ -26,6 +26,7 @@ const (
 	TypeCRDUpdate         = "crd.update"
 	TypeCRDDelete         = "crd.delete"
 	TypeAgentTokenViewed  = "cluster.agent_token_viewed"
+	TypeConfigOIDCUpdated = "config.oidc_updated"
 
 	TypeAccessRequestCreate  = "accessrequest.create"
 	TypeAccessRequestApprove = "accessrequest.approve"

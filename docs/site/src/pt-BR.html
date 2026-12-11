@@ -412,7 +412,21 @@ k12r logout</code></pre>
 
 <section class="chapter" data-id="sso" data-title="Login único (SSO)" data-group="Administração">
   <h2>Login único (SSO)</h2>
-  <p class="lede">Entre com OpenID Connect (authorization code com PKCE).</p>
+  <p class="lede">Entre com OpenID Connect (authorization code com PKCE). Configure pelo console ou com valores do Helm.</p>
+  <h3>Pelo console</h3>
+  <ol>
+    <li>Abra <strong>Configurações → Login único</strong> (só admins) e copie a <strong>URI de redirecionamento</strong>, <code>&lt;externalUrl&gt;/auth/oidc/callback</code>. Cadastre-a no seu provedor de identidade.</li>
+    <li>Preencha a URL do emissor, o client ID, o client secret, a claim de grupos e os escopos. Escolha se novos usuários são criados no primeiro login.</li>
+    <li>Clique em <strong>Testar conexão</strong>. O k12r busca o documento de descoberta do provedor e diz o que está errado, ou avisa sobre escopos e claims que o provedor não lista.</li>
+    <li>Clique em <strong>Salvar e aplicar</strong>. A mudança vale na hora, sem reiniciar, e as outras réplicas a pegam em cerca de 30 segundos. Se a nova configuração não puder ser inicializada, ela não é salva e a atual continua funcionando.</li>
+  </ol>
+  <ul>
+    <li>O client secret é criptografado em repouso (AES-256-GCM, com chave derivada da chave privada da CA no Secret <code>k12r-ca</code>) e nunca é devolvido pela API; o console só sabe que há um definido. Deixe o campo vazio para mantê-lo. Se a CA for substituída, informe o segredo de novo.</li>
+    <li>Salvar ou desligar registra um evento de auditoria <code>config.oidc_updated</code>, sem o segredo.</li>
+    <li><strong>Desligar o login único</strong> remove a configuração guardada. As contas locais nunca são afetadas, então um admin sempre pode entrar com senha.</li>
+  </ul>
+  <div class="callout"><span class="label">O Helm tem precedência</span><p>Quando <code>oidc.issuerUrl</code> (ou <code>--oidc-issuer-url</code>) está definido, o console mostra a configuração somente leitura, com o rótulo <em>Definido pelo Helm</em>, e recusa alterações. Para gerenciá-la pelo console, remova os valores de OIDC do deploy e reinicie o k12r.</p></div>
+  <h3>Com valores do Helm</h3>
 <pre data-lang="bash"><code>kubectl -n k12r-system create secret generic k12r-oidc --from-literal=client-secret=SEGREDO
 helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version &lt;nova-versão&gt; --namespace k12r-system --reuse-values \
   --set oidc.issuerUrl=https://idp.example.com \

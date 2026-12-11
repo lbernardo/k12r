@@ -3,7 +3,7 @@ import { RequireAuth } from '@/lib/auth'
 import { admin } from '@/test/fixtures'
 import { mockApi } from '@/test/mockApi'
 import { renderRoutes } from '@/test/render'
-import { SettingsPage } from './SettingsPage'
+import { GeneralSettings } from './GeneralSettings'
 
 test('shows how the manager is configured', async () => {
   mockApi({
@@ -19,9 +19,8 @@ test('shows how the manager is configured', async () => {
       oidc: { enabled: true, issuerURL: 'https://idp.example.com', clientID: 'k12r', groupsClaim: 'groups', scopes: ['openid', 'email'], autoProvision: false },
     },
   })
-  renderRoutes([{ path: '/settings', element: <RequireAuth><SettingsPage /></RequireAuth> }], '/settings')
-  expect(await screen.findByText('https://idp.example.com')).toBeInTheDocument()
-  expect(screen.getByText('Required for admins')).toBeInTheDocument()
+  renderRoutes([{ path: '/settings', element: <RequireAuth><GeneralSettings /></RequireAuth> }], '/settings')
+  expect(await screen.findByText('Required for admins')).toBeInTheDocument()
   expect(screen.getByText('Requests are refused')).toBeInTheDocument()
   expect(screen.getByText('8h0m0s')).toBeInTheDocument()
 })
