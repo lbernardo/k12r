@@ -125,6 +125,7 @@ function UserForm({ initial }: { initial?: User }) {
               value={permissions}
               onChange={setPermissions}
               suggestions={(perms.data ?? []).map((p) => p.metadata.name)}
+              warnUnknown="permission"
               placeholder="dev-edit"
             />
           </Field>

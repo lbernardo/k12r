@@ -71,13 +71,13 @@ function GroupForm({ initial }: { initial?: Group }) {
             <Input id={`${id}-display`} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
           </Field>
           <Field id={`${id}-members`} label="Members" hint="k12r usernames.">
-            <TagInput id={`${id}-members`} value={members} onChange={setMembers} suggestions={(users.data ?? []).map((u) => u.metadata.name)} />
+            <TagInput id={`${id}-members`} value={members} onChange={setMembers} suggestions={(users.data ?? []).map((u) => u.metadata.name)} warnUnknown="user" />
           </Field>
           <Field id={`${id}-idp`} label="Identity provider groups" hint="Users signing in with single sign-on join this group when their identity provider puts them in one of these groups.">
-            <TagInput id={`${id}-idp`} value={oidcGroups} onChange={setOidcGroups} placeholder="acme:eng" />
+            <TagInput id={`${id}-idp`} value={oidcGroups} onChange={setOidcGroups} suggestions={[...new Set((users.data ?? []).flatMap((u) => u.status?.idpGroups ?? []))].sort()} placeholder="acme:eng" />
           </Field>
           <Field id={`${id}-perms`} label="Permissions">
-            <TagInput id={`${id}-perms`} value={permissions} onChange={setPermissions} suggestions={(perms.data ?? []).map((p) => p.metadata.name)} />
+            <TagInput id={`${id}-perms`} value={permissions} onChange={setPermissions} suggestions={(perms.data ?? []).map((p) => p.metadata.name)} warnUnknown="permission" />
           </Field>
           {save.isError && !apiErr?.causes.length && <ErrorBanner error={save.error} />}
           <div className="flex gap-2">

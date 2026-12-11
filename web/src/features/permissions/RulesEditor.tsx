@@ -3,7 +3,7 @@ import { useId } from 'react'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { TagInput } from '@/ui/TagInput'
-import { commonResources, emptyRule, verbPresets, VERBS, type FormErrors, type RuleDraft } from './rules'
+import { apiGroupSuggestions, commonResources, emptyRule, verbPresets, VERBS, type FormErrors, type RuleDraft } from './rules'
 
 function RuleCard({ index, rule, onChange, onRemove, error }: {
   index: number
@@ -23,7 +23,7 @@ function RuleCard({ index, rule, onChange, onRemove, error }: {
         <TagInput id={`${id}-res`} value={rule.resources} onChange={(resources) => onChange({ ...rule, resources })} suggestions={commonResources} />
       </Field>
       <Field id={`${id}-groups`} label="API groups" hint="core for pods, services and configmaps; apps for deployments; * for all.">
-        <TagInput id={`${id}-groups`} value={rule.apiGroups} onChange={(apiGroups) => onChange({ ...rule, apiGroups })} />
+        <TagInput id={`${id}-groups`} value={rule.apiGroups} onChange={(apiGroups) => onChange({ ...rule, apiGroups })} suggestions={apiGroupSuggestions} />
       </Field>
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">

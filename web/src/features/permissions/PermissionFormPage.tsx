@@ -1,9 +1,10 @@
 import { useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError, enc } from '@/lib/api'
-import { labelError } from '@/lib/labels'
-import { useClusters, useObject, useSave } from '@/lib/resources'
-import type { RolePermission } from '@/lib/types'
+import { useNamespaces } from '@/lib/kube'
+import { existingLabelTags, labelError } from '@/lib/labels'
+import { useClusters, useList, useObject, useSave } from '@/lib/resources'
+import type { Group, RolePermission, User } from '@/lib/types'
 import { Button, buttonClass } from '@/ui/Button'
 import { ErrorBanner } from '@/ui/ErrorBanner'
 import { Checkbox, Field, Input, Textarea } from '@/ui/Field'
@@ -13,8 +14,9 @@ import { Section } from '@/ui/Section'
 import { TagInput } from '@/ui/TagInput'
 import { useToast } from '@/ui/Toast'
 import { PreviewResult, usePreview } from './PreviewResult'
-import { clusterRoles, emptyForm, fromSpec, toSpec, validateForm, type FormErrors, type PermissionForm } from './rules'
-import { RulesEditor } from './RulesEditor'
+import { GrantPicker } from './GrantPicker'
+import { MatchedClusters } from './MatchedClusters'
+import { emptyForm, fromSpec, matchingClusters, toSpec, validateForm, type FormErrors, type PermissionForm } from './rules'
 
 export function PermissionFormPage() {
   const { name } = useParams()
@@ -29,11 +31,18 @@ function PermissionEditor({ initial }: { initial?: RolePermission }) {
   const navigate = useNavigate()
   const toast = useToast()
   const clusters = useClusters()
+  const users = useList<User>('users')
+  const groups = useList<Group>('groups')
   const save = useSave<RolePermission>('rolepermissions')
   const preview = usePreview()
   const [form, setForm] = useState<PermissionForm>(() => (initial ? fromSpec(initial.metadata.name, initial.spec) : emptyForm()))
   const [errors, setErrors] = useState<FormErrors>({})
   const set = <K extends keyof PermissionForm>(k: K, v: PermissionForm[K]) => setForm((f) => ({ ...f, [k]: v }))
+  const matched = matchingClusters(form, clusters.data ?? [])
+  const clusterNames = (clusters.data ?? []).map((c) => c.name)
+  const source = matched.find((c) => c.accessible && c.phase === 'Connected')
+  const namespaces = useNamespaces(source?.name ?? '', !!source && !form.allNamespaces)
+  const namespaceSource = source && namespaces.data ? source.name : null
   const apiErr = save.error instanceof ApiError ? save.error : null
   const back = initial ? `/permissions/${enc(initial.metadata.name)}` : '/permissions'
   const draft = () => ({ metadata: { name: form.name || 'new-permission' }, spec: toSpec(form, initial?.spec) })
@@ -76,11 +85,25 @@ function PermissionEditor({ initial }: { initial?: RolePermission }) {
 
           <Section title="Where" description="Clusters matching the names or the labels, in these namespaces.">
             <Field id={`${id}-cnames`} label="Clusters by name" error={errors.clusters}>
-              <TagInput id={`${id}-cnames`} value={form.clusterNames} onChange={(v) => set('clusterNames', v)} suggestions={(clusters.data ?? []).map((c) => c.name)} />
+              <TagInput
+                id={`${id}-cnames`}
+                value={form.clusterNames}
+                onChange={(v) => set('clusterNames', v)}
+                suggestions={clusterNames}
+                warnUnknown="cluster"
+              />
             </Field>
             <Field id={`${id}-clabels`} label="Clusters by label" hint="Every cluster with all these labels, including clusters added later.">
-              <TagInput id={`${id}-clabels`} value={form.selectorLabels} onChange={(v) => set('selectorLabels', v)} validate={labelError} placeholder="env=dev" />
+              <TagInput
+                id={`${id}-clabels`}
+                value={form.selectorLabels}
+                onChange={(v) => set('selectorLabels', v)}
+                validate={labelError}
+                suggestions={existingLabelTags(clusters.data)}
+                placeholder="env=dev"
+              />
             </Field>
+            <MatchedClusters clusters={matched} />
             <Checkbox
               label="All namespaces (cluster-wide)"
               hint="Binds with a ClusterRoleBinding, so it also covers cluster-scoped resources such as nodes."
@@ -88,31 +111,45 @@ function PermissionEditor({ initial }: { initial?: RolePermission }) {
               onChange={(e) => set('allNamespaces', e.target.checked)}
             />
             {!form.allNamespaces && (
-              <Field id={`${id}-ns`} label="Namespaces" error={errors.namespaces}>
-                <TagInput id={`${id}-ns`} value={form.namespaces} onChange={(v) => set('namespaces', v)} placeholder="team-a" />
+              <Field
+                id={`${id}-ns`}
+                label="Namespaces"
+                error={errors.namespaces}
+                hint={namespaceSource ? `Suggestions come from ${namespaceSource}.` : undefined}
+              >
+                <TagInput id={`${id}-ns`} value={form.namespaces} onChange={(v) => set('namespaces', v)} suggestions={namespaces.data ?? []} placeholder="team-a" />
               </Field>
             )}
           </Section>
 
-          <Section title="What" description="Reuse a ClusterRole that exists in the clusters, or write the rules here.">
-            <fieldset className="flex flex-col gap-2">
-              <legend className="sr-only">How access is defined</legend>
-              <label className="flex items-center gap-2">
-                <input type="radio" name={`${id}-mode`} className="accent-accent" checked={form.grantMode === 'clusterRole'} onChange={() => set('grantMode', 'clusterRole')} />
-                Existing ClusterRole
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="radio" name={`${id}-mode`} className="accent-accent" checked={form.grantMode === 'rules'} onChange={() => set('grantMode', 'rules')} />
-                Custom rules
-              </label>
-            </fieldset>
-            {form.grantMode === 'clusterRole' ? (
-              <Field id={`${id}-cr`} label="ClusterRole" error={errors.clusterRoleRef} hint="Kubernetes ships view, edit, admin and cluster-admin.">
-                <Input id={`${id}-cr`} mono list={`${id}-crs`} value={form.clusterRoleRef} onChange={(e) => set('clusterRoleRef', e.target.value)} />
-                <datalist id={`${id}-crs`}>{clusterRoles.map((r) => <option key={r} value={r} />)}</datalist>
-              </Field>
-            ) : (
-              <RulesEditor rules={form.rules} onChange={(r) => set('rules', r)} errors={errors} />
+          <Section title="What" description="Pick a level that Kubernetes already defines, reuse another ClusterRole, or write the rules.">
+            <GrantPicker form={form} errors={errors} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
+          </Section>
+
+          <Section title="Access requests" description="Let people ask for this permission for a while, instead of holding it all the time.">
+            <Checkbox
+              label="Users can request this permission"
+              hint="They pick a duration and a reason; an approver accepts or denies. The access ends by itself."
+              checked={form.requestable}
+              onChange={(e) => set('requestable', e.target.checked)}
+            />
+            {form.requestable && (
+              <div className="flex flex-col gap-3 border-l-2 border-line pl-4">
+                <Field
+                  id={`${id}-max`}
+                  label="Longest request"
+                  error={errors.maxDuration}
+                  hint="For example 30m, 2h or 1h30m. Leave empty for no limit."
+                >
+                  <Input id={`${id}-max`} mono className="w-40" value={form.maxDuration} onChange={(e) => set('maxDuration', e.target.value)} placeholder="2h" />
+                </Field>
+                <Field id={`${id}-au`} label="Approver users" hint="Administrators can always approve. Nobody approves their own request.">
+                  <TagInput id={`${id}-au`} value={form.approverUsers} onChange={(v) => set('approverUsers', v)} suggestions={(users.data ?? []).map((u) => u.metadata.name)} warnUnknown="user" />
+                </Field>
+                <Field id={`${id}-ag`} label="Approver groups">
+                  <TagInput id={`${id}-ag`} value={form.approverGroups} onChange={(v) => set('approverGroups', v)} suggestions={(groups.data ?? []).map((g) => g.metadata.name)} warnUnknown="group" />
+                </Field>
+              </div>
             )}
           </Section>
 

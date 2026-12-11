@@ -6,6 +6,7 @@ import { isAdmin, useCurrentUser } from '@/lib/auth'
 import { labelTags } from '@/lib/labels'
 import { useObject, useRemove } from '@/lib/resources'
 import type { RolePermission, RolePermissionPreview } from '@/lib/types'
+import { prettyDuration } from '@/lib/duration'
 import { Button, buttonClass } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { ErrorBanner } from '@/ui/ErrorBanner'
@@ -67,6 +68,26 @@ export function PermissionDetailPage() {
                 <ul className="flex flex-col gap-0.5 font-mono text-xs">
                   {(spec.rules ?? []).map((r, i) => <li key={i}>{ruleSummary(r)}</li>)}
                 </ul>
+              ),
+            ],
+            [
+              'Access requests',
+              spec.requestable ? (
+                <span className="flex flex-col gap-1">
+                  <span>
+                    Users can request it{spec.maxRequestDuration ? `, up to ${prettyDuration(spec.maxRequestDuration)}` : ', with no time limit'}
+                  </span>
+                  {(spec.approvers?.users?.length || spec.approvers?.groups?.length) ? (
+                    <span className="flex flex-wrap gap-1">
+                      {(spec.approvers.users ?? []).map((u) => <Tag key={`u-${u}`}>user {u}</Tag>)}
+                      {(spec.approvers.groups ?? []).map((g) => <Tag key={`g-${g}`}>group {g}</Tag>)}
+                    </span>
+                  ) : (
+                    <span className="text-muted">Only administrators approve.</span>
+                  )}
+                </span>
+              ) : (
+                'Not requestable'
               ),
             ],
             ['Status', ready ? <StatusBadge tone={ready.status === 'True' ? 'ok' : 'warn'}>{ready.reason ?? ready.status}</StatusBadge> : undefined],

@@ -1,9 +1,9 @@
 import { useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError, enc } from '@/lib/api'
-import { labelError, labelTags, parseLabels } from '@/lib/labels'
+import { existingLabelTags, labelError, labelTags, parseLabels } from '@/lib/labels'
 import { nameError } from '@/lib/names'
-import { useObject, useSave } from '@/lib/resources'
+import { useClusters, useObject, useSave } from '@/lib/resources'
 import type { ClusterObject } from '@/lib/types'
 import { Button, buttonClass } from '@/ui/Button'
 import { ErrorBanner } from '@/ui/ErrorBanner'
@@ -25,6 +25,7 @@ function ClusterForm({ initial }: { initial?: ClusterObject }) {
   const id = useId()
   const navigate = useNavigate()
   const toast = useToast()
+  const all = useClusters()
   const save = useSave<ClusterObject>('clusters')
   const [name, setName] = useState(initial?.metadata.name ?? '')
   const [displayName, setDisplayName] = useState(initial?.spec.displayName ?? '')
@@ -78,7 +79,7 @@ function ClusterForm({ initial }: { initial?: ClusterObject }) {
             <Textarea id={`${id}-desc`} value={description} onChange={(e) => setDescription(e.target.value)} />
           </Field>
           <Field id={`${id}-labels`} label="Labels" hint="key=value pairs. Permissions can select clusters by label.">
-            <TagInput id={`${id}-labels`} value={labels} onChange={setLabels} validate={labelError} placeholder="env=prod" />
+            <TagInput id={`${id}-labels`} value={labels} onChange={setLabels} validate={labelError} suggestions={existingLabelTags(all.data)} placeholder="env=prod" />
           </Field>
           {save.isError && !apiErr?.causes.length && <ErrorBanner error={save.error} />}
           <div className="flex gap-2">

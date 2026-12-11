@@ -1,5 +1,5 @@
 import type { RolePermissionSpec } from '@/lib/types'
-import { emptyForm, fromSpec, ruleSummary, toSpec, validateForm } from './rules'
+import { emptyForm, fromSpec, matchingClusters, ruleSummary, rulesFromYaml, toSpec, validateForm } from './rules'
 
 const full: RolePermissionSpec = {
   description: 'Edit team-a',
@@ -48,4 +48,68 @@ test('ruleSummary reads like a sentence', () => {
   expect(ruleSummary({ apiGroups: ['apps'], resources: ['deployments'], verbs: ['*'], resourceNames: ['web'] })).toBe(
     'all verbs on deployments (apps) named web',
   )
+})
+
+test('toSpec writes the request settings only while the permission is requestable', () => {
+  const base = { ...emptyForm(), clusterNames: ['prod'], allNamespaces: true, clusterRoleRef: 'view' }
+  const on = toSpec({ ...base, requestable: true, maxDuration: '2h', approverUsers: ['root'], approverGroups: ['sre'] })
+  expect(on).toMatchObject({ requestable: true, maxRequestDuration: '2h', approvers: { users: ['root'], groups: ['sre'] } })
+
+  const off = toSpec({ ...base, requestable: false, maxDuration: '2h', approverGroups: ['sre'] }, on)
+  expect(off).not.toHaveProperty('requestable')
+  expect(off).not.toHaveProperty('maxRequestDuration')
+  expect(off).not.toHaveProperty('approvers')
+
+  const noLimit = toSpec({ ...base, requestable: true }, on)
+  expect(noLimit).toEqual({ clusters: { names: ['prod'] }, namespaces: ['*'], clusterRoleRef: 'view', requestable: true })
+})
+
+test('validateForm checks the maximum request duration', () => {
+  const ok = { ...emptyForm(), name: 'a', clusterNames: ['x'], allNamespaces: true, requestable: true }
+  expect(validateForm({ ...ok, maxDuration: '90m' }, { creating: true })).toEqual({})
+  expect(validateForm({ ...ok, maxDuration: 'soon' }, { creating: true }).maxDuration).toMatch(/duration/)
+  expect(validateForm({ ...ok, requestable: false, maxDuration: 'soon' }, { creating: true })).toEqual({})
+})
+
+test('matchingClusters follows names and labels', () => {
+  const list: { name: string; labels?: Record<string, string> }[] = [
+    { name: 'dev', labels: { env: 'dev', tier: 'a' } },
+    { name: 'prod', labels: { env: 'prod' } },
+    { name: 'bare' },
+  ]
+  const form = { ...emptyForm(), clusterNames: ['bare'], selectorLabels: ['env=dev'] }
+  expect(matchingClusters(form, list).map((c) => c.name)).toEqual(['dev', 'bare'])
+  expect(matchingClusters({ ...emptyForm(), selectorLabels: ['env=dev', 'tier=b'] }, list)).toEqual([])
+})
+
+test('rulesFromYaml reads the rules of a ClusterRole or a Role', () => {
+  const yaml = `apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: reader, namespace: x}
+rules:
+- apiGroups: [""]
+  resources: [pods, pods/log]
+  verbs: [get, list]
+- apiGroups: [apps]
+  resources: [deployments]
+  resourceNames: [web]
+  verbs: ["*"]
+---
+kind: ClusterRole
+rules:
+- resources: [nodes]
+  verbs: [get]
+`
+  expect(rulesFromYaml(yaml)).toEqual({
+    rules: [
+      { apiGroups: ['core'], resources: ['pods', 'pods/log'], verbs: ['get', 'list'], resourceNames: [] },
+      { apiGroups: ['apps'], resources: ['deployments'], verbs: ['*'], resourceNames: ['web'] },
+      { apiGroups: ['core'], resources: ['nodes'], verbs: ['get'], resourceNames: [] },
+    ],
+  })
+})
+
+test('rulesFromYaml explains what it cannot import', () => {
+  expect(rulesFromYaml('kind: Deployment\nspec: {}')).toHaveProperty('error', expect.stringMatching(/ClusterRole or a Role/))
+  expect(rulesFromYaml('a: [unclosed')).toHaveProperty('error', expect.stringMatching(/not valid YAML/))
 })
