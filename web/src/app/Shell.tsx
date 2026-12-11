@@ -84,7 +84,7 @@ export function Shell() {
                 <span className={cn(fade, collapsed && 'opacity-0')}>{t(item.label)}</span>
                 {item.to === '/access' && pending > 0 && (
                   <>
-                    <span className="sr-only">{`${pending} to review`}</span>
+                    <span className="sr-only">{t('{count} to review', { count: pending })}</span>
                     <span aria-hidden className={cn('ml-auto rounded-full bg-accent px-1.5 text-2xs font-medium text-accent-ink', fade, collapsed && 'opacity-0')}>
                       {pending}
                     </span>

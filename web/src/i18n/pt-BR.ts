@@ -105,6 +105,7 @@ export const ptBR: Record<string, string> = {
   "Weak": "Fraca",
   "Medium": "Média",
   "Strong": "Forte",
+  "{count} to review": "{count} para avaliar",
   "Comment": "Comentário",
   "Comment (optional)": "Comentário (opcional)",
   "Computing…": "Calculando…",

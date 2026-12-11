@@ -105,6 +105,7 @@ export const es: Record<string, string> = {
   "Weak": "Débil",
   "Medium": "Media",
   "Strong": "Fuerte",
+  "{count} to review": "{count} por revisar",
   "Comment": "Comentario",
   "Comment (optional)": "Comentario (opcional)",
   "Computing…": "Calculando…",
