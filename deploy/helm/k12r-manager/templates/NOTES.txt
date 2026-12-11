@@ -11,6 +11,12 @@ The Service {{ include "k12r-manager.fullname" . }} exposes https (8443) and the
 It is ClusterIP: use "kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "k12r-manager.fullname" . }} 8443:8443"
 or set service.type to NodePort or LoadBalancer (and tunnelExternalAddress) to reach it.
 {{- end }}
+{{- if .Values.ingress.enabled }}
+
+An Ingress publishes the console and API only. Agents still need the tunnel (7443): use service.type
+LoadBalancer or NodePort and set tunnelExternalAddress. Make sure the Ingress controller talks HTTPS
+to the backend (ingress-nginx: nginx.ingress.kubernetes.io/backend-protocol: HTTPS).
+{{- end }}
 {{- if .Values.postgresql.enabled }}
 
 WARNING: the bundled PostgreSQL is a single instance with no replication or backups.

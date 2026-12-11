@@ -55,11 +55,31 @@ metrics:
   address: "0"
   secure: true
 
+# ClusterIP, NodePort or LoadBalancer. Publishes the console/API (8443) and the agent tunnel (7443).
 service:
   type: ClusterIP
   httpsNodePort: null
   tunnelNodePort: null
   annotations: {}
+  # LoadBalancer only.
+  loadBalancerClass: ""
+  loadBalancerSourceRanges: []
+  externalTrafficPolicy: ""   # Cluster or Local (LoadBalancer and NodePort)
+
+# Optional Ingress for the console and API (port 8443) only.
+# The agent tunnel is mutual TLS and cannot go through an HTTP Ingress: expose it with
+# service.type LoadBalancer/NodePort (set tunnelExternalAddress) or a TCP passthrough.
+# k12r serves HTTPS, so tell your controller to talk HTTPS to the backend
+# (ingress-nginx: nginx.ingress.kubernetes.io/backend-protocol: HTTPS).
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: ""            # empty: the host of externalUrl
+  path: /
+  pathType: Prefix
+  tls:
+    secretName: ""    # a kubernetes.io/tls Secret for the host; empty: no tls block
 
 replicaCount: 1
 resources:

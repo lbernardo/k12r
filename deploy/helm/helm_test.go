@@ -545,3 +545,55 @@ func TestAgentServerName(t *testing.T) {
 		t.Errorf("args = %v", a)
 	}
 }
+
+func TestManagerNoIngressByDefault(t *testing.T) {
+	docs := render(t, managerChart, dbURL)
+	if find(docs, "Ingress", "") != nil {
+		t.Error("an Ingress is rendered by default")
+	}
+	svc := find(docs, "Service", "rel-k12r-manager")
+	if svc == nil {
+		svc = find(docs, "Service", "")
+	}
+	if got := get(t, svc, "spec.type"); got != "ClusterIP" {
+		t.Errorf("service type = %v", got)
+	}
+}
+
+func TestManagerLoadBalancer(t *testing.T) {
+	docs := render(t, managerChart, dbURL,
+		"service.type=LoadBalancer", "service.loadBalancerClass=example.com/lb",
+		"service.loadBalancerSourceRanges={10.0.0.0/8}", "service.externalTrafficPolicy=Local")
+	svc := find(docs, "Service", "")
+	if get(t, svc, "spec.type") != "LoadBalancer" || get(t, svc, "spec.loadBalancerClass") != "example.com/lb" ||
+		get(t, svc, "spec.externalTrafficPolicy") != "Local" || get(t, svc, "spec.loadBalancerSourceRanges.0") != "10.0.0.0/8" {
+		t.Errorf("service spec = %v", svc["spec"])
+	}
+}
+
+func TestManagerIngress(t *testing.T) {
+	docs := render(t, managerChart, dbURL,
+		"ingress.enabled=true", "ingress.className=nginx", "ingress.tls.secretName=k12r-tls",
+		`ingress.annotations.nginx\.ingress\.kubernetes\.io/backend-protocol=HTTPS`)
+	ing := find(docs, "Ingress", "")
+	if ing == nil {
+		t.Fatal("no Ingress rendered")
+	}
+	if get(t, ing, "spec.ingressClassName") != "nginx" ||
+		get(t, ing, "spec.rules.0.host") != "k12r.example.com" ||
+		get(t, ing, "spec.tls.0.hosts.0") != "k12r.example.com" ||
+		get(t, ing, "spec.tls.0.secretName") != "k12r-tls" ||
+		get(t, ing, "spec.rules.0.http.paths.0.backend.service.port.name") != "https" {
+		t.Errorf("ingress = %v", ing)
+	}
+	if ann, _ := get(t, ing, "metadata.annotations").(map[string]any); ann["nginx.ingress.kubernetes.io/backend-protocol"] != "HTTPS" {
+		t.Errorf("annotations = %v", ann)
+	}
+	docs = render(t, managerChart, dbURL, "ingress.enabled=true", "ingress.host=console.example.org")
+	if got := get(t, find(docs, "Ingress", ""), "spec.rules.0.host"); got != "console.example.org" {
+		t.Errorf("host = %v", got)
+	}
+	if get(t, find(docs, "Ingress", ""), "spec.tls") != nil {
+		t.Error("a tls block is rendered without a secret")
+	}
+}
