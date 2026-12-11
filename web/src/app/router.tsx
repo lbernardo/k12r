@@ -17,6 +17,7 @@ import { PermissionDetailPage } from '@/features/permissions/PermissionDetailPag
 import { PermissionFormPage } from '@/features/permissions/PermissionFormPage'
 import { PermissionsPage } from '@/features/permissions/PermissionsPage'
 import { ProfilePage } from '@/features/profile/ProfilePage'
+import { BackupPage } from '@/features/settings/BackupSettings'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { UserDetailPage } from '@/features/users/UserDetailPage'
 import { UserFormPage } from '@/features/users/UserFormPage'
@@ -52,6 +53,7 @@ export const appRoutes: RouteObject[] = [
   { path: 'audit', element: <AuditPage /> },
   { path: 'profile', element: <ProfilePage /> },
   { path: 'settings', element: <RequireRole role="admin"><SettingsPage /></RequireRole> },
+  { path: 'settings/backup', element: <RequireRole role="admin"><BackupPage /></RequireRole> },
   { path: '*', element: <NotFound /> },
 ]
 

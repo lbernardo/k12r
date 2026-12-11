@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { api } from '@/lib/api'
 import type { Settings } from '@/lib/types'
 import { ErrorBanner } from '@/ui/ErrorBanner'
@@ -42,6 +43,11 @@ export function SettingsPage() {
                   [t('When the audit store is down'), settings.data.auditFailClosed ? t('Requests are refused') : t('Requests continue unrecorded')],
                 ]}
               />
+            </Section>
+            <Section title={t('Backup')} description={t('Automatic backups to S3 or an S3-compatible bucket.')}>
+              <Link to="/settings/backup" className="text-accent hover:underline">
+                {t('Open backup settings')}
+              </Link>
             </Section>
             <Section title={t('Single sign-on')}>
               {settings.data.oidc.enabled ? (
