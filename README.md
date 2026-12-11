@@ -40,7 +40,7 @@ set `image.repository` and `image.tag`.
 Quick trial, with the bundled PostgreSQL (a single instance, no replication or backups):
 
 ```bash
-helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
+helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set postgresql.enabled=true
@@ -51,7 +51,7 @@ Production: use a managed database and an existing Secret with the DSN under the
 ```bash
 kubectl -n k12r-system create secret generic k12r-database \
   --from-literal=url='postgres://k12r:password@db.example.com:5432/k12r?sslmode=require'
-helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
+helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set database.existingSecret=k12r-database
@@ -74,7 +74,7 @@ In each target cluster, with kubectl pointing at it, save the k12r CA as `k12r-c
 in the console) and run:
 
 ```bash
-helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.1.0 \
+helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set cluster=<cluster> \
   --set managerAddress=<tunnelAddress> \

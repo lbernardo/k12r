@@ -2,5 +2,5 @@ apiVersion: v2
 name: k12r-agent
 description: "k12r agent: connects a cluster to the k12r manager and applies its RBAC"
 type: application
-version: 0.2.0
-appVersion: "0.2.0"
+version: 0.3.0
+appVersion: "0.3.0"

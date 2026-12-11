@@ -37,7 +37,7 @@ Para usar um build seu, troque o chart por `./deploy/helm/k12r-manager` (ou `k12
 Teste rápido, com o PostgreSQL embutido (instância única, sem replicação nem backup):
 
 ```bash
-helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
+helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set postgresql.enabled=true
@@ -48,7 +48,7 @@ Produção: use um banco gerenciado e um Secret existente com o DSN na chave `ur
 ```bash
 kubectl -n k12r-system create secret generic k12r-database \
   --from-literal=url='postgres://k12r:senha@db.example.com:5432/k12r?sslmode=require'
-helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
+helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set database.existingSecret=k12r-database
@@ -71,7 +71,7 @@ Em cada cluster de destino, com o kubectl apontando para ele, salve a CA do k12r
 (aba Agent do cluster no console) e rode:
 
 ```bash
-helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.1.0 \
+helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set cluster=<cluster> \
   --set managerAddress=<tunnelAddress> \

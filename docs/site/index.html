@@ -148,7 +148,7 @@
       <p>Any cluster works. The image (<code>lbernardo12/k12r</code>) and the charts are published on Docker Hub, so nothing needs to be built.</p>
 <pre data-lang="bash"><code>kind create cluster --name hub</code></pre></li>
     <li><strong>Install the manager</strong>
-<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
+<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://localhost:8443 \
   --set postgresql.enabled=true
@@ -184,7 +184,7 @@ kubectl delete pod web -n default   <span class="tk-c"># forbidden</span></code>
   <div class="callout"><span class="label">Charts and image</span><p>They are on Docker Hub: the image is <code>lbernardo12/k12r</code> and the charts are <code>oci://registry-1.docker.io/lbernardo12/k12r-manager</code> and <code>.../k12r-agent</code>. To run your own build, use <code>docker build -t k12r:&lt;tag&gt; .</code>, install the charts from a checkout (<code>./deploy/helm/k12r-manager</code>, <code>./deploy/helm/k12r-agent</code>) and set <code>image.repository</code>, <code>image.tag</code> and <code>image.pullPolicy</code> to match.</p></div>
 
   <h3 data-id="install-trial">Trial: bundled PostgreSQL</h3>
-<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
+<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set postgresql.enabled=true</code></pre>
@@ -196,7 +196,7 @@ kubectl delete pod web -n default   <span class="tk-c"># forbidden</span></code>
 kubectl -n k12r-system create secret generic k12r-database \
   --from-literal=url='postgres://k12r:PASSWORD@db.example.com:5432/k12r?sslmode=require'
 
-helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
+helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system \
   --set externalUrl=https://k12r.example.com \
   --set database.existingSecret=k12r-database</code></pre>
@@ -215,7 +215,7 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
   </table></div>
   <p>The agent tunnel uses mutual TLS, so it cannot go through an HTTP Ingress. Keep the Service as <code>LoadBalancer</code> or <code>NodePort</code> for the tunnel (set <code>tunnelExternalAddress</code>), or use a TCP proxy that passes it through without terminating it.</p>
   <p>Console behind an Ingress and tunnel on a LoadBalancer. k12r serves HTTPS, so tell the controller to use HTTPS to the backend (ingress-nginx shown):</p>
-<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.2.0 \
+<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set postgresql.enabled=true \
@@ -255,7 +255,7 @@ spec:
 
   <h3 data-id="clusters-agent">Install the agent</h3>
   <p>The cluster's <em>Agent</em> tab in the console shows this command already filled in. Run it with <code>kubectl</code> pointing at the <strong>target</strong> cluster:</p>
-<pre data-lang="bash"><code>helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.1.0 \
+<pre data-lang="bash"><code>helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set cluster=prod-us \
   --set managerAddress=k12r.example.com:7443 \
@@ -268,7 +268,7 @@ spec:
 
   <h3 data-id="clusters-same">Manager and agent in the same cluster</h3>
   <p>To let people reach the hub itself through k12r, install an agent on it too. The agent talks to the manager inside the cluster using the Service DNS name (<code>RELEASE.NAMESPACE.svc</code>, here <code>k12r.k12r-system.svc</code>), which must be in <code>tunnelHostnames</code> so the tunnel certificate is valid for it.</p>
-<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
+<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set postgresql.enabled=true \
@@ -286,7 +286,7 @@ EOF
 TOKEN=$(kubectl -n k12r-system get secret hub-agent-token -o jsonpath='{.data.token}' | base64 -d)
 curl -sk https://k12r.example.com/ca.crt -o k12r-ca.crt   # use --cacert if the certificate is trusted
 
-helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.1.0 \
+helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.3.0 \
   --namespace k12r-system \
   --set cluster=hub \
   --set managerAddress=k12r.k12r-system.svc:7443 \
@@ -296,7 +296,7 @@ helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-ag
 
   <h3 data-id="clusters-upgrade-same">Already installed? Add the in-cluster address</h3>
   <p>If the manager is running without <code>k12r.k12r-system.svc</code> in its certificates (the Quickstart install, for example), add it with an upgrade. <code>--reuse-values</code> keeps everything else, and the manager issues the tunnel certificate when it starts, so the restart from the upgrade picks up the new names.</p>
-<pre data-lang="bash"><code>helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.2.0 \
+<pre data-lang="bash"><code>helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --reuse-values \
   --set-json 'tunnelHostnames=["k12r.k12r-system.svc","localhost"]' \
   --set tunnelExternalAddress=k12r.k12r-system.svc:7443</code></pre>
@@ -306,7 +306,7 @@ helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-ag
   <p>For a trial on your machine, the manager and its agent can live in the same <code>kind</code> cluster. The console and the CLI reach the manager through <code>port-forward</code>, while the agent uses the in-cluster address and never leaves the cluster.</p>
 <pre data-lang="bash"><code>kind create cluster --name hub
 
-helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.2.0 \
+helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://localhost:8443 \
   --set postgresql.enabled=true \
@@ -899,7 +899,7 @@ curl --cacert $CERT/server-ca.crt --cert $CERT/client.crt --key $CERT/client.key
       <p>Qualquer cluster serve. A imagem (<code>lbernardo12/k12r</code>) e os charts estão publicados no Docker Hub, então não há nada para construir.</p>
 <pre data-lang="bash"><code>kind create cluster --name hub</code></pre></li>
     <li><strong>Instale o manager</strong>
-<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
+<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://localhost:8443 \
   --set postgresql.enabled=true
@@ -935,7 +935,7 @@ kubectl delete pod web -n default   <span class="tk-c"># negado</span></code></p
   <div class="callout"><span class="label">Charts e imagem</span><p>Estão no Docker Hub: a imagem é <code>lbernardo12/k12r</code> e os charts são <code>oci://registry-1.docker.io/lbernardo12/k12r-manager</code> e <code>.../k12r-agent</code>. Para usar um build seu, rode <code>docker build -t k12r:&lt;tag&gt; .</code>, instale os charts de um checkout (<code>./deploy/helm/k12r-manager</code>, <code>./deploy/helm/k12r-agent</code>) e ajuste <code>image.repository</code>, <code>image.tag</code> e <code>image.pullPolicy</code>.</p></div>
 
   <h3 data-id="install-trial">Teste: PostgreSQL embutido</h3>
-<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
+<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set postgresql.enabled=true</code></pre>
@@ -947,7 +947,7 @@ kubectl delete pod web -n default   <span class="tk-c"># negado</span></code></p
 kubectl -n k12r-system create secret generic k12r-database \
   --from-literal=url='postgres://k12r:SENHA@db.example.com:5432/k12r?sslmode=require'
 
-helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
+helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system \
   --set externalUrl=https://k12r.example.com \
   --set database.existingSecret=k12r-database</code></pre>
@@ -966,7 +966,7 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
   </table></div>
   <p>O túnel dos agentes usa mTLS, então não passa por um Ingress HTTP. Mantenha o Service como <code>LoadBalancer</code> ou <code>NodePort</code> para o túnel (defina <code>tunnelExternalAddress</code>), ou use um proxy TCP que o repasse sem terminá-lo.</p>
   <p>Console atrás de um Ingress e túnel em um LoadBalancer. O k12r serve HTTPS, então diga ao controller para falar HTTPS com o backend (exemplo com ingress-nginx):</p>
-<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.2.0 \
+<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set postgresql.enabled=true \
@@ -1006,7 +1006,7 @@ spec:
 
   <h3 data-id="clusters-agent">Instalar o agente</h3>
   <p>A aba <em>Agente</em> do cluster no console mostra este comando já preenchido. Execute com o <code>kubectl</code> apontando para o cluster <strong>alvo</strong>:</p>
-<pre data-lang="bash"><code>helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.1.0 \
+<pre data-lang="bash"><code>helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set cluster=prod-us \
   --set managerAddress=k12r.example.com:7443 \
@@ -1019,7 +1019,7 @@ spec:
 
   <h3 data-id="clusters-same">Manager e agente no mesmo cluster</h3>
   <p>Para que as pessoas alcancem o próprio hub pelo k12r, instale um agente nele também. O agente fala com o manager dentro do cluster pelo nome DNS do Service (<code>RELEASE.NAMESPACE.svc</code>, aqui <code>k12r.k12r-system.svc</code>), que precisa estar em <code>tunnelHostnames</code> para o certificado do túnel ser válido.</p>
-<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
+<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set postgresql.enabled=true \
@@ -1037,7 +1037,7 @@ EOF
 TOKEN=$(kubectl -n k12r-system get secret hub-agent-token -o jsonpath='{.data.token}' | base64 -d)
 curl -sk https://k12r.example.com/ca.crt -o k12r-ca.crt   # use --cacert se o certificado for confiável
 
-helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.1.0 \
+helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.3.0 \
   --namespace k12r-system \
   --set cluster=hub \
   --set managerAddress=k12r.k12r-system.svc:7443 \
@@ -1047,7 +1047,7 @@ helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-ag
 
   <h3 data-id="clusters-upgrade-same">Já instalou? Adicione o endereço interno</h3>
   <p>Se o manager está rodando sem <code>k12r.k12r-system.svc</code> nos certificados (como na instalação do Início rápido), adicione-o com um upgrade. O <code>--reuse-values</code> mantém o resto, e o manager emite o certificado do túnel ao iniciar, então o restart do upgrade já usa os novos nomes.</p>
-<pre data-lang="bash"><code>helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.2.0 \
+<pre data-lang="bash"><code>helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --reuse-values \
   --set-json 'tunnelHostnames=["k12r.k12r-system.svc","localhost"]' \
   --set tunnelExternalAddress=k12r.k12r-system.svc:7443</code></pre>
@@ -1057,7 +1057,7 @@ helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-ag
   <p>Para testar na sua máquina, o manager e o agente podem ficar no mesmo cluster <code>kind</code>. O console e a CLI chegam ao manager por <code>port-forward</code>, enquanto o agente usa o endereço interno e não sai do cluster.</p>
 <pre data-lang="bash"><code>kind create cluster --name hub
 
-helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.2.0 \
+helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://localhost:8443 \
   --set postgresql.enabled=true \
