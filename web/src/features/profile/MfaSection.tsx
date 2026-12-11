@@ -12,6 +12,7 @@ import { useToast } from '@/ui/Toast'
 import { CodeInput } from '@/features/auth/CodeInput'
 import { TotpEnrollment } from '@/features/auth/TotpEnrollment'
 import { SecurityKeys } from './SecurityKeys'
+import { t } from '@/i18n'
 
 export const mfaKey = ['me', 'mfa'] as const
 
@@ -32,13 +33,13 @@ export function MfaSection({ me }: { me: Me }) {
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-3">
-          <h2 id={`${id}-title`} className="text-sm font-semibold">Two-factor authentication</h2>
-          {me.mfaEnabled ? <StatusBadge tone="ok">On</StatusBadge> : <StatusBadge tone="idle">Off</StatusBadge>}
+          <h2 id={`${id}-title`} className="text-sm font-semibold">{t('Two-factor authentication')}</h2>
+          {me.mfaEnabled ? <StatusBadge tone="ok">{t('On')}</StatusBadge> : <StatusBadge tone="idle">{t('Off')}</StatusBadge>}
         </div>
         <p className="text-muted">
           {me.mfaRequired
-            ? 'Your account requires a second factor at every sign-in. Keep at least one.'
-            : 'Ask for a second factor at every sign-in, after your password.'}
+            ? t('Your account requires a second factor at every sign-in. Keep at least one.')
+            : t('Ask for a second factor at every sign-in, after your password.')}
         </p>
       </div>
       {mfa.isError && <ErrorBanner error={mfa.error} onRetry={() => void mfa.refetch()} />}
@@ -67,7 +68,7 @@ function AuthenticatorApp({ on, locked, onChange }: { on: boolean; locked: boole
       start.reset()
       setCode('')
       await onChange()
-      toast({ tone: 'ok', text: 'Authenticator app is on' })
+      toast({ tone: 'ok', text: t('Authenticator app is on') })
     },
   })
   const disable = useMutation({
@@ -77,7 +78,7 @@ function AuthenticatorApp({ on, locked, onChange }: { on: boolean; locked: boole
       setPassword('')
       setDisableCode('')
       await onChange()
-      toast({ tone: 'ok', text: 'Authenticator app is off' })
+      toast({ tone: 'ok', text: t('Authenticator app is off') })
     },
   })
 
@@ -92,52 +93,52 @@ function AuthenticatorApp({ on, locked, onChange }: { on: boolean; locked: boole
 
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="font-medium">Authenticator app</h3>
+      <h3 className="font-medium">{t('Authenticator app')}</h3>
       {on ? (
         <div className="flex flex-col gap-2">
-          <p className="text-muted">Signing in can use a code from your authenticator app.</p>
+          <p className="text-muted">{t('Signing in can use a code from your authenticator app.')}</p>
           {locked ? (
-            <p className="text-muted">It's your only second factor, so it can't be turned off. Add a security key first.</p>
+            <p className="text-muted">{t("It's your only second factor, so it can't be turned off. Add a security key first.")}</p>
           ) : (
             <div>
-              <Button onClick={() => setDisabling(true)}>Turn off</Button>
+              <Button onClick={() => setDisabling(true)}>{t('Turn off')}</Button>
             </div>
           )}
         </div>
       ) : start.data ? (
         <form onSubmit={onConfirm} className="flex max-w-sm flex-col gap-3">
           <TotpEnrollment enrollment={start.data} />
-          <Field id={`${id}-code`} label="Authentication code">
+          <Field id={`${id}-code`} label={t('Authentication code')}>
             <CodeInput id={`${id}-code`} value={code} onChange={setCode} />
           </Field>
           {confirm.isError && <ErrorBanner error={confirm.error} />}
           <div className="flex gap-2">
-            <Button type="submit" variant="primary" disabled={confirm.isPending || code.length !== 6}>Confirm and turn on</Button>
-            <Button variant="ghost" onClick={() => start.reset()}>Cancel</Button>
+            <Button type="submit" variant="primary" disabled={confirm.isPending || code.length !== 6}>{t('Confirm and turn on')}</Button>
+            <Button variant="ghost" onClick={() => start.reset()}>{t('Cancel')}</Button>
           </div>
         </form>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="text-muted">Use a 6-digit code from an app such as 1Password, Google Authenticator or Authy.</p>
+          <p className="text-muted">{t('Use a 6-digit code from an app such as 1Password, Google Authenticator or Authy.')}</p>
           {start.isError && <ErrorBanner error={start.error} />}
           <div>
-            <Button variant="primary" disabled={start.isPending} onClick={() => start.mutate()}>Turn on</Button>
+            <Button variant="primary" disabled={start.isPending} onClick={() => start.mutate()}>{t('Turn on')}</Button>
           </div>
         </div>
       )}
 
-      <Dialog open={disabling} onOpenChange={setDisabling} title="Turn off the authenticator app" description="Confirm with your password and a current code.">
+      <Dialog open={disabling} onOpenChange={setDisabling} title={t('Turn off the authenticator app')} description={t('Confirm with your password and a current code.')}>
         <form onSubmit={onDisable} className="flex flex-col gap-3">
-          <Field id={`${id}-pw`} label="Password">
+          <Field id={`${id}-pw`} label={t('Password')}>
             <Input id={`${id}-pw`} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
-          <Field id={`${id}-dcode`} label="Authentication code">
+          <Field id={`${id}-dcode`} label={t('Authentication code')}>
             <CodeInput id={`${id}-dcode`} value={disableCode} onChange={setDisableCode} />
           </Field>
           {disable.isError && <ErrorBanner error={disable.error} />}
           <div className="flex justify-end gap-2">
-            <Button onClick={() => setDisabling(false)}>Cancel</Button>
-            <Button type="submit" variant="danger" disabled={disable.isPending || !password || disableCode.length !== 6}>Turn off</Button>
+            <Button onClick={() => setDisabling(false)}>{t('Cancel')}</Button>
+            <Button type="submit" variant="danger" disabled={disable.isPending || !password || disableCode.length !== 6}>{t('Turn off')}</Button>
           </div>
         </form>
       </Dialog>

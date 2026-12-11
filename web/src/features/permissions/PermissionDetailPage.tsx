@@ -17,6 +17,7 @@ import { StatusBadge, Tag } from '@/ui/Status'
 import { useToast } from '@/ui/Toast'
 import { PreviewResult } from './PreviewResult'
 import { ruleSummary } from './rules'
+import { t } from '@/i18n'
 
 export function PermissionDetailPage() {
   const { name = '' } = useParams()
@@ -40,14 +41,14 @@ export function PermissionDetailPage() {
   return (
     <>
       <PageHeader
-        back={{ to: '/permissions', label: 'Permissions' }}
+        back={{ to: '/permissions', label: t('Permissions') }}
         title={<span className="font-mono">{name}</span>}
         context={spec.description}
         actions={
           isAdmin(me) && (
             <>
-              <Link to={`/permissions/${enc(name)}/edit`} className={buttonClass()}>Edit</Link>
-              <Button variant="danger" onClick={() => setDeleting(true)}>Delete</Button>
+              <Link to={`/permissions/${enc(name)}/edit`} className={buttonClass()}>{t('Edit')}</Link>
+              <Button variant="danger" onClick={() => setDeleting(true)}>{t('Delete')}</Button>
             </>
           )
         }
@@ -55,14 +56,14 @@ export function PermissionDetailPage() {
       <PageBody>
         <Properties
           items={[
-            ['Clusters by name', spec.clusters.names?.length ? tags(spec.clusters.names) : undefined],
-            ['Clusters by label', spec.clusters.selector ? tags(labelTags(spec.clusters.selector.matchLabels)) : undefined],
-            ['Namespaces', spec.namespaces[0] === '*' ? 'All namespaces (cluster-wide)' : tags(spec.namespaces)],
+            [t('Clusters by name'), spec.clusters.names?.length ? tags(spec.clusters.names) : undefined],
+            [t('Clusters by label'), spec.clusters.selector ? tags(labelTags(spec.clusters.selector.matchLabels)) : undefined],
+            [t('Namespaces'), spec.namespaces[0] === '*' ? t('All namespaces (cluster-wide)') : tags(spec.namespaces)],
             [
-              'Grants',
+              t('Grants'),
               spec.clusterRoleRef ? (
                 <span>
-                  ClusterRole <code className="font-mono">{spec.clusterRoleRef}</code>
+                  {t('ClusterRole')} <code className="font-mono">{spec.clusterRoleRef}</code>
                 </span>
               ) : (
                 <ul className="flex flex-col gap-0.5 font-mono text-xs">
@@ -71,29 +72,29 @@ export function PermissionDetailPage() {
               ),
             ],
             [
-              'Access requests',
+              t('Access requests'),
               spec.requestable ? (
                 <span className="flex flex-col gap-1">
                   <span>
-                    Users can request it{spec.maxRequestDuration ? `, up to ${prettyDuration(spec.maxRequestDuration)}` : ', with no time limit'}
+                    {t('Users can request it')}{spec.maxRequestDuration ? t(', up to {duration}', { duration: prettyDuration(spec.maxRequestDuration) }) : t(', with no time limit')}
                   </span>
                   {(spec.approvers?.users?.length || spec.approvers?.groups?.length) ? (
                     <span className="flex flex-wrap gap-1">
-                      {(spec.approvers.users ?? []).map((u) => <Tag key={`u-${u}`}>user {u}</Tag>)}
-                      {(spec.approvers.groups ?? []).map((g) => <Tag key={`g-${g}`}>group {g}</Tag>)}
+                      {(spec.approvers.users ?? []).map((u) => <Tag key={`u-${u}`}>{t('user')} {u}</Tag>)}
+                      {(spec.approvers.groups ?? []).map((g) => <Tag key={`g-${g}`}>{t('group')} {g}</Tag>)}
                     </span>
                   ) : (
-                    <span className="text-muted">Only administrators approve.</span>
+                    <span className="text-muted">{t('Only administrators approve.')}</span>
                   )}
                 </span>
               ) : (
-                'Not requestable'
+                t('Not requestable')
               ),
             ],
-            ['Status', ready ? <StatusBadge tone={ready.status === 'True' ? 'ok' : 'warn'}>{ready.reason ?? ready.status}</StatusBadge> : undefined],
+            [t('Status'), ready ? <StatusBadge tone={ready.status === 'True' ? 'ok' : 'warn'}>{ready.reason ?? ready.status}</StatusBadge> : undefined],
           ]}
         />
-        <Section title="In effect" description="Who has this permission now, and the RBAC objects k12r keeps in each cluster.">
+        <Section title={t('In effect')} description={t('Who has this permission now, and the RBAC objects k12r keeps in each cluster.')}>
           {effect.isPending && <Loading />}
           {effect.isError && <ErrorBanner error={effect.error} onRetry={() => void effect.refetch()} />}
           {effect.data && <PreviewResult preview={effect.data} />}
@@ -102,13 +103,13 @@ export function PermissionDetailPage() {
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={`Delete permission ${name}`}
-        body="k12r removes its RBAC objects from every cluster, so everyone who has it loses that access."
+        title={t('Delete permission {name}', { name })}
+        body={t('k12r removes its RBAC objects from every cluster, so everyone who has it loses that access.')}
         confirmText={name}
-        actionLabel="Delete permission"
+        actionLabel={t('Delete permission')}
         onConfirm={async () => {
           await remove.mutateAsync(name)
-          toast({ tone: 'ok', text: `Deleted permission ${name}` })
+          toast({ tone: 'ok', text: t('Deleted permission {name}', { name }) })
           navigate('/permissions', { replace: true })
         }}
       />

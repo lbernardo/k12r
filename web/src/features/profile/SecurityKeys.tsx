@@ -10,6 +10,7 @@ import { Dialog } from '@/ui/Dialog'
 import { ErrorBanner } from '@/ui/ErrorBanner'
 import { Field, Input } from '@/ui/Field'
 import { useToast } from '@/ui/Toast'
+import { t } from '@/i18n'
 
 // SecurityKeys lists the user's WebAuthn keys and adds or removes them.
 // lastFactor is set when removing the only key would leave an account that
@@ -36,7 +37,7 @@ export function SecurityKeys({ keys, lastFactor, onChange }: {
     onSuccess: async (key) => {
       setAdding(false)
       await onChange()
-      toast({ tone: 'ok', text: `Added ${key.name}` })
+      toast({ tone: 'ok', text: t('Added {name}', { name: key.name }) })
     },
   })
   const remove = useMutation({
@@ -45,7 +46,7 @@ export function SecurityKeys({ keys, lastFactor, onChange }: {
       setRemoving(null)
       setPassword('')
       await onChange()
-      toast({ tone: 'ok', text: `Removed ${key.name}` })
+      toast({ tone: 'ok', text: t('Removed {name}', { name: key.name }) })
     },
   })
 
@@ -65,10 +66,10 @@ export function SecurityKeys({ keys, lastFactor, onChange }: {
 
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="font-medium">Security keys</h3>
-      <p className="text-muted">Sign in with Touch ID, Windows Hello, your phone or a USB security key.</p>
+      <h3 className="font-medium">{t('Security keys')}</h3>
+      <p className="text-muted">{t('Sign in with Touch ID, Windows Hello, your phone or a USB security key.')}</p>
       {keys.length > 0 && (
-        <ul aria-label="Your security keys" className="divide-y divide-line border border-line bg-surface">
+        <ul aria-label={t('Your security keys')} className="divide-y divide-line border border-line bg-surface">
           {keys.map((k) => (
             <li key={k.id} className="flex items-center justify-between gap-3 px-3 py-2">
               <span className="flex min-w-0 items-center gap-2">
@@ -76,63 +77,63 @@ export function SecurityKeys({ keys, lastFactor, onChange }: {
                 <span className="min-w-0">
                   <span className="block truncate">{k.name}</span>
                   <span className="block text-xs text-muted">
-                    Added <time title={formatTimestamp(k.createdAt)}>{formatRelative(k.createdAt)}</time>
+                    {t('Added')} <time title={formatTimestamp(k.createdAt)}>{formatRelative(k.createdAt)}</time>
                     {' · '}
-                    {k.lastUsedAt ? <>Last used <time title={formatTimestamp(k.lastUsedAt)}>{formatRelative(k.lastUsedAt)}</time></> : 'Never used'}
+                    {k.lastUsedAt ? <>{t('Last used')} <time title={formatTimestamp(k.lastUsedAt)}>{formatRelative(k.lastUsedAt)}</time></> : t('Never used')}
                   </span>
                 </span>
               </span>
               <Button
                 size="sm"
-                aria-label={`Remove ${k.name}`}
+                aria-label={t('Remove {name}', { name: k.name })}
                 disabled={lastFactor}
-                title={lastFactor ? 'Your account requires two-factor authentication. Add another key or an authenticator app first.' : undefined}
+                title={lastFactor ? t('Your account requires two-factor authentication. Add another key or an authenticator app first.') : undefined}
                 onClick={() => {
                   remove.reset()
                   setRemoving(k)
                 }}
               >
-                Remove
+                {t('Remove')}
               </Button>
             </li>
           ))}
         </ul>
       )}
       {!supported ? (
-        <p className="text-muted">This browser can't register security keys.</p>
+        <p className="text-muted">{t("This browser can't register security keys.")}</p>
       ) : adding ? (
         <form onSubmit={onAdd} className="flex max-w-sm flex-col gap-3">
-          <Field id={`${id}-name`} label="Name" hint="So you can tell your keys apart.">
+          <Field id={`${id}-name`} label={t('Name')} hint={t('So you can tell your keys apart.')}>
             <Input id={`${id}-name`} required maxLength={64} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
           {add.isError && <ErrorBanner error={add.error} />}
           <div className="flex gap-2">
             <Button type="submit" variant="primary" disabled={add.isPending || !name.trim()}>
-              {add.isPending ? 'Waiting for your key…' : 'Register key'}
+              {add.isPending ? t('Waiting for your key…') : t('Register key')}
             </Button>
-            <Button variant="ghost" onClick={() => setAdding(false)}>Cancel</Button>
+            <Button variant="ghost" onClick={() => setAdding(false)}>{t('Cancel')}</Button>
           </div>
         </form>
       ) : (
         <div>
-          <Button onClick={startAdding}>Add security key</Button>
+          <Button onClick={startAdding}>{t('Add security key')}</Button>
         </div>
       )}
 
       <Dialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
-        title={`Remove ${removing?.name ?? 'security key'}`}
-        description="You won't be able to sign in with this key anymore. Confirm with your password."
+        title={t('Remove {name}', { name: removing?.name ?? t('security key') })}
+        description={t("You won't be able to sign in with this key anymore. Confirm with your password.")}
       >
         <form onSubmit={onRemove} className="flex flex-col gap-3">
-          <Field id={`${id}-pw`} label="Password">
+          <Field id={`${id}-pw`} label={t('Password')}>
             <Input id={`${id}-pw`} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           {remove.isError && <ErrorBanner error={remove.error} />}
           <div className="flex justify-end gap-2">
-            <Button onClick={() => setRemoving(null)}>Cancel</Button>
-            <Button type="submit" variant="danger" disabled={remove.isPending || !password}>Remove</Button>
+            <Button onClick={() => setRemoving(null)}>{t('Cancel')}</Button>
+            <Button type="submit" variant="danger" disabled={remove.isPending || !password}>{t('Remove')}</Button>
           </div>
         </form>
       </Dialog>

@@ -1,6 +1,7 @@
 import * as D from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { t } from '@/i18n'
 
 export function Drawer({ open, onOpenChange, title, children }: {
   open: boolean
@@ -18,7 +19,7 @@ export function Drawer({ open, onOpenChange, title, children }: {
         >
           <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3">
             <D.Title className="truncate font-medium">{title}</D.Title>
-            <D.Close aria-label="Close" className="rounded p-1 text-muted hover:bg-raised hover:text-ink">
+            <D.Close aria-label={t('Close')} className="rounded p-1 text-muted hover:bg-raised hover:text-ink">
               <X className="size-4" />
             </D.Close>
           </div>

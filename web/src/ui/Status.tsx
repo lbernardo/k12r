@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ClusterPhase } from '@/lib/types'
 import { cn } from './cn'
+import { t } from '@/i18n'
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'idle' | 'accent'
 
@@ -12,7 +13,7 @@ export function StatusBadge({ tone, children }: { tone: Tone; children: ReactNod
   return (
     <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium', text[tone])}>
       <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', dot[tone])} />
-      {children}
+      {typeof children === 'string' ? t(children) : children}
     </span>
   )
 }

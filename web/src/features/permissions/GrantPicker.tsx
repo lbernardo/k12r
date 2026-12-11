@@ -6,15 +6,16 @@ import { Field, Input, Textarea } from '@/ui/Field'
 import { cn } from '@/ui/cn'
 import { RulesEditor } from './RulesEditor'
 import { rulesFromYaml, type FormErrors, type PermissionForm, type RuleDraft } from './rules'
+import { msg, t } from '@/i18n'
 
 type Choice = 'view' | 'edit' | 'admin' | 'other' | 'rules'
 
 const choices: { id: Choice; title: string; text: string }[] = [
-  { id: 'view', title: 'View', text: 'Read most objects. No secrets, no changes.' },
-  { id: 'edit', title: 'Edit', text: 'Read and change most objects, including secrets.' },
-  { id: 'admin', title: 'Admin', text: 'Edit, plus roles and bindings inside a namespace.' },
-  { id: 'other', title: 'Another ClusterRole', text: 'Reuse a ClusterRole that exists in the clusters.' },
-  { id: 'rules', title: 'Custom rules', text: 'Write exactly what is allowed, like a Role.' },
+  { id: 'view', title: msg('View'), text: msg('Read most objects. No secrets, no changes.') },
+  { id: 'edit', title: msg('Edit'), text: msg('Read and change most objects, including secrets.') },
+  { id: 'admin', title: msg('Admin'), text: msg('Edit, plus roles and bindings inside a namespace.') },
+  { id: 'other', title: msg('Another ClusterRole'), text: msg('Reuse a ClusterRole that exists in the clusters.') },
+  { id: 'rules', title: msg('Custom rules'), text: msg('Write exactly what is allowed, like a Role.') },
 ]
 
 export function choiceOf(f: Pick<PermissionForm, 'grantMode' | 'clusterRoleRef'>): Choice {
@@ -40,7 +41,7 @@ export function GrantPicker({ form, errors, onChange }: {
 
   return (
     <div className="flex flex-col gap-3">
-      <div role="radiogroup" aria-label="How access is defined" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      <div role="radiogroup" aria-label={t('How access is defined')} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {choices.map((c) => {
           const on = current === c.id
           return (
@@ -62,8 +63,8 @@ export function GrantPicker({ form, errors, onChange }: {
                 onChange={() => choose(c.id)}
               />
               <div>
-                <label htmlFor={`${id}-${c.id}`} className="cursor-pointer font-medium">{c.title}</label>
-                <p id={`${id}-${c.id}-d`} className="text-xs text-muted">{c.text}</p>
+                <label htmlFor={`${id}-${c.id}`} className="cursor-pointer font-medium">{t(c.title)}</label>
+                <p id={`${id}-${c.id}-d`} className="text-xs text-muted">{t(c.text)}</p>
               </div>
             </div>
           )
@@ -71,7 +72,7 @@ export function GrantPicker({ form, errors, onChange }: {
       </div>
 
       {current === 'other' && (
-        <Field id={`${id}-cr`} label="ClusterRole name" error={errors.clusterRoleRef} hint="Must exist in every target cluster.">
+        <Field id={`${id}-cr`} label={t('ClusterRole name')} error={errors.clusterRoleRef} hint={t('Must exist in every target cluster.')}>
           <Input id={`${id}-cr`} mono autoFocus value={form.clusterRoleRef} onChange={(e) => onChange({ clusterRoleRef: e.target.value })} />
         </Field>
       )}
@@ -79,14 +80,13 @@ export function GrantPicker({ form, errors, onChange }: {
       {current === 'rules' && (
         <>
           <p className="text-xs text-muted">
-            k12r saves these rules as a ClusterRole named <code>k12r:{form.name || '<name>'}</code> in each cluster. In specific namespaces it
-            binds that role with a RoleBinding in each one, so it works like a Role there; with all namespaces it uses a ClusterRoleBinding.
+            {t('k12r saves these rules as a ClusterRole named')} <code>k12r:{form.name || '<name>'}</code> {t('in each cluster. In specific namespaces it binds that role with a RoleBinding in each one, so it works like a Role there; with all namespaces it uses a ClusterRoleBinding.')}
           </p>
           <RulesEditor rules={form.rules} onChange={(rules) => onChange({ rules })} errors={errors} />
           <div>
             <Button size="sm" onClick={() => setImporting(true)}>
               <FileUp aria-hidden className="size-3.5" />
-              Import from YAML
+              {t('Import from YAML')}
             </Button>
           </div>
           <ImportDialog
@@ -124,17 +124,17 @@ function ImportDialog({ open, onOpenChange, onImport }: {
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Import rules from YAML"
-      description="Paste a ClusterRole or a Role. Its rules replace the ones in the form."
+      title={t('Import rules from YAML')}
+      description={t('Paste a ClusterRole or a Role. Its rules replace the ones in the form.')}
       wide
       footer={
         <>
-          <Button onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button variant="primary" onClick={run} disabled={!text.trim()}>Import rules</Button>
+          <Button onClick={() => onOpenChange(false)}>{t('Cancel')}</Button>
+          <Button variant="primary" onClick={run} disabled={!text.trim()}>{t('Import rules')}</Button>
         </>
       }
     >
-      <Field id={id} label="YAML" error={error ?? undefined}>
+      <Field id={id} label={t('YAML')} error={error ?? undefined}>
         <Textarea id={id} mono rows={12} value={text} onChange={(e) => { setText(e.target.value); setError(null) }} placeholder={'kind: ClusterRole\nrules:\n- apiGroups: [""]\n  resources: [pods]\n  verbs: [get, list]'} />
       </Field>
     </Dialog>

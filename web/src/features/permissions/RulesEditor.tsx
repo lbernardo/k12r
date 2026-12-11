@@ -4,6 +4,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { TagInput } from '@/ui/TagInput'
 import { apiGroupSuggestions, commonResources, emptyRule, verbPresets, VERBS, type FormErrors, type RuleDraft } from './rules'
+import { t } from '@/i18n'
 
 function RuleCard({ index, rule, onChange, onRemove, error }: {
   index: number
@@ -18,22 +19,22 @@ function RuleCard({ index, rule, onChange, onRemove, error }: {
     onChange({ ...rule, verbs: on ? [...rule.verbs, verb] : rule.verbs.filter((v) => v !== verb) })
   return (
     <fieldset className="flex flex-col gap-3 border border-line bg-surface p-4">
-      <legend className="px-1 text-xs font-medium text-muted">Rule {index + 1}</legend>
-      <Field id={`${id}-res`} label="Resources" hint="Plural names, such as pods or deployments. Subresources: pods/log.">
+      <legend className="px-1 text-xs font-medium text-muted">{t('Rule')} {index + 1}</legend>
+      <Field id={`${id}-res`} label={t('Resources')} hint={t('Plural names, such as pods or deployments. Subresources: pods/log.')}>
         <TagInput id={`${id}-res`} value={rule.resources} onChange={(resources) => onChange({ ...rule, resources })} suggestions={commonResources} />
       </Field>
-      <Field id={`${id}-groups`} label="API groups" hint="core for pods, services and configmaps; apps for deployments; * for all.">
+      <Field id={`${id}-groups`} label={t('API groups')} hint={t('core for pods, services and configmaps; apps for deployments; * for all.')}>
         <TagInput id={`${id}-groups`} value={rule.apiGroups} onChange={(apiGroups) => onChange({ ...rule, apiGroups })} suggestions={apiGroupSuggestions} />
       </Field>
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted">Verbs</span>
-          <Button size="sm" onClick={() => onChange({ ...rule, verbs: [...verbPresets.read] })}>Read only</Button>
-          <Button size="sm" onClick={() => onChange({ ...rule, verbs: [...verbPresets.write] })}>Read and write</Button>
-          <Button size="sm" onClick={() => onChange({ ...rule, verbs: [...verbPresets.all] })}>All verbs (*)</Button>
+          <span className="text-xs font-medium text-muted">{t('Verbs')}</span>
+          <Button size="sm" onClick={() => onChange({ ...rule, verbs: [...verbPresets.read] })}>{t('Read only')}</Button>
+          <Button size="sm" onClick={() => onChange({ ...rule, verbs: [...verbPresets.write] })}>{t('Read and write')}</Button>
+          <Button size="sm" onClick={() => onChange({ ...rule, verbs: [...verbPresets.all] })}>{t('All verbs (*)')}</Button>
         </div>
         {all ? (
-          <p className="font-mono text-xs">* — every verb, including ones added later</p>
+          <p className="font-mono text-xs">{t('* — every verb, including ones added later')}</p>
         ) : (
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {VERBS.map((v) => (
@@ -45,7 +46,7 @@ function RuleCard({ index, rule, onChange, onRemove, error }: {
           </div>
         )}
       </div>
-      <Field id={`${id}-names`} label="Only these objects" hint="Optional. Leave empty for every object of these resources.">
+      <Field id={`${id}-names`} label={t('Only these objects')} hint={t('Optional. Leave empty for every object of these resources.')}>
         <TagInput id={`${id}-names`} value={rule.resourceNames} onChange={(resourceNames) => onChange({ ...rule, resourceNames })} />
       </Field>
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
@@ -53,7 +54,7 @@ function RuleCard({ index, rule, onChange, onRemove, error }: {
         <div>
           <Button size="sm" variant="ghost" onClick={onRemove}>
             <Trash2 aria-hidden className="size-3.5" />
-            Remove rule {index + 1}
+            {t('Remove rule')} {index + 1}
           </Button>
         </div>
       )}
@@ -77,7 +78,7 @@ export function RulesEditor({ rules, onChange, errors }: { rules: RuleDraft[]; o
       <div>
         <Button size="sm" onClick={() => onChange([...rules, emptyRule()])}>
           <Plus aria-hidden className="size-3.5" />
-          Add rule
+          {t('Add rule')}
         </Button>
       </div>
     </div>

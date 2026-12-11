@@ -1,5 +1,6 @@
 import { passwordProblem } from '@/lib/password'
 import { Field, Input } from './Field'
+import { t } from '@/i18n'
 
 /** A new-password field that says what is wrong with the password while it is typed. */
 export function PasswordInput({ id, label, value, onChange, avoid, optional }: {
@@ -18,8 +19,8 @@ export function PasswordInput({ id, label, value, onChange, avoid, optional }: {
       error={problem ?? undefined}
       hint={
         value && !problem
-          ? 'Strong enough.'
-          : `${optional ? "Optional. Without one, the user can't sign in until you set it. " : ''}At least 8 characters, mixing upper and lower case, digits and symbols. Longer passphrases are fine.`
+          ? t('Strong enough.')
+          : `${optional ? t("Optional. Without one, the user can't sign in until you set it.") + ' ' : ''}${t('At least 8 characters, mixing upper and lower case, digits and symbols. Longer passphrases are fine.')}`
       }
     >
       <Input

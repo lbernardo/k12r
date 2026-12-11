@@ -7,6 +7,7 @@ import { FullPageLoading } from '@/ui/Loading'
 import { api, setCsrfToken } from './api'
 import { isUnauthorized } from './queryClient'
 import type { Me } from './types'
+import { t } from '@/i18n'
 
 export const meKey = ['me'] as const
 
@@ -70,8 +71,8 @@ export function RequireRole({ role, children }: { role: 'admin' | 'reader'; chil
   return (
     <div className="p-6">
       <EmptyState
-        title="You can't open this page"
-        body={`It needs the ${role === 'admin' ? 'admin' : 'admin or viewer'} role. Ask an administrator if you need access.`}
+        title={t("You can't open this page")}
+        body={t(role === 'admin' ? 'It needs the admin role. Ask an administrator if you need access.' : 'It needs the admin or viewer role. Ask an administrator if you need access.')}
       />
     </div>
   )

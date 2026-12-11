@@ -12,6 +12,7 @@ import { Loading } from '@/ui/Loading'
 import { PageBody, PageHeader } from '@/ui/PageHeader'
 import { TagInput } from '@/ui/TagInput'
 import { useToast } from '@/ui/Toast'
+import { t } from '@/i18n'
 
 export function ClusterFormPage() {
   const { name } = useParams()
@@ -53,14 +54,14 @@ function ClusterForm({ initial }: { initial?: ClusterObject }) {
 
   return (
     <>
-      <PageHeader back={{ to: back, label: initial ? initial.metadata.name : 'Clusters' }} title={initial ? 'Edit cluster' : 'Add cluster'} />
+      <PageHeader back={{ to: back, label: initial ? initial.metadata.name : t('Clusters') }} title={initial ? t('Edit cluster') : t('Add cluster')} />
       <PageBody>
         <form onSubmit={submit} noValidate className="flex max-w-xl flex-col gap-4">
           <Field
             id={`${id}-name`}
-            label="Name"
+            label={t('Name')}
             error={nameErr ?? apiErr?.field('metadata.name')}
-            hint="Lowercase letters, digits and hyphens. kubectl shows it as the context k12r-<name>."
+            hint={t('Lowercase letters, digits and hyphens. kubectl shows it as the context k12r-<name>.')}
           >
             <Input
               id={`${id}-name`}
@@ -72,22 +73,22 @@ function ClusterForm({ initial }: { initial?: ClusterObject }) {
               onChange={(e) => setName(e.target.value)}
             />
           </Field>
-          <Field id={`${id}-display`} label="Display name" error={apiErr?.field('displayName')}>
+          <Field id={`${id}-display`} label={t('Display name')} error={apiErr?.field('displayName')}>
             <Input id={`${id}-display`} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
           </Field>
-          <Field id={`${id}-desc`} label="Description" error={apiErr?.field('description')}>
+          <Field id={`${id}-desc`} label={t('Description')} error={apiErr?.field('description')}>
             <Textarea id={`${id}-desc`} value={description} onChange={(e) => setDescription(e.target.value)} />
           </Field>
-          <Field id={`${id}-labels`} label="Labels" hint="key=value pairs. Permissions can select clusters by label.">
-            <TagInput id={`${id}-labels`} value={labels} onChange={setLabels} validate={labelError} suggestions={existingLabelTags(all.data)} placeholder="env=prod" />
+          <Field id={`${id}-labels`} label={t('Labels')} hint={t('key=value pairs. Permissions can select clusters by label.')}>
+            <TagInput id={`${id}-labels`} value={labels} onChange={setLabels} validate={labelError} suggestions={existingLabelTags(all.data)} placeholder={t('env=prod')} />
           </Field>
           {save.isError && !apiErr?.causes.length && <ErrorBanner error={save.error} />}
           <div className="flex gap-2">
             <Button type="submit" variant="primary" disabled={save.isPending}>
-              {save.isPending ? 'Saving…' : initial ? 'Save cluster' : 'Add cluster'}
+              {save.isPending ? t('Saving…') : initial ? t('Save cluster') : t('Add cluster')}
             </Button>
             <Link to={back} className={buttonClass('ghost')}>
-              Cancel
+              {t('Cancel')}
             </Link>
           </div>
         </form>

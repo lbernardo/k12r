@@ -3,6 +3,7 @@ import { Button } from './Button'
 import { Dialog } from './Dialog'
 import { ErrorBanner } from './ErrorBanner'
 import { Field, Input } from './Field'
+import { t } from '@/i18n'
 
 // ConfirmDialog guards destructive actions; with confirmText the user must
 // type it (the object's name) first.
@@ -47,15 +48,15 @@ export function ConfirmDialog({ open, onOpenChange, title, body, confirmText, ac
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div className="text-ink">{body}</div>
         {confirmText && (
-          <Field id={id} label={<>Type <code className="font-mono text-ink">{confirmText}</code> to confirm</>}>
+          <Field id={id} label={<>{t('Type')} <code className="font-mono text-ink">{confirmText}</code> {t('to confirm')}</>}>
             <Input id={id} mono autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
           </Field>
         )}
         {error !== null && <ErrorBanner error={error} />}
         <div className="flex justify-end gap-2">
-          <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={() => onOpenChange(false)}>{t('Cancel')}</Button>
           <Button type="submit" variant="danger" disabled={!ready || busy}>
-            {busy ? 'Working…' : actionLabel}
+            {busy ? t('Working…') : actionLabel}
           </Button>
         </div>
       </form>

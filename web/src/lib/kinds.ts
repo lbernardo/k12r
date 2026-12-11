@@ -1,4 +1,5 @@
 import { ageOf, podStatus, type KubeObject } from './kube'
+import { msg, t } from '@/i18n'
 
 export interface KindDef {
   id: string
@@ -16,8 +17,8 @@ type Obj = Record<string, any> // eslint-disable-line @typescript-eslint/no-expl
 const spec = (o: KubeObject) => (o.spec ?? {}) as Obj
 const status = (o: KubeObject) => (o.status ?? {}) as Obj
 
-const name = { header: 'Name', cell: (o: KubeObject) => o.metadata.name }
-const age = { header: 'Age', cell: (o: KubeObject) => ageOf(o) }
+const name = { header: msg('Name'), cell: (o: KubeObject) => o.metadata.name }
+const age = { header: msg('Age'), cell: (o: KubeObject) => ageOf(o) }
 const replicas = {
   header: 'Ready',
   cell: (o: KubeObject) => `${status(o).readyReplicas ?? 0}/${spec(o).replicas ?? 0}`,
@@ -48,8 +49,8 @@ const def = (id: string, label: string, path: string, columns: KindDef['columns'
 export const kinds: KindDef[] = [
   def('pods', 'Pods', '/api/v1/{ns}pods', [
     { header: 'Ready', cell: (o) => podStatus(o).ready },
-    { header: 'Status', cell: (o) => podStatus(o).phase },
-    { header: 'Restarts', cell: (o) => String(podStatus(o).restarts) },
+    { header: msg('Status'), cell: (o) => podStatus(o).phase },
+    { header: msg('Restarts'), cell: (o) => String(podStatus(o).restarts) },
   ]),
   def('deployments', 'Deployments', '/apis/apps/v1/{ns}deployments', [replicas]),
   def('statefulsets', 'StatefulSets', '/apis/apps/v1/{ns}statefulsets', [replicas]),
@@ -57,18 +58,18 @@ export const kinds: KindDef[] = [
   def('jobs', 'Jobs', '/apis/batch/v1/{ns}jobs'),
   def('cronjobs', 'CronJobs', '/apis/batch/v1/{ns}cronjobs'),
   def('services', 'Services', '/api/v1/{ns}services', [
-    { header: 'Type', cell: (o) => String(spec(o).type ?? '') },
-    { header: 'Cluster IP', cell: (o) => String(spec(o).clusterIP ?? '') },
+    { header: msg('Type'), cell: (o) => String(spec(o).type ?? '') },
+    { header: msg('Cluster IP'), cell: (o) => String(spec(o).clusterIP ?? '') },
   ]),
   def('configmaps', 'ConfigMaps', '/api/v1/{ns}configmaps'),
   def('events', 'Events', '/api/v1/{ns}events', [
-    { header: 'Reason', cell: (o) => String(o.reason ?? '') },
-    { header: 'Message', cell: (o) => String(o.message ?? '') },
+    { header: msg('Reason'), cell: (o) => String(o.reason ?? '') },
+    { header: msg('Message'), cell: (o) => String(o.message ?? '') },
   ]),
   def('ingresses', 'Ingresses', '/apis/networking.k8s.io/v1/{ns}ingresses'),
   def('nodes', 'Nodes', '/api/v1/nodes', [
     {
-      header: 'Status',
+      header: msg('Status'),
       cell: (o) => {
         const c = ((status(o).conditions ?? []) as { type: string; status: string }[]).find((x) => x.type === 'Ready')
         return c?.status === 'True' ? 'Ready' : 'NotReady'
@@ -80,6 +81,6 @@ export const kinds: KindDef[] = [
 
 export function kindById(id: string): KindDef {
   const k = kinds.find((x) => x.id === id)
-  if (!k) throw new Error(`Unknown kind ${id}`)
+  if (!k) throw new Error(t('Unknown kind {id}', { id }))
   return k
 }

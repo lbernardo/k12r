@@ -12,6 +12,7 @@ import { PageBody, PageHeader } from '@/ui/PageHeader'
 import { Properties } from '@/ui/Section'
 import { Tag } from '@/ui/Status'
 import { useToast } from '@/ui/Toast'
+import { t } from '@/i18n'
 
 const links = (xs: string[] | undefined, base: string) =>
   xs?.length ? (
@@ -21,7 +22,7 @@ const links = (xs: string[] | undefined, base: string) =>
       ))}
     </span>
   ) : (
-    'None'
+    t('None')
   )
 
 export function GroupDetailPage() {
@@ -39,14 +40,14 @@ export function GroupDetailPage() {
   return (
     <>
       <PageHeader
-        back={{ to: '/groups', label: 'Groups' }}
+        back={{ to: '/groups', label: t('Groups') }}
         title={<span className="font-mono">{g.metadata.name}</span>}
         context={g.spec.displayName}
         actions={
           isAdmin(me) && (
             <>
-              <Link to={`/groups/${enc(name)}/edit`} className={buttonClass()}>Edit</Link>
-              <Button variant="danger" onClick={() => setDeleting(true)}>Delete</Button>
+              <Link to={`/groups/${enc(name)}/edit`} className={buttonClass()}>{t('Edit')}</Link>
+              <Button variant="danger" onClick={() => setDeleting(true)}>{t('Delete')}</Button>
             </>
           )
         }
@@ -54,22 +55,22 @@ export function GroupDetailPage() {
       <PageBody>
         <Properties
           items={[
-            ['Members', links(g.spec.members, '/users')],
-            ['Identity provider groups', g.spec.oidcGroups?.length ? <span className="flex flex-wrap gap-1">{g.spec.oidcGroups.map((x) => <Tag key={x}>{x}</Tag>)}</span> : 'None'],
-            ['Permissions', links(g.spec.rolePermissions, '/permissions')],
+            [t('Members'), links(g.spec.members, '/users')],
+            [t('Identity provider groups'), g.spec.oidcGroups?.length ? <span className="flex flex-wrap gap-1">{g.spec.oidcGroups.map((x) => <Tag key={x}>{x}</Tag>)}</span> : t('None')],
+            [t('Permissions'), links(g.spec.rolePermissions, '/permissions')],
           ]}
         />
       </PageBody>
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={`Delete group ${name}`}
-        body="Members lose the permissions they get through this group. The users themselves are kept."
+        title={t('Delete group {name}', { name })}
+        body={t('Members lose the permissions they get through this group. The users themselves are kept.')}
         confirmText={name}
-        actionLabel="Delete group"
+        actionLabel={t('Delete group')}
         onConfirm={async () => {
           await remove.mutateAsync(name)
-          toast({ tone: 'ok', text: `Deleted group ${name}` })
+          toast({ tone: 'ok', text: t('Deleted group {name}', { name }) })
           navigate('/groups', { replace: true })
         }}
       />

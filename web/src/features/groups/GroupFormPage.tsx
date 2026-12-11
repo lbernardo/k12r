@@ -11,6 +11,7 @@ import { Loading } from '@/ui/Loading'
 import { PageBody, PageHeader } from '@/ui/PageHeader'
 import { TagInput } from '@/ui/TagInput'
 import { useToast } from '@/ui/Toast'
+import { t } from '@/i18n'
 
 export function GroupFormPage() {
   const { name } = useParams()
@@ -61,30 +62,30 @@ function GroupForm({ initial }: { initial?: Group }) {
 
   return (
     <>
-      <PageHeader back={{ to: back, label: initial ? initial.metadata.name : 'Groups' }} title={initial ? 'Edit group' : 'Add group'} />
+      <PageHeader back={{ to: back, label: initial ? initial.metadata.name : t('Groups') }} title={initial ? t('Edit group') : t('Add group')} />
       <PageBody>
         <form onSubmit={submit} noValidate className="flex max-w-xl flex-col gap-4">
-          <Field id={`${id}-name`} label="Name" error={nameErr ?? apiErr?.field('metadata.name')}>
+          <Field id={`${id}-name`} label={t('Name')} error={nameErr ?? apiErr?.field('metadata.name')}>
             <Input id={`${id}-name`} mono autoFocus={!initial} disabled={!!initial} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field id={`${id}-display`} label="Display name">
+          <Field id={`${id}-display`} label={t('Display name')}>
             <Input id={`${id}-display`} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
           </Field>
-          <Field id={`${id}-members`} label="Members" hint="k12r usernames.">
+          <Field id={`${id}-members`} label={t('Members')} hint={t('k12r usernames.')}>
             <TagInput id={`${id}-members`} value={members} onChange={setMembers} suggestions={(users.data ?? []).map((u) => u.metadata.name)} warnUnknown="user" />
           </Field>
-          <Field id={`${id}-idp`} label="Identity provider groups" hint="Users signing in with single sign-on join this group when their identity provider puts them in one of these groups.">
-            <TagInput id={`${id}-idp`} value={oidcGroups} onChange={setOidcGroups} suggestions={[...new Set((users.data ?? []).flatMap((u) => u.status?.idpGroups ?? []))].sort()} placeholder="acme:eng" />
+          <Field id={`${id}-idp`} label={t('Identity provider groups')} hint={t('Users signing in with single sign-on join this group when their identity provider puts them in one of these groups.')}>
+            <TagInput id={`${id}-idp`} value={oidcGroups} onChange={setOidcGroups} suggestions={[...new Set((users.data ?? []).flatMap((u) => u.status?.idpGroups ?? []))].sort()} placeholder={t('acme:eng')} />
           </Field>
-          <Field id={`${id}-perms`} label="Permissions">
+          <Field id={`${id}-perms`} label={t('Permissions')}>
             <TagInput id={`${id}-perms`} value={permissions} onChange={setPermissions} suggestions={(perms.data ?? []).map((p) => p.metadata.name)} warnUnknown="permission" />
           </Field>
           {save.isError && !apiErr?.causes.length && <ErrorBanner error={save.error} />}
           <div className="flex gap-2">
             <Button type="submit" variant="primary" disabled={save.isPending}>
-              {save.isPending ? 'Saving…' : initial ? 'Save group' : 'Add group'}
+              {save.isPending ? t('Saving…') : initial ? t('Save group') : t('Add group')}
             </Button>
-            <Link to={back} className={buttonClass('ghost')}>Cancel</Link>
+            <Link to={back} className={buttonClass('ghost')}>{t('Cancel')}</Link>
           </div>
         </form>
       </PageBody>

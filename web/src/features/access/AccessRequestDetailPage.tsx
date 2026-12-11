@@ -14,6 +14,7 @@ import { requestTone, StatusBadge } from '@/ui/Status'
 import { useToast } from '@/ui/Toast'
 import { DecisionDialog } from './DecisionDialog'
 import { TagList } from './TagList'
+import { t } from '@/i18n'
 
 export function AccessRequestDetailPage() {
   const { name = '' } = useParams()
@@ -27,27 +28,27 @@ export function AccessRequestDetailPage() {
   if (req.isError) return <PageBody><ErrorBanner error={req.error} onRetry={() => void req.refetch()} /></PageBody>
   const r = req.data
   const cancelling = r.user === me.username && r.state === 'Pending'
-  const where = r.clusters.join(', ') || 'no clusters'
+  const where = r.clusters.join(', ') || t('no clusters')
 
   const decide = (verb: Verb, text: string) => (comment: string) =>
     decisions[verb].mutateAsync({ name: r.name, comment }).then(() => toast({ tone: 'ok', text }))
 
   const details: ([string, ReactNode] | false)[] = [
     [
-      'Permission',
+      t('Permission'),
       canRead(me) ? (
         <Link to={`/permissions/${enc(r.rolePermission)}`} className="font-mono text-accent hover:underline">{r.rolePermission}</Link>
       ) : (
         <span className="font-mono">{r.rolePermission}</span>
       ),
     ],
-    ['Clusters', <TagList key="c" items={r.clusters} />],
-    ['Requested by', <span key="u" className="font-mono">{r.user}</span>],
-    ['For', prettyDuration(r.duration)],
-    ['Reason', <span key="r" className="whitespace-pre-wrap">{r.reason}</span>],
-    ['Requested', formatTimestamp(r.createdAt)],
+    [t('Clusters'), <TagList key="c" items={r.clusters} />],
+    [t('Requested by'), <span key="u" className="font-mono">{r.user}</span>],
+    [t('For'), prettyDuration(r.duration)],
+    [t('Reason'), <span key="r" className="whitespace-pre-wrap">{r.reason}</span>],
+    [t('Requested'), formatTimestamp(r.createdAt)],
     [
-      'State',
+      t('State'),
       <span key="s" className="flex flex-col gap-0.5">
         <StatusBadge tone={requestTone(r.state)}>{r.state}</StatusBadge>
         {r.message && <span className="text-xs text-muted">{r.message}</span>}
@@ -55,9 +56,9 @@ export function AccessRequestDetailPage() {
     ],
   ]
   const decision: ([string, ReactNode] | false)[] = [
-    ['Decided by', <span key="b" className="font-mono">{r.reviewedBy}</span>],
-    ['Decided', formatTimestamp(r.reviewedAt)],
-    ['Comment', r.reviewComment || '—'],
+    [t('Decided by'), <span key="b" className="font-mono">{r.reviewedBy}</span>],
+    [t('Decided'), formatTimestamp(r.reviewedAt)],
+    [t('Comment'), r.reviewComment || '—'],
     !!r.expiresAt && ['Access ends', `${formatTimestamp(r.expiresAt)} (${formatRelative(r.expiresAt)})`],
   ]
   const only = (xs: ([string, ReactNode] | false)[]) => xs.filter((x): x is [string, ReactNode] => !!x)
@@ -65,25 +66,25 @@ export function AccessRequestDetailPage() {
   return (
     <>
       <PageHeader
-        title={`Access to ${r.rolePermission}`}
-        context={`Requested by ${r.user} ${formatRelative(r.createdAt)}`}
-        back={{ to: '/access', label: 'Access requests' }}
+        title={t('Access to {rolePermission}', { rolePermission: r.rolePermission })}
+        context={t('Requested by {user} {v1}', { user: r.user, v1: formatRelative(r.createdAt) })}
+        back={{ to: '/access', label: t('Access requests') }}
         actions={
           <>
-            {r.canReview && <Button variant="primary" onClick={() => setDialog('approve')}>Approve</Button>}
-            {r.canReview && <Button onClick={() => setDialog('deny')}>Deny</Button>}
+            {r.canReview && <Button variant="primary" onClick={() => setDialog('approve')}>{t('Approve')}</Button>}
+            {r.canReview && <Button onClick={() => setDialog('deny')}>{t('Deny')}</Button>}
             {r.canRevoke && (
-              <Button variant="danger" onClick={() => setDialog('revoke')}>{cancelling ? 'Cancel request' : 'Revoke access'}</Button>
+              <Button variant="danger" onClick={() => setDialog('revoke')}>{cancelling ? t('Cancel request') : t('Revoke access')}</Button>
             )}
           </>
         }
       />
       <PageBody>
-        <Section title="Request">
+        <Section title={t('Request')}>
           <Properties items={only(details)} />
         </Section>
         {r.reviewedBy && (
-          <Section title="Decision">
+          <Section title={t('Decision')}>
             <Properties items={only(decision)} />
           </Section>
         )}
@@ -92,28 +93,28 @@ export function AccessRequestDetailPage() {
       <DecisionDialog
         open={dialog === 'approve'}
         onOpenChange={(o) => !o && setDialog(null)}
-        title={`Approve access for ${r.user}`}
-        intro={`${r.user} gets ${r.rolePermission} on ${where} for ${prettyDuration(r.duration)}, starting now.`}
-        actionLabel="Approve"
-        onSubmit={decide('approve', `Approved ${r.user}'s access to ${r.rolePermission}`)}
+        title={t('Approve access for {user}', { user: r.user })}
+        intro={t('{user} gets {rolePermission} on {where} for {duration}, starting now.', { user: r.user, rolePermission: r.rolePermission, where, duration: prettyDuration(r.duration) })}
+        actionLabel={t('Approve')}
+        onSubmit={decide('approve', t("Approved {user}'s access to {rolePermission}", { user: r.user, rolePermission: r.rolePermission }))}
       />
       <DecisionDialog
         open={dialog === 'deny'}
         onOpenChange={(o) => !o && setDialog(null)}
-        title="Deny request"
+        title={t('Deny request')}
         intro={`${r.user} sees your comment and can ask again.`}
-        actionLabel="Deny"
-        requiredMessage="Say why you are denying so the requester knows what to do next"
-        onSubmit={decide('deny', `Denied ${r.user}'s access to ${r.rolePermission}`)}
+        actionLabel={t('Deny')}
+        requiredMessage={t('Say why you are denying so the requester knows what to do next')}
+        onSubmit={decide('deny', t("Denied {user}'s access to {rolePermission}", { user: r.user, rolePermission: r.rolePermission }))}
       />
       <DecisionDialog
         open={dialog === 'revoke'}
         onOpenChange={(o) => !o && setDialog(null)}
-        title={cancelling ? 'Cancel request' : 'Revoke access'}
-        intro={cancelling ? 'The request is withdrawn and nobody has to review it.' : `${r.user} loses ${r.rolePermission} immediately.`}
-        actionLabel={cancelling ? 'Cancel request' : 'Revoke access'}
+        title={cancelling ? t('Cancel request') : t('Revoke access')}
+        intro={cancelling ? t('The request is withdrawn and nobody has to review it.') : `${r.user} loses ${r.rolePermission} immediately.`}
+        actionLabel={cancelling ? t('Cancel request') : t('Revoke access')}
         variant="danger"
-        onSubmit={decide('revoke', cancelling ? `Cancelled your request for ${r.rolePermission}` : `Revoked ${r.user}'s access to ${r.rolePermission}`)}
+        onSubmit={decide('revoke', cancelling ? t('Cancelled your request for {rolePermission}', { rolePermission: r.rolePermission }) : t("Revoked {user}'s access to {rolePermission}", { user: r.user, rolePermission: r.rolePermission }))}
       />
     </>
   )

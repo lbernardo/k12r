@@ -3,11 +3,12 @@ import { Monitor, Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { readPreference, setPreference, type ThemePreference } from '@/lib/theme'
 import { menuClass, menuItemClass } from '@/ui/menu'
+import { msg, t } from '@/i18n'
 
 const options: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-  { value: 'system', label: 'Match system', icon: Monitor },
+  { value: 'light', label: msg('Light'), icon: Sun },
+  { value: 'dark', label: msg('Dark'), icon: Moon },
+  { value: 'system', label: msg('Match system'), icon: Monitor },
 ]
 
 export function ThemeToggle() {
@@ -15,7 +16,7 @@ export function ThemeToggle() {
   const current = options.find((o) => o.value === pref)!
   return (
     <Menu.Root>
-      <Menu.Trigger aria-label={`Theme: ${current.label}`} className="rounded p-2 text-muted hover:bg-raised hover:text-ink">
+      <Menu.Trigger aria-label={t('Theme: {name}', { name: t(current.label) })} className="rounded p-2 text-muted hover:bg-raised hover:text-ink">
         <current.icon aria-hidden className="size-4" />
       </Menu.Trigger>
       <Menu.Portal>
@@ -31,7 +32,7 @@ export function ThemeToggle() {
             {options.map((o) => (
               <Menu.RadioItem key={o.value} value={o.value} className={menuItemClass}>
                 <o.icon aria-hidden className="size-4 text-muted" />
-                {o.label}
+                {t(o.label)}
               </Menu.RadioItem>
             ))}
           </Menu.RadioGroup>

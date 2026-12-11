@@ -9,8 +9,10 @@ import './styles/index.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
+import { applyLang } from '@/i18n'
 import { applyTheme, watchSystemTheme } from '@/lib/theme'
 
+applyLang()
 applyTheme()
 watchSystemTheme()
 

@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { useLogout } from '@/lib/auth'
 import type { Me } from '@/lib/types'
 import { menuClass, menuItemClass } from '@/ui/menu'
+import { t } from '@/i18n'
 
 export function UserMenu({ me }: { me: Me }) {
   const logout = useLogout()
@@ -14,7 +15,7 @@ export function UserMenu({ me }: { me: Me }) {
           {me.username.slice(0, 2)}
         </span>
         <span className="hidden font-mono text-xs sm:inline">{me.username}</span>
-        <span className="sr-only sm:hidden">Account menu for {me.username}</span>
+        <span className="sr-only sm:hidden">{t('Account menu for')} {me.username}</span>
         <ChevronDown aria-hidden className="size-3.5 text-muted" />
       </Menu.Trigger>
       <Menu.Portal>
@@ -27,12 +28,12 @@ export function UserMenu({ me }: { me: Me }) {
           <Menu.Item asChild className={menuItemClass}>
             <Link to="/profile">
               <UserCircle aria-hidden className="size-4 text-muted" />
-              Your profile
+              {t('Your profile')}
             </Link>
           </Menu.Item>
           <Menu.Item className={menuItemClass} onSelect={() => logout.mutate()}>
             <LogOut aria-hidden className="size-4 text-muted" />
-            Sign out
+            {t('Sign out')}
           </Menu.Item>
         </Menu.Content>
       </Menu.Portal>

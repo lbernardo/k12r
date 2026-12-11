@@ -7,8 +7,10 @@ import { cn } from '@/ui/cn'
 import { Mark } from '@/ui/Mark'
 import { CommandPalette } from './CommandPalette'
 import { visibleNav } from './nav'
+import { LanguageSwitch } from '@/i18n/LanguageSwitch'
 import { ThemeToggle } from './ThemeToggle'
 import { UserMenu } from './UserMenu'
+import { t } from '@/i18n'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
 
@@ -31,9 +33,9 @@ export function Shell() {
   return (
     <div className="flex min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-surface focus:px-3 focus:py-2">
-        Skip to content
+        {t('Skip to content')}
       </a>
-      <nav aria-label="Main" className="sticky top-0 flex h-screen w-14 shrink-0 flex-col border-r border-line bg-surface xl:w-52">
+      <nav aria-label={t('Main')} className="sticky top-0 flex h-screen w-14 shrink-0 flex-col border-r border-line bg-surface xl:w-52">
         <Link to="/" className="flex h-12 items-center gap-2 border-b border-line px-4.5 font-mono text-sm font-semibold">
           <Mark />
           <span className="sr-only xl:not-sr-only">k12r</span>
@@ -44,7 +46,7 @@ export function Shell() {
               <NavLink
                 to={item.to}
                 end={item.to === '/'}
-                title={item.label}
+                title={t(item.label)}
                 className={({ isActive }) =>
                   cn(
                     'flex h-8 items-center gap-2.5 rounded px-2.5 text-muted transition-colors duration-[120ms] hover:bg-raised hover:text-ink',
@@ -53,7 +55,7 @@ export function Shell() {
                 }
               >
                 <item.icon aria-hidden className="size-4 shrink-0" />
-                <span className="sr-only xl:not-sr-only">{item.label}</span>
+                <span className="sr-only xl:not-sr-only">{t(item.label)}</span>
                 {item.to === '/access' && pending > 0 && (
                   <>
                     <span className="sr-only">{`${pending} to review`}</span>
@@ -75,10 +77,11 @@ export function Shell() {
             className="flex h-8 w-full max-w-md items-center gap-2 rounded border border-line bg-surface px-2.5 text-muted hover:text-ink"
           >
             <Search aria-hidden className="size-4" />
-            <span className="flex-1 text-left">Search clusters and pages…</span>
+            <span className="flex-1 text-left">{t('Search clusters and pages…')}</span>
             <kbd className="font-mono text-2xs">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
           </button>
           <div className="ml-auto flex items-center gap-1">
+            <LanguageSwitch />
             <ThemeToggle />
             <UserMenu me={me} />
           </div>

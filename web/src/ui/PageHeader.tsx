@@ -1,6 +1,7 @@
 import { ChevronLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { t } from '@/i18n'
 
 export function PageHeader({ title, context, actions, back }: {
   title: ReactNode
@@ -14,7 +15,7 @@ export function PageHeader({ title, context, actions, back }: {
         {back && (
           <Link to={back.to} className="mb-1 inline-flex items-center gap-0.5 text-xs text-muted hover:text-ink">
             <ChevronLeft aria-hidden className="size-3.5" />
-            {back.label}
+            {t(back.label)}
           </Link>
         )}
         <h1 className="truncate font-display text-2xl font-semibold tracking-tight">{title}</h1>

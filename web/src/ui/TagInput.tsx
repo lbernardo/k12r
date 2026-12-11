@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { cn } from './cn'
+import { t as tr } from '@/i18n'
 
 export type Validate = (value: string) => string | null
 
@@ -67,7 +68,7 @@ export function TagInput({ id, value, onChange, validate, suggestions = [], plac
             {t}
             <button
               type="button"
-              aria-label={`Remove ${t}`}
+              aria-label={tr('Remove {t}', { t })}
               onClick={() => onChange(value.filter((v) => v !== t))}
               className="px-1 text-muted hover:text-danger"
             >
@@ -154,7 +155,7 @@ export function TagInput({ id, value, onChange, validate, suggestions = [], plac
       )}
       {unknown.length > 0 && !error && (
         <p className="mt-1 text-xs text-warn">
-          {unknown.join(', ')} {unknown.length === 1 ? `is not an existing ${warnUnknown}` : `are not existing ${warnUnknown}s`}. It stays allowed, but nothing matches until it exists.
+          {unknown.join(', ')} {unknown.length === 1 ? tr('is not an existing {kind}', { kind: tr(warnUnknown ?? '') }) : tr('are not existing {kind}s', { kind: tr(warnUnknown ?? '') })}{tr('. It stays allowed, but nothing matches until it exists.')}
         </p>
       )}
     </div>

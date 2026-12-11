@@ -12,6 +12,7 @@ import { ErrorBanner } from '@/ui/ErrorBanner'
 import { Select } from '@/ui/Field'
 import { Loading } from '@/ui/Loading'
 import { PageHeader } from '@/ui/PageHeader'
+import { t } from '@/i18n'
 
 type Phase = 'idle' | 'connecting' | 'connected' | 'ended'
 
@@ -63,7 +64,7 @@ export function TerminalPage() {
         if (closing) { setPhase('ended'); setMessage('Session ended.'); return }
         setPhase('ended')
         if (reason === 'error') setMessage('Could not open the terminal. You may lack permission to run commands in this pod (get and create on pods/exec), or the pod is not running.')
-        else if (reason === 'exit') setMessage(failure ? `Session ended. ${failure}` : 'Session ended.')
+        else if (reason === 'exit') setMessage(failure ? t('Session ended. {failure}', { failure }) : t('Session ended.'))
         else setMessage('The connection closed.')
       },
     })
@@ -92,7 +93,7 @@ export function TerminalPage() {
     setMessage('Session ended.')
   }
 
-  const status = phase === 'connecting' ? 'Connecting…' : phase === 'connected' ? 'Connected' : message
+  const status = phase === 'connecting' ? t('Connecting…') : phase === 'connected' ? t('Connected') : message
 
   return (
     <>
@@ -103,7 +104,7 @@ export function TerminalPage() {
         {podQuery.data && (
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1">
-              <label htmlFor="term-container" className="text-xs font-medium text-muted">Container</label>
+              <label htmlFor="term-container" className="text-xs font-medium text-muted">{t('Container')}</label>
               <Select id="term-container" value={container} disabled={phase === 'connecting' || phase === 'connected'} onChange={(e) => {
                 const next = new URLSearchParams(search)
                 next.set('container', e.target.value)
@@ -113,16 +114,16 @@ export function TerminalPage() {
               </Select>
             </div>
             <div className="flex flex-col gap-1">
-              <label htmlFor="term-shell" className="text-xs font-medium text-muted">Shell</label>
+              <label htmlFor="term-shell" className="text-xs font-medium text-muted">{t('Shell')}</label>
               <Select id="term-shell" value={shell} disabled={phase === 'connecting' || phase === 'connected'} onChange={(e) => setShell(e.target.value)}>
-                <option value="/bin/sh">/bin/sh</option>
-                <option value="/bin/bash">/bin/bash</option>
+                <option value="/bin/sh">{t('/bin/sh')}</option>
+                <option value="/bin/bash">{t('/bin/bash')}</option>
               </Select>
             </div>
             {phase === 'connecting' || phase === 'connected' ? (
-              <Button onClick={disconnect}>Disconnect</Button>
+              <Button onClick={disconnect}>{t('Disconnect')}</Button>
             ) : (
-              <Button onClick={connect}>{phase === 'ended' ? 'Reconnect' : 'Connect'}</Button>
+              <Button onClick={connect}>{phase === 'ended' ? t('Reconnect') : t('Connect')}</Button>
             )}
             <span role="status" className="pb-2 text-xs text-muted">{status}</span>
           </div>

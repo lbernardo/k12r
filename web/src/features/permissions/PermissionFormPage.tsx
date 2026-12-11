@@ -17,6 +17,7 @@ import { PreviewResult, usePreview } from './PreviewResult'
 import { GrantPicker } from './GrantPicker'
 import { MatchedClusters } from './MatchedClusters'
 import { emptyForm, fromSpec, matchingClusters, toSpec, validateForm, type FormErrors, type PermissionForm } from './rules'
+import { t } from '@/i18n'
 
 export function PermissionFormPage() {
   const { name } = useParams()
@@ -68,23 +69,23 @@ function PermissionEditor({ initial }: { initial?: RolePermission }) {
   return (
     <>
       <PageHeader
-        back={{ to: back, label: initial ? initial.metadata.name : 'Permissions' }}
-        title={initial ? 'Edit permission' : 'New permission'}
-        context="A permission gives Kubernetes RBAC on the clusters and namespaces it selects."
+        back={{ to: back, label: initial ? initial.metadata.name : t('Permissions') }}
+        title={initial ? t('Edit permission') : t('New permission')}
+        context={t('A permission gives Kubernetes RBAC on the clusters and namespaces it selects.')}
       />
       <div className="grid gap-6 px-6 py-5 xl:grid-cols-[minmax(0,36rem)_minmax(0,1fr)]">
         <form onSubmit={submit} noValidate className="flex flex-col gap-6">
-          <Section title="About">
-            <Field id={`${id}-name`} label="Name" error={errors.name ?? apiErr?.field('metadata.name')} hint="Users and groups refer to it by this name.">
+          <Section title={t('About')}>
+            <Field id={`${id}-name`} label={t('Name')} error={errors.name ?? apiErr?.field('metadata.name')} hint={t('Users and groups refer to it by this name.')}>
               <Input id={`${id}-name`} mono autoFocus={!initial} disabled={!!initial} value={form.name} onChange={(e) => set('name', e.target.value)} />
             </Field>
-            <Field id={`${id}-desc`} label="Description">
+            <Field id={`${id}-desc`} label={t('Description')}>
               <Textarea id={`${id}-desc`} value={form.description} onChange={(e) => set('description', e.target.value)} />
             </Field>
           </Section>
 
-          <Section title="Where" description="Clusters matching the names or the labels, in these namespaces.">
-            <Field id={`${id}-cnames`} label="Clusters by name" error={errors.clusters}>
+          <Section title={t('Where')} description={t('Clusters matching the names or the labels, in these namespaces.')}>
+            <Field id={`${id}-cnames`} label={t('Clusters by name')} error={errors.clusters}>
               <TagInput
                 id={`${id}-cnames`}
                 value={form.clusterNames}
@@ -93,43 +94,43 @@ function PermissionEditor({ initial }: { initial?: RolePermission }) {
                 warnUnknown="cluster"
               />
             </Field>
-            <Field id={`${id}-clabels`} label="Clusters by label" hint="Every cluster with all these labels, including clusters added later.">
+            <Field id={`${id}-clabels`} label={t('Clusters by label')} hint={t('Every cluster with all these labels, including clusters added later.')}>
               <TagInput
                 id={`${id}-clabels`}
                 value={form.selectorLabels}
                 onChange={(v) => set('selectorLabels', v)}
                 validate={labelError}
                 suggestions={existingLabelTags(clusters.data)}
-                placeholder="env=dev"
+                placeholder={t('env=dev')}
               />
             </Field>
             <MatchedClusters clusters={matched} />
             <Checkbox
-              label="All namespaces (cluster-wide)"
-              hint="Binds with a ClusterRoleBinding, so it also covers cluster-scoped resources such as nodes."
+              label={t('All namespaces (cluster-wide)')}
+              hint={t('Binds with a ClusterRoleBinding, so it also covers cluster-scoped resources such as nodes.')}
               checked={form.allNamespaces}
               onChange={(e) => set('allNamespaces', e.target.checked)}
             />
             {!form.allNamespaces && (
               <Field
                 id={`${id}-ns`}
-                label="Namespaces"
+                label={t('Namespaces')}
                 error={errors.namespaces}
-                hint={namespaceSource ? `Suggestions come from ${namespaceSource}.` : undefined}
+                hint={namespaceSource ? t('Suggestions come from {namespaceSource}.', { namespaceSource }) : undefined}
               >
-                <TagInput id={`${id}-ns`} value={form.namespaces} onChange={(v) => set('namespaces', v)} suggestions={namespaces.data ?? []} placeholder="team-a" />
+                <TagInput id={`${id}-ns`} value={form.namespaces} onChange={(v) => set('namespaces', v)} suggestions={namespaces.data ?? []} placeholder={t('team-a')} />
               </Field>
             )}
           </Section>
 
-          <Section title="What" description="Pick a level that Kubernetes already defines, reuse another ClusterRole, or write the rules.">
+          <Section title={t('What')} description={t('Pick a level that Kubernetes already defines, reuse another ClusterRole, or write the rules.')}>
             <GrantPicker form={form} errors={errors} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
           </Section>
 
-          <Section title="Access requests" description="Let people ask for this permission for a while, instead of holding it all the time.">
+          <Section title={t('Access requests')} description={t('Let people ask for this permission for a while, instead of holding it all the time.')}>
             <Checkbox
-              label="Users can request this permission"
-              hint="They pick a duration and a reason; an approver accepts or denies. The access ends by itself."
+              label={t('Users can request this permission')}
+              hint={t('They pick a duration and a reason; an approver accepts or denies. The access ends by itself.')}
               checked={form.requestable}
               onChange={(e) => set('requestable', e.target.checked)}
             />
@@ -137,16 +138,16 @@ function PermissionEditor({ initial }: { initial?: RolePermission }) {
               <div className="flex flex-col gap-3 border-l-2 border-line pl-4">
                 <Field
                   id={`${id}-max`}
-                  label="Longest request"
+                  label={t('Longest request')}
                   error={errors.maxDuration}
-                  hint="For example 30m, 2h or 1h30m. Leave empty for no limit."
+                  hint={t('For example 30m, 2h or 1h30m. Leave empty for no limit.')}
                 >
                   <Input id={`${id}-max`} mono className="w-40" value={form.maxDuration} onChange={(e) => set('maxDuration', e.target.value)} placeholder="2h" />
                 </Field>
-                <Field id={`${id}-au`} label="Approver users" hint="Administrators can always approve. Nobody approves their own request.">
+                <Field id={`${id}-au`} label={t('Approver users')} hint={t('Administrators can always approve. Nobody approves their own request.')}>
                   <TagInput id={`${id}-au`} value={form.approverUsers} onChange={(v) => set('approverUsers', v)} suggestions={(users.data ?? []).map((u) => u.metadata.name)} warnUnknown="user" />
                 </Field>
-                <Field id={`${id}-ag`} label="Approver groups">
+                <Field id={`${id}-ag`} label={t('Approver groups')}>
                   <TagInput id={`${id}-ag`} value={form.approverGroups} onChange={(v) => set('approverGroups', v)} suggestions={(groups.data ?? []).map((g) => g.metadata.name)} warnUnknown="group" />
                 </Field>
               </div>
@@ -156,19 +157,19 @@ function PermissionEditor({ initial }: { initial?: RolePermission }) {
           {save.isError && <ErrorBanner error={save.error} />}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="primary" disabled={save.isPending}>
-              {save.isPending ? 'Saving…' : initial ? 'Save permission' : 'Create permission'}
+              {save.isPending ? t('Saving…') : initial ? t('Save permission') : t('Create permission')}
             </Button>
             <Button onClick={runPreview} disabled={preview.isPending}>
-              Preview
+              {t('Preview')}
             </Button>
-            <Link to={back} className={buttonClass('ghost')}>Cancel</Link>
+            <Link to={back} className={buttonClass('ghost')}>{t('Cancel')}</Link>
           </div>
         </form>
 
-        <section aria-label="Preview" className="flex flex-col gap-3 xl:sticky xl:top-16 xl:self-start">
-          <h2 className="text-sm font-semibold">Preview</h2>
-          {preview.isIdle && <p className="text-muted">See who gets access and the RBAC objects k12r applies, before saving.</p>}
-          {preview.isPending && <Loading label="Computing…" />}
+        <section aria-label={t('Preview')} className="flex flex-col gap-3 xl:sticky xl:top-16 xl:self-start">
+          <h2 className="text-sm font-semibold">{t('Preview')}</h2>
+          {preview.isIdle && <p className="text-muted">{t('See who gets access and the RBAC objects k12r applies, before saving.')}</p>}
+          {preview.isPending && <Loading label={t('Computing…')} />}
           {preview.isError && <ErrorBanner error={preview.error} />}
           {preview.data && <PreviewResult preview={preview.data} />}
         </section>

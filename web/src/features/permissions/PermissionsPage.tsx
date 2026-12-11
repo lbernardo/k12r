@@ -11,6 +11,7 @@ import { ErrorBanner } from '@/ui/ErrorBanner'
 import { Loading } from '@/ui/Loading'
 import { PageBody, PageHeader } from '@/ui/PageHeader'
 import { Tag } from '@/ui/Status'
+import { t } from '@/i18n'
 
 export function PermissionsPage() {
   const me = useCurrentUser()
@@ -18,20 +19,20 @@ export function PermissionsPage() {
   return (
     <>
       <PageHeader
-        title="Permissions"
-        context="Each permission turns into Kubernetes RBAC in the clusters it selects."
-        actions={isAdmin(me) && <Link to="/permissions/new" className={buttonClass('primary')}>New permission</Link>}
+        title={t('Permissions')}
+        context={t('Each permission turns into Kubernetes RBAC in the clusters it selects.')}
+        actions={isAdmin(me) && <Link to="/permissions/new" className={buttonClass('primary')}>{t('New permission')}</Link>}
       />
       <PageBody>
         {perms.isPending && <Loading />}
         {perms.isError && <ErrorBanner error={perms.error} onRetry={() => void perms.refetch()} />}
         {perms.data && (
           <DataTable
-            caption="Permissions"
+            caption={t('Permissions')}
             columns={[
               {
                 key: 'name',
-                header: 'Permission',
+                header: t('Permission'),
                 cell: (p) => (
                   <span className="flex flex-col leading-tight">
                     <span className="font-mono">{p.metadata.name}</span>
@@ -41,7 +42,7 @@ export function PermissionsPage() {
               },
               {
                 key: 'clusters',
-                header: 'Clusters',
+                header: t('Clusters'),
                 cell: (p) => (
                   <span className="flex flex-wrap gap-1">
                     {[...(p.spec.clusters.names ?? []), ...labelTags(p.spec.clusters.selector?.matchLabels)].map((c) => <Tag key={c}>{c}</Tag>)}
@@ -50,12 +51,12 @@ export function PermissionsPage() {
               },
               {
                 key: 'ns',
-                header: 'Namespaces',
-                cell: (p) => (p.spec.namespaces[0] === '*' ? 'All' : <span className="font-mono text-xs">{p.spec.namespaces.join(', ')}</span>),
+                header: t('Namespaces'),
+                cell: (p) => (p.spec.namespaces[0] === '*' ? t('All') : <span className="font-mono text-xs">{p.spec.namespaces.join(', ')}</span>),
               },
               {
                 key: 'grants',
-                header: 'Grants',
+                header: t('Grants'),
                 cell: (p) =>
                   p.spec.clusterRoleRef ? (
                     <span className="font-mono text-xs">{p.spec.clusterRoleRef}</span>
@@ -63,15 +64,15 @@ export function PermissionsPage() {
                     `${p.spec.rules?.length ?? 0} ${p.spec.rules?.length === 1 ? 'rule' : 'rules'}`
                   ),
               },
-              { key: 'matched', header: 'Matched', cell: (p) => `${p.status?.matchedClusters?.length ?? 0} clusters` },
+              { key: 'matched', header: t('Matched'), cell: (p) => `${p.status?.matchedClusters?.length ?? 0} clusters` },
             ]}
             rows={perms.data}
             rowKey={(p) => p.metadata.name}
             rowHref={(p) => `/permissions/${enc(p.metadata.name)}`}
             empty={
               <EmptyState
-                title="No permissions yet"
-                body="A permission says what someone can do, in which clusters and namespaces. Give it to users or groups after creating it."
+                title={t('No permissions yet')}
+                body={t('A permission says what someone can do, in which clusters and namespaces. Give it to users or groups after creating it.')}
               />
             }
           />

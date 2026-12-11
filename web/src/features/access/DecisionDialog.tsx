@@ -3,6 +3,7 @@ import { Button, type Variant } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { ErrorBanner } from '@/ui/ErrorBanner'
 import { Field, Textarea } from '@/ui/Field'
+import { t } from '@/i18n'
 
 // DecisionDialog collects the comment of approve, deny, revoke and cancel.
 // A server refusal stays in the dialog so the person can read it and close.
@@ -56,14 +57,14 @@ export function DecisionDialog({ open, onOpenChange, title, intro, actionLabel, 
       title={title}
       footer={
         <>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Close</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('Close')}</Button>
           <Button type="submit" form={`${id}-form`} variant={variant} disabled={busy}>{actionLabel}</Button>
         </>
       }
     >
       <form id={`${id}-form`} onSubmit={submit} noValidate className="flex flex-col gap-4">
         <p className="text-ink">{intro}</p>
-        <Field id={`${id}-comment`} label={requiredMessage ? 'Comment' : 'Comment (optional)'} error={fieldError}>
+        <Field id={`${id}-comment`} label={requiredMessage ? t('Comment') : t('Comment (optional)')} error={fieldError}>
           <Textarea
             id={`${id}-comment`}
             value={comment}

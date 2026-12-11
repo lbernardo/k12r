@@ -1,11 +1,12 @@
+import { t } from '@/i18n'
 const KEY = /^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*\/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$/
 const VALUE = /^([A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?)?$/
 
 export function labelError(tag: string): string | null {
   const i = tag.indexOf('=')
-  if (i < 0) return 'Write labels as key=value.'
-  if (!KEY.test(tag.slice(0, i))) return `"${tag.slice(0, i)}" is not a valid label key.`
-  if (!VALUE.test(tag.slice(i + 1))) return `"${tag.slice(i + 1)}" is not a valid label value.`
+  if (i < 0) return t('Write labels as key=value.')
+  if (!KEY.test(tag.slice(0, i))) return t('“{key}” is not a valid label key.', { key: tag.slice(0, i) })
+  if (!VALUE.test(tag.slice(i + 1))) return t('“{value}” is not a valid label value.', { value: tag.slice(i + 1) })
   return null
 }
 

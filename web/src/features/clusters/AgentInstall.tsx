@@ -9,6 +9,7 @@ import { ErrorBanner } from '@/ui/ErrorBanner'
 import { Loading } from '@/ui/Loading'
 import { Section } from '@/ui/Section'
 import { agentCommands } from './agent'
+import { t } from '@/i18n'
 
 export function AgentInstall({ cluster }: { cluster: string }) {
   const [shown, setShown] = useState(false)
@@ -26,35 +27,35 @@ export function AgentInstall({ cluster }: { cluster: string }) {
 
   if (!shown) {
     return (
-      <Section title="Install the agent" description={description}>
-        <p className="text-muted">Showing the command reveals the cluster's agent token. Viewing it is recorded in the audit log.</p>
+      <Section title={t('Install the agent')} description={description}>
+        <p className="text-muted">{t("Showing the command reveals the cluster's agent token. Viewing it is recorded in the audit log.")}</p>
         <div>
           <Button variant="primary" onClick={() => setShown(true)}>
-            Show install command
+            {t('Show install command')}
           </Button>
         </div>
       </Section>
     )
   }
-  if (install.isPending) return <Loading label="Fetching the agent token…" />
+  if (install.isPending) return <Loading label={t('Fetching the agent token…')} />
   if (install.isError) return <ErrorBanner error={install.error} onRetry={() => void install.refetch()} />
 
   const commands = agentCommands(install.data)
   return (
-    <Section title="Install the agent" description={description}>
+    <Section title={t('Install the agent')} description={description}>
       <ol className="flex list-decimal flex-col gap-4 pl-5 marker:text-muted">
         <li>
-          <p className="mb-2">Download the k12r CA certificate.</p>
-          <Button onClick={() => downloadText('k12r-ca.crt', install.data.caCert, 'application/x-pem-file')}>Download k12r-ca.crt</Button>
+          <p className="mb-2">{t('Download the k12r CA certificate.')}</p>
+          <Button onClick={() => downloadText('k12r-ca.crt', install.data.caCert, 'application/x-pem-file')}>{t('Download k12r-ca.crt')}</Button>
         </li>
         <li>
           <p className="mb-2">
-            With kubectl pointing at the cluster, run this with Helm from a checkout of the k12r repository (the chart path is relative to it until the charts are published), in the folder with{' '}
+            {t('With kubectl pointing at the cluster, run this with Helm from a checkout of the k12r repository (the chart path is relative to it until the charts are published), in the folder with')}{' '}
             <code className="font-mono">k12r-ca.crt</code>:
           </p>
           <CodeBlock copy={commands}>{commands}</CodeBlock>
         </li>
-        <li>The cluster shows Connected here once the agent reaches k12r.</li>
+        <li>{t('The cluster shows Connected here once the agent reaches k12r.')}</li>
       </ol>
     </Section>
   )

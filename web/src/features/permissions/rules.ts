@@ -3,6 +3,7 @@ import { parseDuration, prettyDuration } from '@/lib/duration'
 import { nameError } from '@/lib/names'
 import { parse } from 'yaml'
 import type { LabelSelector, PolicyRule, RolePermissionSpec } from '@/lib/types'
+import { t } from '@/i18n'
 
 // In the form the core API group "" is written "core", so it can be a tag.
 export interface RuleDraft {
@@ -154,29 +155,29 @@ export function validateForm(f: PermissionForm, { creating }: { creating: boolea
     const err = nameError(f.name)
     if (err) errors.name = err
   }
-  if (!f.clusterNames.length && !f.selectorLabels.length) errors.clusters = 'Choose clusters by name, by label, or both.'
-  if (!f.allNamespaces && !f.namespaces.length) errors.namespaces = 'Add at least one namespace, or choose all namespaces.'
+  if (!f.clusterNames.length && !f.selectorLabels.length) errors.clusters = t('Choose clusters by name, by label, or both.')
+  if (!f.allNamespaces && !f.namespaces.length) errors.namespaces = t('Add at least one namespace, or choose all namespaces.')
   if (f.grantMode === 'clusterRole' && !f.clusterRoleRef.trim()) {
-    errors.clusterRoleRef = 'Enter the name of a ClusterRole that exists in the target clusters.'
+    errors.clusterRoleRef = t('Enter the name of a ClusterRole that exists in the target clusters.')
   }
   if (f.requestable && f.maxDuration.trim() && parseDuration(f.maxDuration) === null) {
-    errors.maxDuration = 'Write a duration such as 30m, 2h or 1h30m.'
+    errors.maxDuration = t('Write a duration such as 30m, 2h or 1h30m.')
   }
   if (f.grantMode === 'rules') {
     f.rules.forEach((r, i) => {
-      if (!r.verbs.length) errors[`rules.${i}`] = 'Choose at least one verb.'
-      else if (!r.resources.length) errors[`rules.${i}`] = 'Add at least one resource, or * for all.'
+      if (!r.verbs.length) errors[`rules.${i}`] = t('Choose at least one verb.')
+      else if (!r.resources.length) errors[`rules.${i}`] = t('Add at least one resource, or * for all.')
     })
   }
   return errors
 }
 
 export function ruleSummary(r: PolicyRule): string {
-  const verbs = r.verbs.includes('*') ? 'all verbs' : r.verbs.join(', ')
+  const verbs = r.verbs.includes('*') ? t('all verbs') : r.verbs.join(', ')
   const groups = (r.apiGroups ?? ['']).filter((g) => g !== '')
-  let out = `${verbs} on ${(r.resources ?? []).join(', ')}`
+  let out = t('{verbs} on {resources}', { verbs, resources: (r.resources ?? []).join(', ') })
   if (groups.length) out += ` (${groups.join(', ')})`
-  if (r.resourceNames?.length) out += ` named ${r.resourceNames.join(', ')}`
+  if (r.resourceNames?.length) out += t(' named {names}', { names: r.resourceNames.join(', ') })
   return out
 }
 
@@ -202,7 +203,7 @@ export function rulesFromYaml(text: string): { rules: RuleDraft[] } | { error: s
   try {
     docs = text.split(/^---\s*$/m).map((d) => parse(d)).filter((d) => d != null)
   } catch (e) {
-    return { error: `This is not valid YAML: ${e instanceof Error ? e.message.split('\n')[0] : 'parse error'}` }
+    return { error: t('This is not valid YAML: {reason}', { reason: e instanceof Error ? (e.message.split('\n')[0] ?? '') : 'parse error' }) }
   }
   const objects = docs.flatMap((d) => (isRecord(d) && Array.isArray(d.items) ? d.items : [d]))
   const rules: RuleDraft[] = []
@@ -220,7 +221,7 @@ export function rulesFromYaml(text: string): { rules: RuleDraft[] } | { error: s
       })
     }
   }
-  if (!rules.length) return { error: 'Paste a ClusterRole or a Role with rules that list verbs and resources.' }
+  if (!rules.length) return { error: t('Paste a ClusterRole or a Role with rules that list verbs and resources.') }
   return { rules }
 }
 

@@ -9,6 +9,7 @@ import { Field, Input } from '@/ui/Field'
 import { PasswordInput } from '@/ui/PasswordInput'
 import { Section } from '@/ui/Section'
 import { useToast } from '@/ui/Toast'
+import { t } from '@/i18n'
 
 export function PasswordSection({ me }: { me: Me }) {
   const id = useId()
@@ -22,7 +23,7 @@ export function PasswordSection({ me }: { me: Me }) {
       setCurrent('')
       setPassword('')
       setRepeat('')
-      toast({ tone: 'ok', text: 'Changed your password' })
+      toast({ tone: 'ok', text: t('Changed your password') })
     },
   })
   const mismatch = repeat !== '' && repeat !== password
@@ -31,18 +32,18 @@ export function PasswordSection({ me }: { me: Me }) {
     if (current && password && !mismatch && !passwordProblem(password, [me.username])) change.mutate()
   }
   return (
-    <Section title="Password">
+    <Section title={t('Password')}>
       <form onSubmit={submit} className="flex max-w-sm flex-col gap-3">
-        <Field id={`${id}-cur`} label="Current password">
+        <Field id={`${id}-cur`} label={t('Current password')}>
           <Input id={`${id}-cur`} type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
         </Field>
-        <PasswordInput id={`${id}-new`} label="New password" value={password} onChange={setPassword} avoid={[me.username]} />
-        <Field id={`${id}-rep`} label="Repeat the new password" error={mismatch ? "The passwords don't match." : undefined}>
+        <PasswordInput id={`${id}-new`} label={t('New password')} value={password} onChange={setPassword} avoid={[me.username]} />
+        <Field id={`${id}-rep`} label={t('Repeat the new password')} error={mismatch ? t("The passwords don't match.") : undefined}>
           <Input id={`${id}-rep`} type="password" autoComplete="new-password" required value={repeat} onChange={(e) => setRepeat(e.target.value)} />
         </Field>
         {change.isError && <ErrorBanner error={change.error} />}
         <div>
-          <Button type="submit" disabled={change.isPending || !current || !password || mismatch || !!passwordProblem(password, [me.username])}>Change password</Button>
+          <Button type="submit" disabled={change.isPending || !current || !password || mismatch || !!passwordProblem(password, [me.username])}>{t('Change password')}</Button>
         </div>
       </form>
     </Section>

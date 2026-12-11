@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import { Link } from 'react-router'
 import { enc } from '@/lib/api'
 import { cn } from './cn'
+import { t } from '@/i18n'
 
 export interface Segment {
   kind: 'user' | 'group' | 'request' | 'permission' | 'cluster' | 'namespace'
@@ -41,7 +42,7 @@ export function AccessPath({ segments, linked = true }: { segments: Segment[]; l
             {i > 0 && (
               <>
                 <span aria-hidden className="text-muted">→</span>
-                <span className="sr-only">via</span>
+                <span className="sr-only">{t('via')}</span>
               </>
             )}
             {linked && s.to ? (

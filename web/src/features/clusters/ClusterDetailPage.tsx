@@ -21,6 +21,7 @@ import { Tab, TabList, TabPanel, Tabs } from '@/ui/Tabs'
 import { useToast } from '@/ui/Toast'
 import { ResourcesPanel } from '@/features/resources/ResourcesPanel'
 import { AgentInstall } from './AgentInstall'
+import { t } from '@/i18n'
 
 export function ClusterDetailPage() {
   const { name = '' } = useParams()
@@ -44,7 +45,7 @@ export function ClusterDetailPage() {
         {clusters.isError ? (
           <ErrorBanner error={clusters.error} />
         ) : (
-          <EmptyState title="Cluster not found" body={`There is no cluster named ${name}, or you can't see it.`} />
+          <EmptyState title={t('Cluster not found')} body={t("There is no cluster named {name}, or you can't see it.", { name })} />
         )}
       </PageBody>
     )
@@ -56,11 +57,11 @@ export function ClusterDetailPage() {
   return (
     <>
       <PageHeader
-        back={{ to: '/clusters', label: 'Clusters' }}
+        back={{ to: '/clusters', label: t('Clusters') }}
         title={<span className="font-mono">{name}</span>}
         context={
           <span className="flex items-center gap-3">
-            <StatusBadge tone={phaseTone(phase)}>{phase || 'Unknown'}</StatusBadge>
+            <StatusBadge tone={phaseTone(phase)}>{phase || t('Unknown')}</StatusBadge>
             {(obj.data?.spec.displayName ?? summary?.displayName) && <span>{obj.data?.spec.displayName ?? summary?.displayName}</span>}
           </span>
         }
@@ -68,10 +69,10 @@ export function ClusterDetailPage() {
           admin && (
             <>
               <Link to={`/clusters/${enc(name)}/edit`} className={buttonClass()}>
-                Edit
+                {t('Edit')}
               </Link>
               <Button variant="danger" onClick={() => setDeleting(true)}>
-                Delete
+                {t('Delete')}
               </Button>
             </>
           )
@@ -79,19 +80,19 @@ export function ClusterDetailPage() {
       />
       <PageBody>
         <Tabs value={tab} onValueChange={(v) => setParams(v === 'overview' ? {} : { tab: v }, { replace: true })}>
-          <TabList label="Cluster sections">
-            <Tab value="overview">Overview</Tab>
-            {reader && <Tab value="access">Access</Tab>}
-            {summary?.accessible && <Tab value="resources">Resources</Tab>}
-            {admin && <Tab value="agent">Agent</Tab>}
+          <TabList label={t('Cluster sections')}>
+            <Tab value="overview">{t('Overview')}</Tab>
+            {reader && <Tab value="access">{t('Access')}</Tab>}
+            {summary?.accessible && <Tab value="resources">{t('Resources')}</Tab>}
+            {admin && <Tab value="agent">{t('Agent')}</Tab>}
           </TabList>
           <TabPanel value="overview">
             <div className="flex flex-col gap-6">
               <Properties
                 items={[
-                  ['Description', obj.data?.spec.description ?? summary?.description],
+                  [t('Description'), obj.data?.spec.description ?? summary?.description],
                   [
-                    'Labels',
+                    t('Labels'),
                     Object.keys(summary?.labels ?? obj.data?.metadata.labels ?? {}).length ? (
                       <span className="flex flex-wrap gap-1">
                         {Object.entries(summary?.labels ?? obj.data?.metadata.labels ?? {}).map(([k, v]) => (
@@ -100,23 +101,23 @@ export function ClusterDetailPage() {
                       </span>
                     ) : undefined,
                   ],
-                  ['Kubernetes', <span className="font-mono">{status?.kubernetesVersion ?? summary?.kubernetesVersion ?? '—'}</span>],
-                  ['Agent', <span className="font-mono">{status?.agentVersion ?? summary?.agentVersion ?? '—'}</span>],
+                  [t('Kubernetes'), <span className="font-mono">{status?.kubernetesVersion ?? summary?.kubernetesVersion ?? '—'}</span>],
+                  [t('Agent'), <span className="font-mono">{status?.agentVersion ?? summary?.agentVersion ?? '—'}</span>],
                   [
-                    'Last heartbeat',
+                    t('Last heartbeat'),
                     <time title={formatTimestamp(status?.lastHeartbeat ?? summary?.lastHeartbeat)}>
                       {formatRelative(status?.lastHeartbeat ?? summary?.lastHeartbeat)}
                     </time>,
                   ],
                   ...(sync
                     ? ([
-                        ['RBAC sync', sync.error ? <span className="text-danger">{sync.error}</span> : `${sync.appliedObjects ?? 0} objects, ${formatRelative(sync.lastSyncTime)}`],
+                        [t('RBAC sync'), sync.error ? <span className="text-danger">{sync.error}</span> : `${sync.appliedObjects ?? 0} objects, ${formatRelative(sync.lastSyncTime)}`],
                       ] as [string, ReactNode][])
                     : []),
                 ]}
               />
               {summary?.accessible && (
-                <Section title="Connect with kubectl" description="Download a kubeconfig from your profile, or use the CLI:">
+                <Section title={t('Connect with kubectl')} description={t('Download a kubeconfig from your profile, or use the CLI:')}>
                   <CodeBlock copy={`k12r use ${name}`}>{`k12r use ${name}`}</CodeBlock>
                 </Section>
               )}
@@ -142,13 +143,13 @@ export function ClusterDetailPage() {
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={`Delete cluster ${name}`}
-        body="Everyone loses access to this cluster through k12r, and its agent can no longer connect. The cluster itself is not changed."
+        title={t('Delete cluster {name}', { name })}
+        body={t('Everyone loses access to this cluster through k12r, and its agent can no longer connect. The cluster itself is not changed.')}
         confirmText={name}
-        actionLabel="Delete cluster"
+        actionLabel={t('Delete cluster')}
         onConfirm={async () => {
           await remove.mutateAsync(name)
-          toast({ tone: 'ok', text: `Deleted cluster ${name}` })
+          toast({ tone: 'ok', text: t('Deleted cluster {name}', { name }) })
           navigate('/clusters', { replace: true })
         }}
       />
@@ -165,14 +166,14 @@ function ClusterAccessTable({ cluster }: { cluster: string }) {
   if (access.isError) return <ErrorBanner error={access.error} onRetry={() => void access.refetch()} />
   return (
     <DataTable
-      caption={`Who can access ${cluster}`}
+      caption={t('Who can access {cluster}', { cluster })}
       columns={[
-        { key: 'path', header: 'Access', cell: (a) => <AccessPath segments={grantPath({ ...a, cluster })} /> },
-        { key: 'expires', header: 'Expires', cell: (a) => (a.expiresAt ? formatRelative(a.expiresAt) : 'Never') },
+        { key: 'path', header: t('Access'), cell: (a) => <AccessPath segments={grantPath({ ...a, cluster })} /> },
+        { key: 'expires', header: t('Expires'), cell: (a) => (a.expiresAt ? formatRelative(a.expiresAt) : t('Never')) },
       ]}
       rows={access.data}
       rowKey={(a) => `${a.user}/${a.rolePermission}/${a.source}`}
-      empty={<EmptyState title="Nobody has access yet" body="Create a permission that selects this cluster and give it to users or groups." />}
+      empty={<EmptyState title={t('Nobody has access yet')} body={t('Create a permission that selects this cluster and give it to users or groups.')} />}
     />
   )
 }

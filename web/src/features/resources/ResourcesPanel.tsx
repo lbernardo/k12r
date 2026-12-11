@@ -10,6 +10,7 @@ import { ErrorBanner } from '@/ui/ErrorBanner'
 import { Input, Select } from '@/ui/Field'
 import { Loading } from '@/ui/Loading'
 import { ObjectDrawer } from './ObjectDrawer'
+import { t } from '@/i18n'
 
 const objKey = (o: KubeObject, withNs: boolean) => (withNs ? `${o.metadata.namespace}/${o.metadata.name}` : o.metadata.name)
 
@@ -53,7 +54,7 @@ export function ResourcesPanel({ cluster }: { cluster: string }) {
         c.cell(o)
       ),
   }))
-  if (allNs) columns.splice(1, 0, { key: 'namespace', header: 'Namespace', cell: (o) => o.metadata.namespace ?? '' })
+  if (allNs) columns.splice(1, 0, { key: 'namespace', header: t('Namespace'), cell: (o) => o.metadata.namespace ?? '' })
   if (kind.id === 'pods') {
     columns.push({
       key: 'actions',
@@ -65,10 +66,10 @@ export function ResourcesPanel({ cluster }: { cluster: string }) {
         return (
           <span className="inline-flex gap-1">
             <Link to={`${base}/logs/${at}`} className={buttonClass('ghost', 'sm')}>
-              Logs
+              {t('Logs')}
             </Link>
             <a href={`${base}/terminal/${at}`} target="_blank" rel="noreferrer" className={buttonClass('ghost', 'sm')}>
-              Terminal
+              {t('Terminal')}
             </a>
           </span>
         )
@@ -79,7 +80,7 @@ export function ResourcesPanel({ cluster }: { cluster: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Select aria-label="Kind" value={kind.id} onChange={(e) => update({ kind: e.target.value, obj: '' })} className="w-44">
+        <Select aria-label={t('Kind')} value={kind.id} onChange={(e) => update({ kind: e.target.value, obj: '' })} className="w-44">
           {kinds.map((k) => (
             <option key={k.id} value={k.id}>
               {k.label}
@@ -88,10 +89,10 @@ export function ResourcesPanel({ cluster }: { cluster: string }) {
         </Select>
         {kind.namespaced &&
           (namespaces.isError ? (
-            <Input aria-label="Namespace" value={ns} onChange={(e) => update({ ns: e.target.value, obj: '' })} placeholder="Namespace" className="w-44" />
+            <Input aria-label={t('Namespace')} value={ns} onChange={(e) => update({ ns: e.target.value, obj: '' })} placeholder={t('Namespace')} className="w-44" />
           ) : (
-            <Select aria-label="Namespace" value={ns} onChange={(e) => update({ ns: e.target.value, obj: '' })} className="w-52">
-              <option value="">All namespaces</option>
+            <Select aria-label={t('Namespace')} value={ns} onChange={(e) => update({ ns: e.target.value, obj: '' })} className="w-52">
+              <option value="">{t('All namespaces')}</option>
               {[...new Set([ns, ...(namespaces.data ?? [])])]
                 .filter(Boolean)
                 .sort()
@@ -102,7 +103,7 @@ export function ResourcesPanel({ cluster }: { cluster: string }) {
                 ))}
             </Select>
           ))}
-        <Input aria-label="Filter by name" value={q} onChange={(e) => update({ q: e.target.value })} placeholder="Filter by name" className="w-56" />
+        <Input aria-label={t('Filter by name')} value={q} onChange={(e) => update({ q: e.target.value })} placeholder={t('Filter by name')} className="w-56" />
       </div>
       {list.isPending ? (
         <Loading />
@@ -116,8 +117,8 @@ export function ResourcesPanel({ cluster }: { cluster: string }) {
           rowKey={(o) => objKey(o, true)}
           empty={
             <EmptyState
-              title={`No ${kind.label} in ${kind.namespaced ? (ns || 'any namespace') : 'this cluster'}`}
-              body={kind.namespaced ? 'Try another namespace or clear the filter.' : 'Clear the filter to see everything.'}
+              title={t('No {kind} in {where}', { kind: kind.label, where: kind.namespaced ? (ns || t('any namespace')) : t('this cluster') })}
+              body={kind.namespaced ? t('Try another namespace or clear the filter.') : t('Clear the filter to see everything.')}
             />
           }
         />

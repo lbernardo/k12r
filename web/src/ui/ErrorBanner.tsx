@@ -1,9 +1,10 @@
 import { ApiError } from '@/lib/api'
 import { webauthnErrorText } from '@/lib/webauthn'
+import { t } from '@/i18n'
 
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) {
-    if (e.status === 403 && e.code === 'forbidden') return "You don't have permission to do this."
+    if (e.status === 403 && e.code === 'forbidden') return t("You don't have permission to do this.")
     return e.message
   }
   const webauthn = webauthnErrorText(e)
@@ -17,7 +18,7 @@ export function ErrorBanner({ error, onRetry }: { error: unknown; onRetry?: () =
       <p>{errorMessage(error)}</p>
       {onRetry && (
         <button type="button" onClick={onRetry} className="shrink-0 font-medium text-accent hover:underline">
-          Try again
+          {t('Try again')}
         </button>
       )}
     </div>

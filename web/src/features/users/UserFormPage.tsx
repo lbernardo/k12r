@@ -14,6 +14,7 @@ import { PasswordInput } from '@/ui/PasswordInput'
 import { PageBody, PageHeader } from '@/ui/PageHeader'
 import { TagInput } from '@/ui/TagInput'
 import { useToast } from '@/ui/Toast'
+import { msg, t } from '@/i18n'
 
 export function UserFormPage() {
   const { name } = useParams()
@@ -24,8 +25,8 @@ export function UserFormPage() {
 }
 
 const roleOptions: { value: Role; label: string; hint: string }[] = [
-  { value: 'admin', label: 'Admin', hint: 'Manages users, groups, permissions, clusters and settings.' },
-  { value: 'viewer', label: 'Viewer', hint: 'Reads everything in k12r and changes nothing.' },
+  { value: 'admin', label: msg('Admin'), hint: msg('Manages users, groups, permissions, clusters and settings.') },
+  { value: 'viewer', label: msg('Viewer'), hint: msg('Reads everything in k12r and changes nothing.') },
 ]
 
 function UserForm({ initial }: { initial?: User }) {
@@ -73,7 +74,7 @@ function UserForm({ initial }: { initial?: User }) {
       try {
         await api.put(`/api/v1/users/${enc(savedName)}/password`, { password })
       } catch (pwErr) {
-        toast({ tone: 'danger', text: `Added user ${savedName}, but the password was not set: ${errorMessage(pwErr)}` })
+        toast({ tone: 'danger', text: t('Added user {savedName}, but the password was not set: {v1}', { savedName, v1: errorMessage(pwErr) }) })
         navigate(`/users/${enc(savedName)}`)
         return
       }
@@ -85,54 +86,54 @@ function UserForm({ initial }: { initial?: User }) {
 
   return (
     <>
-      <PageHeader back={{ to: back, label: initial ? initial.metadata.name : 'Users' }} title={initial ? 'Edit user' : 'Add user'} />
+      <PageHeader back={{ to: back, label: initial ? initial.metadata.name : t('Users') }} title={initial ? t('Edit user') : t('Add user')} />
       <PageBody>
         <form onSubmit={submit} noValidate className="flex max-w-xl flex-col gap-4">
-          <Field id={`${id}-name`} label="Name" error={nameErr ?? apiErr?.field('metadata.name')} hint="The username. Lowercase letters, digits and hyphens.">
+          <Field id={`${id}-name`} label={t('Name')} error={nameErr ?? apiErr?.field('metadata.name')} hint={t('The username. Lowercase letters, digits and hyphens.')}>
             <Input id={`${id}-name`} mono autoFocus={!initial} disabled={!!initial} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field id={`${id}-email`} label="Email" error={apiErr?.field('email')}>
+          <Field id={`${id}-email`} label={t('Email')} error={apiErr?.field('email')}>
             <Input id={`${id}-email`} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
-          <Field id={`${id}-display`} label="Display name">
+          <Field id={`${id}-display`} label={t('Display name')}>
             <Input id={`${id}-display`} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
           </Field>
           <Field
             id={`${id}-provider`}
-            label="Sign-in method"
-            hint={provider === 'oidc' ? 'Signs in through your identity provider, matched by email.' : 'Signs in with a password set in k12r.'}
+            label={t('Sign-in method')}
+            hint={provider === 'oidc' ? t('Signs in through your identity provider, matched by email.') : t('Signs in with a password set in k12r.')}
           >
             <Select id={`${id}-provider`} value={provider} disabled={!!initial} onChange={(e) => setProvider(e.target.value as Provider)}>
-              <option value="local">Password</option>
-              <option value="oidc">Single sign-on</option>
+              <option value="local">{t('Password')}</option>
+              <option value="oidc">{t('Single sign-on')}</option>
             </Select>
           </Field>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-xs font-medium text-muted">Platform roles</legend>
+            <legend className="mb-1 text-xs font-medium text-muted">{t('Platform roles')}</legend>
             {roleOptions.map((r) => (
               <Checkbox
                 key={r.value}
-                label={r.label}
-                hint={r.hint}
+                label={t(r.label)}
+                hint={t(r.hint)}
                 checked={roles.includes(r.value)}
                 onChange={(e) => setRoles(e.target.checked ? [...roles, r.value] : roles.filter((x) => x !== r.value))}
               />
             ))}
           </fieldset>
-          <Field id={`${id}-perms`} label="Permissions" hint="Permissions given to this user directly. Groups can give more.">
+          <Field id={`${id}-perms`} label={t('Permissions')} hint={t('Permissions given to this user directly. Groups can give more.')}>
             <TagInput
               id={`${id}-perms`}
               value={permissions}
               onChange={setPermissions}
               suggestions={(perms.data ?? []).map((p) => p.metadata.name)}
               warnUnknown="permission"
-              placeholder="dev-edit"
+              placeholder={t('dev-edit')}
             />
           </Field>
           {!initial && provider === 'local' && (
             <PasswordInput
               id={`${id}-password`}
-              label="Initial password"
+              label={t('Initial password')}
               optional
               value={password}
               onChange={setPassword}
@@ -142,9 +143,9 @@ function UserForm({ initial }: { initial?: User }) {
           {save.isError && !apiErr?.causes.length && <ErrorBanner error={save.error} />}
           <div className="flex gap-2">
             <Button type="submit" variant="primary" disabled={save.isPending}>
-              {save.isPending ? 'Saving…' : initial ? 'Save user' : 'Add user'}
+              {save.isPending ? t('Saving…') : initial ? t('Save user') : t('Add user')}
             </Button>
-            <Link to={back} className={buttonClass('ghost')}>Cancel</Link>
+            <Link to={back} className={buttonClass('ghost')}>{t('Cancel')}</Link>
           </div>
         </form>
       </PageBody>

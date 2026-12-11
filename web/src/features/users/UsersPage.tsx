@@ -12,13 +12,14 @@ import { Input } from '@/ui/Field'
 import { Loading } from '@/ui/Loading'
 import { PageBody, PageHeader } from '@/ui/PageHeader'
 import { StatusBadge, Tag } from '@/ui/Status'
+import { msg, t } from '@/i18n'
 
-export const providerLabel = (p?: Provider) => (p === 'oidc' ? 'Single sign-on' : 'Password')
+export const providerLabel = (p?: Provider) => (p === 'oidc' ? t('Single sign-on') : t('Password'))
 
 const columns: Column<User>[] = [
   {
     key: 'name',
-    header: 'User',
+    header: msg('User'),
     cell: (u) => (
       <span className="flex flex-col leading-tight">
         <span className="font-mono">{u.metadata.name}</span>
@@ -26,24 +27,24 @@ const columns: Column<User>[] = [
       </span>
     ),
   },
-  { key: 'email', header: 'Email', cell: (u) => u.spec.email },
-  { key: 'signin', header: 'Sign-in', cell: (u) => providerLabel(u.spec.authProvider) },
+  { key: 'email', header: msg('Email'), cell: (u) => u.spec.email },
+  { key: 'signin', header: msg('Sign-in'), cell: (u) => providerLabel(u.spec.authProvider) },
   {
     key: 'roles',
-    header: 'Roles',
+    header: msg('Roles'),
     cell: (u) => (u.spec.roles?.length ? <span className="flex gap-1">{u.spec.roles.map((r) => <Tag key={r}>{r}</Tag>)}</span> : <span className="text-muted">—</span>),
   },
   {
     key: 'mfa',
-    header: 'Two-factor',
-    cell: (u) => (u.status?.mfaEnabled ? <StatusBadge tone="ok">On</StatusBadge> : <StatusBadge tone="idle">Off</StatusBadge>),
+    header: msg('Two-factor'),
+    cell: (u) => (u.status?.mfaEnabled ? <StatusBadge tone="ok">{t('On')}</StatusBadge> : <StatusBadge tone="idle">{t('Off')}</StatusBadge>),
   },
   {
     key: 'state',
-    header: 'Status',
-    cell: (u) => (u.spec.disabled ? <StatusBadge tone="idle">Disabled</StatusBadge> : <StatusBadge tone="ok">Active</StatusBadge>),
+    header: msg('Status'),
+    cell: (u) => (u.spec.disabled ? <StatusBadge tone="idle">{t('Disabled')}</StatusBadge> : <StatusBadge tone="ok">{t('Active')}</StatusBadge>),
   },
-  { key: 'last', header: 'Last sign-in', cell: (u) => formatRelative(u.status?.lastLogin) },
+  { key: 'last', header: msg('Last sign-in'), cell: (u) => formatRelative(u.status?.lastLogin) },
 ]
 
 export function UsersPage() {
@@ -57,15 +58,15 @@ export function UsersPage() {
   return (
     <>
       <PageHeader
-        title="Users"
+        title={t('Users')}
         context={users.data && `${users.data.length} users · ${users.data.filter((u) => u.spec.disabled).length} disabled`}
-        actions={isAdmin(me) && <Link to="/users/new" className={buttonClass('primary')}>Add user</Link>}
+        actions={isAdmin(me) && <Link to="/users/new" className={buttonClass('primary')}>{t('Add user')}</Link>}
       />
       <PageBody>
         <Input
           type="search"
-          aria-label="Filter users"
-          placeholder="Filter by name or email"
+          aria-label={t('Filter users')}
+          placeholder={t('Filter by name or email')}
           value={params.get('q') ?? ''}
           onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
           className="max-w-sm"
@@ -74,12 +75,12 @@ export function UsersPage() {
         {users.isError && <ErrorBanner error={users.error} onRetry={() => void users.refetch()} />}
         {users.data && (
           <DataTable
-            caption="Users"
+            caption={t('Users')}
             columns={columns}
             rows={rows}
             rowKey={(u) => u.metadata.name}
             rowHref={(u) => `/users/${enc(u.metadata.name)}`}
-            empty={<EmptyState title={q ? `No users match “${q}”` : 'No users yet'} />}
+            empty={<EmptyState title={q ? t('No users match “{q}”', { q }) : t('No users yet')} />}
           />
         )}
       </PageBody>

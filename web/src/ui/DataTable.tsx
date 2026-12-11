@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { cn } from './cn'
+import { t } from '@/i18n'
 
 export interface Column<T> {
   key: string
@@ -28,7 +29,7 @@ export function DataTable<T>({ columns, rows, rowKey, rowHref, empty, caption }:
           <tr className="border-b border-line">
             {columns.map((c) => (
               <th key={c.key} scope="col" className={cn('h-8 px-3 text-2xs font-medium tracking-wider text-muted uppercase', c.className)}>
-                {c.header}
+                {t(c.header)}
               </th>
             ))}
           </tr>

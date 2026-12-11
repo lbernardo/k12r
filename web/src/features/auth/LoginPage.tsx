@@ -13,6 +13,8 @@ import { Mark } from '@/ui/Mark'
 import { CodeInput } from './CodeInput'
 import { authErrorText, ssoErrorText } from './messages'
 import { TotpEnrollment } from './TotpEnrollment'
+import { t } from '@/i18n'
+import { LanguageSwitch } from '@/i18n/LanguageSwitch'
 
 type Step =
   | { kind: 'password' }
@@ -55,7 +57,7 @@ export function LoginPage() {
   }
 
   const title =
-    step.kind === 'password' ? 'Sign in to k12r' : step.kind === 'mfa' ? 'Two-factor authentication' : 'Set up two-factor authentication'
+    step.kind === 'password' ? 'Sign in to k12r' : step.kind === 'mfa' ? t('Two-factor authentication') : t('Set up two-factor authentication')
   const canUseKey = step.kind !== 'password' && step.methods.includes('webauthn') && webauthnSupported()
   const canUseCode = step.kind === 'mfa' && step.methods.includes('totp')
 
@@ -65,11 +67,12 @@ export function LoginPage() {
         <div className="mb-6 flex items-center gap-2">
           <Mark className="size-7" />
           <span className="font-mono text-xs text-muted">{window.location.host}</span>
+          <span className="ml-auto"><LanguageSwitch /></span>
         </div>
         <div className="border border-line bg-surface px-6 py-6">
           <h1 className="mb-1 font-display text-2xl font-semibold tracking-tight">{title}</h1>
           {step.kind === 'mfa' && <p className="mb-4 text-muted">{mfaHint(canUseKey, canUseCode, step.methods)}</p>}
-          {step.kind === 'password' && <p className="mb-4 text-muted">Kubernetes access, granted and audited.</p>}
+          {step.kind === 'password' && <p className="mb-4 text-muted">{t('Kubernetes access, granted and audited.')}</p>}
           {error && (
             <p role="alert" className="mb-4 border-l-2 border-danger bg-danger/5 px-3 py-2 text-ink">
               {error}
@@ -80,30 +83,30 @@ export function LoginPage() {
             <div className="flex flex-col gap-4">
               {canUseKey && (
                 <>
-                  <SecurityKeyButton register label="Use Touch ID or a security key" onResponse={onResponse} onError={onError} />
+                  <SecurityKeyButton register label={t('Use Touch ID or a security key')} onResponse={onResponse} onError={onError} />
                   <Divider />
                 </>
               )}
               <TotpEnrollment enrollment={step.enrollment} />
-              <CodeForm label="Turn on and sign in" onResponse={onResponse} onError={onError} />
+              <CodeForm label={t('Turn on and sign in')} onResponse={onResponse} onError={onError} />
             </div>
           )}
           {step.kind === 'mfa' && (
             <div className="flex flex-col gap-4">
-              {canUseKey && <SecurityKeyButton label="Use security key" onResponse={onResponse} onError={onError} />}
+              {canUseKey && <SecurityKeyButton label={t('Use security key')} onResponse={onResponse} onError={onError} />}
               {canUseKey && canUseCode && <Divider />}
-              {canUseCode && <CodeForm label="Verify" onResponse={onResponse} onError={onError} />}
+              {canUseCode && <CodeForm label={t('Verify')} onResponse={onResponse} onError={onError} />}
             </div>
           )}
           {step.kind !== 'password' && (
             <button type="button" onClick={() => setStep({ kind: 'password' })} className="mt-4 text-xs text-muted hover:text-ink">
-              Start over
+              {t('Start over')}
             </button>
           )}
         </div>
         {step.kind === 'password' && providers.data?.oidc && (
           <a href={`/auth/oidc/start?next=${encodeURIComponent(next)}`} className={`${buttonClass('secondary')} mt-3 w-full`}>
-            Continue with single sign-on
+            {t('Continue with single sign-on')}
           </a>
         )}
       </div>
@@ -125,14 +128,14 @@ function PasswordForm({ onResponse, onError }: { onResponse: (r: LoginResponse) 
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <Field id={`${id}-u`} label="Username">
+      <Field id={`${id}-u`} label={t('Username')}>
         <Input id={`${id}-u`} mono required autoFocus autoComplete="username" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
       </Field>
-      <Field id={`${id}-p`} label="Password">
+      <Field id={`${id}-p`} label={t('Password')}>
         <Input id={`${id}-p`} type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </Field>
       <Button type="submit" variant="primary" disabled={login.isPending} className="mt-1 w-full">
-        {login.isPending ? 'Signing in…' : 'Sign in'}
+        {login.isPending ? t('Signing in…') : t('Sign in')}
       </Button>
     </form>
   )
@@ -158,11 +161,11 @@ function CodeForm({ label, onResponse, onError }: {
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <Field id={id} label="Authentication code">
+      <Field id={id} label={t('Authentication code')}>
         <CodeInput id={id} value={code} onChange={setCode} />
       </Field>
       <Button type="submit" variant="primary" disabled={verify.isPending || code.length !== 6} className="w-full">
-        {verify.isPending ? 'Checking…' : label}
+        {verify.isPending ? t('Checking…') : label}
       </Button>
     </form>
   )
@@ -181,7 +184,7 @@ function Divider() {
   return (
     <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
       <span className="h-px flex-1 bg-line" />
-      or
+      {t('or')}
       <span className="h-px flex-1 bg-line" />
     </div>
   )
@@ -206,7 +209,7 @@ function SecurityKeyButton({ label, register = false, onResponse, onError }: {
   return (
     <Button variant="primary" className="w-full" disabled={run.isPending} onClick={() => run.mutateAsync().then(onResponse, onError)}>
       <FingerprintPattern className="size-4" aria-hidden />
-      {run.isPending ? 'Waiting for your key…' : label}
+      {run.isPending ? t('Waiting for your key…') : label}
     </Button>
   )
 }

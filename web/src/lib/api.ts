@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 export interface Cause {
   field: string
   message: string
@@ -62,7 +63,7 @@ export async function request<T>(method: string, path: string, body?: unknown, s
   if (!res.ok) {
     const err = (data ?? {}) as { code?: unknown; reason?: string; message?: string; details?: { causes?: Cause[] } }
     const code = typeof err.code === 'string' ? err.code : (err.reason ?? `http_${res.status}`)
-    throw new ApiError(res.status, code, err.message ?? `The server answered ${res.status} ${res.statusText}.`, err.details?.causes ?? [])
+    throw new ApiError(res.status, code, err.message ?? t('The server answered {status} {statusText}.', { status: res.status, statusText: res.statusText }), err.details?.causes ?? [])
   }
   return data as T
 }

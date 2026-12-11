@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 // WebAuthn helpers: the server speaks the JSON form of the options and
 // responses (binary fields as base64url); the browser API wants ArrayBuffers.
 
@@ -75,24 +76,24 @@ function credentialJSON(cred: PublicKeyCredential): Json {
 // USB/NFC security key, as the browser offers.
 export async function createCredential(options: Json): Promise<Json> {
   const cred = (await navigator.credentials.create({ publicKey: creationOptions(options) })) as PublicKeyCredential | null
-  if (!cred) throw new DOMException('No credential was created.', 'NotAllowedError')
+  if (!cred) throw new DOMException(t('No credential was created.'), 'NotAllowedError')
   return credentialJSON(cred)
 }
 
 // getAssertion signs the server's challenge with one of the user's keys.
 export async function getAssertion(options: Json): Promise<Json> {
   const cred = (await navigator.credentials.get({ publicKey: requestOptions(options) })) as PublicKeyCredential | null
-  if (!cred) throw new DOMException('No credential was returned.', 'NotAllowedError')
+  if (!cred) throw new DOMException(t('No credential was returned.'), 'NotAllowedError')
   return credentialJSON(cred)
 }
 
 // defaultKeyName suggests a name for a new key from the device in use.
 export function defaultKeyName(ua: string = navigator.userAgent): string {
   if (/iPhone|iPad/.test(ua)) return 'iPhone or iPad'
-  if (/Android/.test(ua)) return 'Android device'
-  if (/Mac OS X|Macintosh/.test(ua)) return 'Mac (Touch ID)'
-  if (/Windows/.test(ua)) return 'Windows Hello'
-  return 'Security key'
+  if (/Android/.test(ua)) return t('Android device')
+  if (/Mac OS X|Macintosh/.test(ua)) return t('Mac (Touch ID)')
+  if (/Windows/.test(ua)) return t('Windows Hello')
+  return t('Security key')
 }
 
 // webauthnErrorText explains why the browser gave up on a ceremony.
@@ -101,13 +102,13 @@ export function webauthnErrorText(e: unknown): string | null {
   switch (e.name) {
     case 'NotAllowedError':
     case 'AbortError':
-      return 'The request was cancelled or timed out. Try again.'
+      return t('The request was cancelled or timed out. Try again.')
     case 'InvalidStateError':
-      return 'This security key is already registered.'
+      return t('This security key is already registered.')
     case 'SecurityError':
-      return 'Security keys need the console to be opened over HTTPS at its configured address.'
+      return t('Security keys need the console to be opened over HTTPS at its configured address.')
     case 'NotSupportedError':
-      return "This browser or device doesn't support security keys."
+      return t("This browser or device doesn't support security keys.")
   }
-  return e.message || 'The security key request failed.'
+  return e.message || t('The security key request failed.')
 }

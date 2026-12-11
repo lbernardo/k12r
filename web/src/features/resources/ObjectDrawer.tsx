@@ -6,6 +6,7 @@ import { buttonClass } from '@/ui/Button'
 import { CopyButton } from '@/ui/CopyButton'
 import { Drawer } from '@/ui/Drawer'
 import { objectYaml } from './yaml'
+import { t } from '@/i18n'
 
 export function ObjectDrawer({ cluster, kind, object, onClose }: {
   cluster: string
@@ -23,7 +24,7 @@ export function ObjectDrawer({ cluster, kind, object, onClose }: {
             {kind.id === 'pods' && ns && (
               <>
                 <Link to={`/clusters/${enc(cluster)}/logs/${enc(ns)}/${enc(object.metadata.name)}`} className={buttonClass('secondary', 'sm')}>
-                  Logs
+                  {t('Logs')}
                 </Link>
                 <a
                   href={`/clusters/${enc(cluster)}/terminal/${enc(ns)}/${enc(object.metadata.name)}`}
@@ -31,12 +32,12 @@ export function ObjectDrawer({ cluster, kind, object, onClose }: {
                   rel="noopener"
                   className={buttonClass('secondary', 'sm')}
                 >
-                  Terminal
+                  {t('Terminal')}
                 </a>
               </>
             )}
             <span className="ml-auto">
-              <CopyButton text={text} label="Copy YAML" />
+              <CopyButton text={text} label={t('Copy YAML')} />
             </span>
           </div>
           <pre className="font-mono text-xs whitespace-pre-wrap">{text}</pre>

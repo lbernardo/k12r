@@ -12,11 +12,12 @@ import { Input } from '@/ui/Field'
 import { Loading } from '@/ui/Loading'
 import { PageBody, PageHeader } from '@/ui/PageHeader'
 import { phaseTone, StatusBadge } from '@/ui/Status'
+import { msg, t } from '@/i18n'
 
 const columns: Column<ClusterSummary>[] = [
   {
     key: 'name',
-    header: 'Name',
+    header: msg('Name'),
     cell: (c) => (
       <span className="flex flex-col leading-tight">
         <span className="font-mono">{c.name}</span>
@@ -24,18 +25,18 @@ const columns: Column<ClusterSummary>[] = [
       </span>
     ),
   },
-  { key: 'status', header: 'Status', cell: (c) => <StatusBadge tone={phaseTone(c.phase)}>{c.phase || 'Unknown'}</StatusBadge> },
-  { key: 'k8s', header: 'Kubernetes', cell: (c) => <span className="font-mono">{c.kubernetesVersion ?? '—'}</span> },
-  { key: 'agent', header: 'Agent', cell: (c) => <span className="font-mono">{c.agentVersion ?? '—'}</span> },
+  { key: 'status', header: msg('Status'), cell: (c) => <StatusBadge tone={phaseTone(c.phase)}>{c.phase || t('Unknown')}</StatusBadge> },
+  { key: 'k8s', header: msg('Kubernetes'), cell: (c) => <span className="font-mono">{c.kubernetesVersion ?? '—'}</span> },
+  { key: 'agent', header: msg('Agent'), cell: (c) => <span className="font-mono">{c.agentVersion ?? '—'}</span> },
   {
     key: 'heartbeat',
-    header: 'Heartbeat',
+    header: msg('Heartbeat'),
     cell: (c) => <time title={formatTimestamp(c.lastHeartbeat)}>{formatRelative(c.lastHeartbeat)}</time>,
   },
   {
     key: 'access',
-    header: 'Your access',
-    cell: (c) => (c.accessible ? <StatusBadge tone="ok">Granted</StatusBadge> : <span className="text-muted">None</span>),
+    header: msg('Your access'),
+    cell: (c) => (c.accessible ? <StatusBadge tone="ok">{t('Granted')}</StatusBadge> : <span className="text-muted">{t('None')}</span>),
   },
 ]
 
@@ -58,12 +59,12 @@ export function ClustersPage() {
   return (
     <>
       <PageHeader
-        title="Clusters"
+        title={t('Clusters')}
         context={clusters.data ? `${all.length} clusters · ${connected} connected` : undefined}
         actions={
           isAdmin(me) && (
             <Link to="/clusters/new" className={buttonClass('primary')}>
-              Add cluster
+              {t('Add cluster')}
             </Link>
           )
         }
@@ -71,8 +72,8 @@ export function ClustersPage() {
       <PageBody>
         <Input
           type="search"
-          aria-label="Filter clusters"
-          placeholder="Filter by name or label (env=prod)"
+          aria-label={t('Filter clusters')}
+          placeholder={t('Filter by name or label (env=prod)')}
           value={q}
           onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
           className="max-w-sm"
@@ -81,22 +82,22 @@ export function ClustersPage() {
         {clusters.isError && <ErrorBanner error={clusters.error} onRetry={() => void clusters.refetch()} />}
         {clusters.data && (
           <DataTable
-            caption="Clusters"
+            caption={t('Clusters')}
             columns={columns}
             rows={rows}
             rowKey={(c) => c.name}
             rowHref={(c) => `/clusters/${enc(c.name)}`}
             empty={
               q ? (
-                <EmptyState title={`No clusters match “${q}”`} body="Try another name, or a label such as env=prod." />
+                <EmptyState title={t('No clusters match “{q}”', { q })} body={t('Try another name, or a label such as env=prod.')} />
               ) : isAdmin(me) ? (
                 <EmptyState
-                  title="No clusters yet"
-                  body="Add a cluster, then install the agent in it. The agent connects out to k12r, so the cluster needs no inbound access."
-                  action={<Link to="/clusters/new" className={buttonClass('primary')}>Add cluster</Link>}
+                  title={t('No clusters yet')}
+                  body={t('Add a cluster, then install the agent in it. The agent connects out to k12r, so the cluster needs no inbound access.')}
+                  action={<Link to="/clusters/new" className={buttonClass('primary')}>{t('Add cluster')}</Link>}
                 />
               ) : (
-                <EmptyState title="No clusters for you yet" body="You don't have access to any cluster. Ask an administrator for a permission." />
+                <EmptyState title={t('No clusters for you yet')} body={t("You don't have access to any cluster. Ask an administrator for a permission.")} />
               )
             }
           />

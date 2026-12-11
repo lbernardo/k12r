@@ -17,6 +17,7 @@ import { PageBody, PageHeader } from '@/ui/PageHeader'
 import { Section } from '@/ui/Section'
 import { httpTone, phaseTone, StatusBadge } from '@/ui/Status'
 import { KubeconfigButton } from '@/features/kubeconfig/KubeconfigButton'
+import { t } from '@/i18n'
 
 export function OverviewPage() {
   const me = useCurrentUser()
@@ -45,26 +46,26 @@ export function OverviewPage() {
       ]
         .filter(Boolean)
         .join(' · ')
-    : `You can reach ${mine.length} ${mine.length === 1 ? 'cluster' : 'clusters'}.`
+    : mine.length === 1 ? t('You can reach 1 cluster.') : t('You can reach {n} clusters.', { n: mine.length })
 
   return (
     <>
-      <PageHeader title={`Hello, ${me.displayName || me.username}`} context={clusters.data ? context : undefined} />
+      <PageHeader title={t('Hello, {v1}', { v1: me.displayName || me.username })} context={clusters.data ? context : undefined} />
       <PageBody>
         {toReview.data && toReview.data.length > 0 && (
           <Section
-            title="Waiting for your review"
-            description="Requests for the permissions you approve."
-            actions={<Link to="/access?tab=review" className="text-sm font-medium text-accent hover:underline">Open all</Link>}
+            title={t('Waiting for your review')}
+            description={t('Requests for the permissions you approve.')}
+            actions={<Link to="/access?tab=review" className="text-sm font-medium text-accent hover:underline">{t('Open all')}</Link>}
           >
             <DataTable
-              caption="Requests waiting for your review"
+              caption={t('Requests waiting for your review')}
               columns={[
-                { key: 'user', header: 'Requested by', cell: (r) => <span className="font-mono">{r.user}</span> },
-                { key: 'permission', header: 'Permission', cell: (r) => <span className="font-mono">{r.rolePermission}</span> },
-                { key: 'duration', header: 'For', cell: (r) => prettyDuration(r.duration) },
-                { key: 'reason', header: 'Reason', cell: (r) => <span className="block max-w-xs truncate" title={r.reason}>{r.reason}</span> },
-                { key: 'asked', header: 'Requested', cell: (r) => formatRelative(r.createdAt) },
+                { key: 'user', header: t('Requested by'), cell: (r) => <span className="font-mono">{r.user}</span> },
+                { key: 'permission', header: t('Permission'), cell: (r) => <span className="font-mono">{r.rolePermission}</span> },
+                { key: 'duration', header: t('For'), cell: (r) => prettyDuration(r.duration) },
+                { key: 'reason', header: t('Reason'), cell: (r) => <span className="block max-w-xs truncate" title={r.reason}>{r.reason}</span> },
+                { key: 'asked', header: t('Requested'), cell: (r) => formatRelative(r.createdAt) },
               ]}
               rows={toReview.data.slice(0, 5)}
               rowKey={(r) => r.name}
@@ -72,59 +73,59 @@ export function OverviewPage() {
             />
           </Section>
         )}
-        <Section title="Your clusters" description="Clusters you can reach with kubectl right now." actions={<KubeconfigButton clusters={all} />}>
+        <Section title={t('Your clusters')} description={t('Clusters you can reach with kubectl right now.')} actions={<KubeconfigButton clusters={all} />}>
           {clusters.isPending && <Loading />}
           {clusters.isError && <ErrorBanner error={clusters.error} onRetry={() => void clusters.refetch()} />}
           {clusters.data && (
             <DataTable
-              caption="Your clusters"
+              caption={t('Your clusters')}
               columns={[
-                { key: 'name', header: 'Name', cell: (c) => <span className="font-mono">{c.name}</span> },
-                { key: 'status', header: 'Status', cell: (c) => <StatusBadge tone={phaseTone(c.phase)}>{c.phase || 'Unknown'}</StatusBadge> },
-                { key: 'use', header: 'Use it', cell: (c) => <code className="font-mono text-xs text-muted">k12r use {c.name}</code> },
+                { key: 'name', header: t('Name'), cell: (c) => <span className="font-mono">{c.name}</span> },
+                { key: 'status', header: t('Status'), cell: (c) => <StatusBadge tone={phaseTone(c.phase)}>{c.phase || t('Unknown')}</StatusBadge> },
+                { key: 'use', header: t('Use it'), cell: (c) => <code className="font-mono text-xs text-muted">k12r use {c.name}</code> },
               ]}
               rows={mine}
               rowKey={(c) => c.name}
               rowHref={(c) => `/clusters/${enc(c.name)}`}
               empty={
                 <EmptyState
-                  title="No clusters for you yet"
-                  body="Request temporary access to a permission, or ask an administrator to give you one."
-                  action={<Link to="/access/new" className={buttonClass('secondary')}>Request access</Link>}
+                  title={t('No clusters for you yet')}
+                  body={t('Request temporary access to a permission, or ask an administrator to give you one.')}
+                  action={<Link to="/access/new" className={buttonClass('secondary')}>{t('Request access')}</Link>}
                 />
               }
             />
           )}
         </Section>
-        <Section title="Connect from a terminal" description="Sign in once with the CLI; it renews your certificate when needed.">
+        <Section title={t('Connect from a terminal')} description={t('Sign in once with the CLI; it renews your certificate when needed.')}>
           <CodeBlock copy={`k12r login --server ${window.location.origin}`}>
             {`k12r login --server ${window.location.origin}\nk12r clusters\nk12r use <cluster>`}
           </CodeBlock>
         </Section>
         <Section
-          title={reader ? 'Recent activity' : 'Your recent activity'}
-          actions={<Link to="/audit" className="text-sm font-medium text-accent hover:underline">Open the audit log</Link>}
+          title={reader ? t('Recent activity') : t('Your recent activity')}
+          actions={<Link to="/audit" className="text-sm font-medium text-accent hover:underline">{t('Open the audit log')}</Link>}
         >
           {recent.isPending && <Loading />}
           {recent.isError && <ErrorBanner error={recent.error} />}
           {recent.data && (
             <DataTable
-              caption="Recent activity"
+              caption={t('Recent activity')}
               columns={[
-                { key: 'when', header: 'When', cell: (e) => formatRelative(e.time) },
-                { key: 'who', header: 'User', cell: (e) => <span className="font-mono">{e.username}</span> },
-                { key: 'what', header: 'Event', cell: (e) => <span className="font-mono">{e.type}</span> },
+                { key: 'when', header: t('When'), cell: (e) => formatRelative(e.time) },
+                { key: 'who', header: t('User'), cell: (e) => <span className="font-mono">{e.username}</span> },
+                { key: 'what', header: t('Event'), cell: (e) => <span className="font-mono">{e.type}</span> },
                 {
                   key: 'request',
-                  header: 'Request',
+                  header: t('Request'),
                   cell: (e) => <span className="font-mono text-xs">{[e.cluster, e.verb, e.resource, e.namespace, e.name].filter(Boolean).join(' ')}</span>,
                 },
-                { key: 'status', header: 'Status', cell: (e) => <StatusBadge tone={httpTone(e.statusCode)}>{e.statusCode}</StatusBadge> },
+                { key: 'status', header: t('Status'), cell: (e) => <StatusBadge tone={httpTone(e.statusCode)}>{e.statusCode}</StatusBadge> },
               ]}
               rows={recent.data.items}
               rowKey={(e) => String(e.id)}
               rowHref={(e) => `/audit?event=${e.id}`}
-              empty={<EmptyState title="Nothing recorded yet" />}
+              empty={<EmptyState title={t('Nothing recorded yet')} />}
             />
           )}
         </Section>

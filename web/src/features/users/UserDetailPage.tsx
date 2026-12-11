@@ -16,6 +16,7 @@ import { Properties, Section } from '@/ui/Section'
 import { StatusBadge, Tag } from '@/ui/Status'
 import { AccountActions } from './AccountActions'
 import { providerLabel } from './UsersPage'
+import { t } from '@/i18n'
 
 export function UserDetailPage() {
   const { name = '' } = useParams()
@@ -29,46 +30,46 @@ export function UserDetailPage() {
   return (
     <>
       <PageHeader
-        back={{ to: '/users', label: 'Users' }}
+        back={{ to: '/users', label: t('Users') }}
         title={<span className="font-mono">{u.metadata.name}</span>}
         context={
           <span className="flex flex-wrap items-center gap-3">
             <span>{u.spec.displayName ? `${u.spec.displayName} · ${u.spec.email}` : u.spec.email}</span>
-            {u.spec.disabled ? <StatusBadge tone="idle">Disabled</StatusBadge> : <StatusBadge tone="ok">Active</StatusBadge>}
+            {u.spec.disabled ? <StatusBadge tone="idle">{t('Disabled')}</StatusBadge> : <StatusBadge tone="ok">{t('Active')}</StatusBadge>}
           </span>
         }
-        actions={isAdmin(me) && <Link to={`/users/${enc(name)}/edit`} className={buttonClass()}>Edit</Link>}
+        actions={isAdmin(me) && <Link to={`/users/${enc(name)}/edit`} className={buttonClass()}>{t('Edit')}</Link>}
       />
       <PageBody>
         <Properties
           items={[
-            ['Sign-in', providerLabel(u.spec.authProvider)],
-            ['Two-factor', st.mfaEnabled ? <StatusBadge tone="ok">On</StatusBadge> : <StatusBadge tone="idle">Off</StatusBadge>],
-            ['Roles', u.spec.roles?.length ? <span className="flex gap-1">{u.spec.roles.map((r) => <Tag key={r}>{r}</Tag>)}</span> : 'None'],
+            [t('Sign-in'), providerLabel(u.spec.authProvider)],
+            [t('Two-factor'), st.mfaEnabled ? <StatusBadge tone="ok">{t('On')}</StatusBadge> : <StatusBadge tone="idle">{t('Off')}</StatusBadge>],
+            [t('Roles'), u.spec.roles?.length ? <span className="flex gap-1">{u.spec.roles.map((r) => <Tag key={r}>{r}</Tag>)}</span> : t('None')],
             [
-              'Groups',
+              t('Groups'),
               st.groups?.length ? (
                 <span className="flex flex-wrap gap-2">
                   {st.groups.map((g) => (
                     <Link key={g} to={`/groups/${enc(g)}`} className="font-mono text-accent hover:underline">{g}</Link>
                   ))}
                 </span>
-              ) : 'None',
+              ) : t('None'),
             ],
-            ...(st.idpGroups?.length ? ([['Identity provider groups', <span className="flex flex-wrap gap-1">{st.idpGroups.map((g) => <Tag key={g}>{g}</Tag>)}</span>]] as [string, ReactNode][]) : []),
-            ['Last sign-in', <time title={formatTimestamp(st.lastLogin)}>{formatRelative(st.lastLogin)}</time>],
+            ...(st.idpGroups?.length ? ([[t('Identity provider groups'), <span className="flex flex-wrap gap-1">{st.idpGroups.map((g) => <Tag key={g}>{g}</Tag>)}</span>]] as [string, ReactNode][]) : []),
+            [t('Last sign-in'), <time title={formatTimestamp(st.lastLogin)}>{formatRelative(st.lastLogin)}</time>],
           ]}
         />
-        <Section title="Effective permissions" description="Everything this user can do in the clusters, and where it comes from.">
+        <Section title={t('Effective permissions')} description={t('Everything this user can do in the clusters, and where it comes from.')}>
           <DataTable
-            caption="Effective permissions"
+            caption={t('Effective permissions')}
             columns={[
-              { key: 'path', header: 'Access', cell: (p) => <AccessPath segments={grantPath(p)} /> },
-              { key: 'expires', header: 'Expires', cell: (p) => (p.expiresAt ? formatRelative(p.expiresAt) : 'Never') },
+              { key: 'path', header: t('Access'), cell: (p) => <AccessPath segments={grantPath(p)} /> },
+              { key: 'expires', header: t('Expires'), cell: (p) => (p.expiresAt ? formatRelative(p.expiresAt) : t('Never')) },
             ]}
             rows={st.effectivePermissions ?? []}
             rowKey={(p) => `${p.cluster}/${p.rolePermission}/${p.source}`}
-            empty={<EmptyState title="No access to any cluster" body="Give this user a permission, or add them to a group that has one." />}
+            empty={<EmptyState title={t('No access to any cluster')} body={t('Give this user a permission, or add them to a group that has one.')} />}
           />
         </Section>
         {isAdmin(me) && <AccountActions user={u} self={me.username === u.metadata.name} />}

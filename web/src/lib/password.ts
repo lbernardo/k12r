@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 // Mirrors the password policy of the manager (internal/auth/passwords.go), so people
 // see why a password is refused before they save. The manager still decides.
 
@@ -35,21 +36,21 @@ function sequenceShare(chars: string[]): number {
 /** Returns why the password is too weak, or null when it meets the policy. `avoid` lists words it must not contain. */
 export function passwordProblem(password: string, avoid: string[] = []): string | null {
   const bytes = new TextEncoder().encode(password).length
-  if (bytes < MIN) return 'Use at least 8 characters.'
-  if (bytes > MAX) return 'Use at most 72 characters.'
+  if (bytes < MIN) return t('Use at least 8 characters.')
+  if (bytes > MAX) return t('Use at most 72 characters.')
   const chars = [...password]
   const kinds = [/\p{Ll}/u, /\p{Lu}/u, /\p{Nd}/u, /[^\p{L}\p{Nd}]/u].filter((re) => chars.some((c) => re.test(c))).length
   const need = bytes >= LONG ? 2 : 3
   if (kinds < need) {
     return need === 3
-      ? 'Mix at least three of: lower case, upper case, digits and symbols, or use 12 characters or more.'
-      : 'Mix letters with digits or symbols.'
+      ? t('Mix at least three of: lower case, upper case, digits and symbols, or use 12 characters or more.')
+      : t('Mix letters with digits or symbols.')
   }
-  if (repeatedPattern(chars)) return 'Avoid repeating a short pattern.'
-  if (new Set(chars).size < 5) return 'Use at least five different characters.'
-  if (common.has(fold(password))) return 'This is a very common password.'
-  if (sequenceShare(chars) > 0.5) return 'Avoid sequences such as abcd or 1234.'
+  if (repeatedPattern(chars)) return t('Avoid repeating a short pattern.')
+  if (new Set(chars).size < 5) return t('Use at least five different characters.')
+  if (common.has(fold(password))) return t('This is a very common password.')
+  if (sequenceShare(chars) > 0.5) return t('Avoid sequences such as abcd or 1234.')
   const lower = password.toLowerCase()
-  if (avoid.some((w) => [...w.trim()].length >= 3 && lower.includes(w.trim().toLowerCase()))) return 'Do not include the user name.'
+  if (avoid.some((w) => [...w.trim()].length >= 3 && lower.includes(w.trim().toLowerCase()))) return t('Do not include the user name.')
   return null
 }

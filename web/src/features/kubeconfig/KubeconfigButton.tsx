@@ -7,6 +7,7 @@ import type { ClusterSummary } from '@/lib/types'
 import { Button } from '@/ui/Button'
 import { errorMessage } from '@/ui/ErrorBanner'
 import { useToast } from '@/ui/Toast'
+import { t } from '@/i18n'
 
 export function KubeconfigButton({ clusters }: { clusters: ClusterSummary[] }) {
   const toast = useToast()
@@ -15,7 +16,7 @@ export function KubeconfigButton({ clusters }: { clusters: ClusterSummary[] }) {
     mutationFn: () => createKubeconfig(clusters),
     onSuccess: (k) => {
       downloadText(k.filename, k.text, 'application/yaml')
-      toast({ tone: 'ok', text: `Downloaded ${k.filename}. Its certificate expires ${formatRelative(k.expiresAt)}.` })
+      toast({ tone: 'ok', text: t('Downloaded {filename}. Its certificate expires {v1}.', { filename: k.filename, v1: formatRelative(k.expiresAt) }) })
     },
     onError: (e) => toast({ tone: 'danger', text: errorMessage(e) }),
   })
@@ -23,11 +24,11 @@ export function KubeconfigButton({ clusters }: { clusters: ClusterSummary[] }) {
     <Button
       variant="primary"
       disabled={reachable === 0 || make.isPending}
-      title={reachable === 0 ? 'You have no clusters to connect to yet' : undefined}
+      title={reachable === 0 ? t('You have no clusters to connect to yet') : undefined}
       onClick={() => make.mutate()}
     >
       <Download aria-hidden className="size-4" />
-      {make.isPending ? 'Creating…' : 'Download kubeconfig'}
+      {make.isPending ? t('Creating…') : t('Download kubeconfig')}
     </Button>
   )
 }

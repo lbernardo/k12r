@@ -10,6 +10,7 @@ import { ErrorBanner } from '@/ui/ErrorBanner'
 import { Checkbox, Select } from '@/ui/Field'
 import { Loading } from '@/ui/Loading'
 import { PageHeader } from '@/ui/PageHeader'
+import { t } from '@/i18n'
 
 const MAX_LINES = 5000
 
@@ -86,22 +87,22 @@ export function LogsPage() {
         {podQuery.data && (
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1">
-              <label htmlFor="log-container" className="text-xs font-medium text-muted">Container</label>
+              <label htmlFor="log-container" className="text-xs font-medium text-muted">{t('Container')}</label>
               <Select id="log-container" value={container} onChange={(e) => update('container', e.target.value)}>
                 {containers.map((c) => <option key={c} value={c}>{c}</option>)}
               </Select>
             </div>
-            <Checkbox label="Previous container" checked={previous} onChange={(e) => update('previous', e.target.checked ? '1' : null)} />
-            <Checkbox label="Follow" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
-            <Button onClick={() => setPaused((p) => !p)}>{paused ? 'Resume' : 'Pause'}</Button>
-            <Button onClick={() => downloadText(`${pod}-${container}.log`, lines.join('\n') + '\n')}>Download</Button>
+            <Checkbox label={t('Previous container')} checked={previous} onChange={(e) => update('previous', e.target.checked ? '1' : null)} />
+            <Checkbox label={t('Follow')} checked={follow} onChange={(e) => setFollow(e.target.checked)} />
+            <Button onClick={() => setPaused((p) => !p)}>{paused ? t('Resume') : t('Pause')}</Button>
+            <Button onClick={() => downloadText(`${pod}-${container}.log`, lines.join('\n') + '\n')}>{t('Download')}</Button>
           </div>
         )}
-        {paused && <p className="text-xs text-muted">Paused: new lines are skipped</p>}
+        {paused && <p className="text-xs text-muted">{t('Paused: new lines are skipped')}</p>}
         {error != null && <ErrorBanner error={error} onRetry={() => setAttempt((n) => n + 1)} />}
         <pre
           ref={outRef}
-          aria-label="Log output"
+          aria-label={t('Log output')}
           onScroll={(e) => {
             const el = e.currentTarget
             if (el.scrollHeight - el.scrollTop - el.clientHeight > 24) setFollow(false)
@@ -110,7 +111,7 @@ export function LogsPage() {
         >
           {lines.join('\n')}
         </pre>
-        {ended && <p className="text-xs text-muted">Stream ended</p>}
+        {ended && <p className="text-xs text-muted">{t('Stream ended')}</p>}
       </div>
     </>
   )
