@@ -35,6 +35,9 @@ type Config struct {
 	ExternalURL *url.URL
 	CertTTL     time.Duration // default 8h
 	OIDC        *auth.OIDC    // nil disables single sign-on
+	// OIDCManager, when set, replaces OIDC: it holds the client that can be
+	// reconfigured at runtime and serves /api/v1/settings/oidc.
+	OIDCManager *auth.OIDCManager
 	// RequireAdminMFA makes local admins enroll and use a second factor.
 	RequireAdminMFA bool
 	// WebAuthnOrigins are origins besides ExternalURL that security keys may
@@ -171,6 +174,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/accessrequests/{name}/deny", s.authenticated(s.decide(verbDeny)))
 	s.mux.HandleFunc("POST /api/v1/accessrequests/{name}/revoke", s.authenticated(s.decide(verbRevoke)))
 	s.mux.HandleFunc("GET /api/v1/settings", s.admin(s.handleSettings))
+	s.mux.HandleFunc("GET /api/v1/settings/oidc", s.admin(s.handleGetOIDCSettings))
+	s.mux.HandleFunc("PUT /api/v1/settings/oidc", s.admin(s.handlePutOIDCSettings))
+	s.mux.HandleFunc("DELETE /api/v1/settings/oidc", s.admin(s.handleDeleteOIDCSettings))
+	s.mux.HandleFunc("POST /api/v1/settings/oidc/test", s.admin(s.handleTestOIDCSettings))
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}

@@ -296,7 +296,16 @@ func (s *Server) finishAPILogin(w http.ResponseWriter, r *http.Request, user *v1
 	writeJSON(w, http.StatusOK, apitypes.LoginResponse{Status: apitypes.LoginOK})
 }
 
-func (s *Server) oidcEnabled() bool { return s.cfg.OIDC != nil }
+func (s *Server) oidcEnabled() bool { return s.oidc() != nil }
+
+// oidc is the client for single sign-on, nil when it is off. It can change at
+// runtime, so callers read it once per request.
+func (s *Server) oidc() *auth.OIDC {
+	if s.cfg.OIDCManager != nil {
+		return s.cfg.OIDCManager.Current()
+	}
+	return s.cfg.OIDC
+}
 
 // safeNext only allows same-site relative redirects.
 func safeNext(next string) string {

@@ -146,13 +146,21 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		return nil, err
 	}
 
-	var oidcClient *auth.OIDC
-	if o.OIDC != nil {
-		cfg := *o.OIDC
-		cfg.RedirectURL = o.ExternalURL.JoinPath("auth/oidc/callback").String()
-		if oidcClient, err = auth.NewOIDC(ctx, cfg); err != nil {
+	// Single sign-on: flags/Helm win; otherwise the console's stored config applies.
+	oidcManager := &auth.OIDCManager{
+		Store:       settingsStore,
+		RedirectURL: o.ExternalURL.JoinPath("auth/oidc/callback").String(),
+		Static:      o.OIDC,
+	}
+	if err := oidcManager.Start(ctx); err != nil {
+		if o.OIDC != nil {
 			return nil, fmt.Errorf("OIDC provider: %w", err)
 		}
+		// A stored config that fails must not lock everyone out: local sign-in still works.
+		log.Error(err, "Could not apply the stored single sign-on config; single sign-on is off")
+	}
+	if err := mgr.Add(oidcRefresher{m: oidcManager, log: log.WithName("oidc")}); err != nil {
+		return nil, fmt.Errorf("add OIDC refresher: %w", err)
 	}
 
 	// HTTPS: login pages, API and kube proxy.
@@ -186,7 +194,7 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		ServerCA:        serverCA,
 		ExternalURL:     o.ExternalURL,
 		CertTTL:         o.CertTTL,
-		OIDC:            oidcClient,
+		OIDCManager:     oidcManager,
 		Audit:           writer,
 		Namespace:       o.Namespace,
 		TunnelAddress:   tunnelExternalAddress(o),
@@ -251,3 +259,17 @@ func settingsView(o Options) apitypes.Settings {
 	}
 	return st
 }
+
+// oidcRefresher applies single sign-on changes saved on other replicas.
+type oidcRefresher struct {
+	m   *auth.OIDCManager
+	log logr.Logger
+}
+
+func (r oidcRefresher) Start(ctx context.Context) error {
+	r.m.Run(ctx, 30*time.Second, func(err error) { r.log.Error(err, "Could not apply the stored single sign-on config") })
+	return nil
+}
+
+// NeedLeaderElection is false: every replica serves sign-ins.
+func (oidcRefresher) NeedLeaderElection() bool { return false }
