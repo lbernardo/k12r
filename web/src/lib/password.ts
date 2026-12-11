@@ -33,6 +33,19 @@ function sequenceShare(chars: string[]): number {
   return steps / (chars.length - 1)
 }
 
+export type Strength = 'weak' | 'medium' | 'strong'
+
+/**
+ * passwordStrength grades a password for the meter: weak when the policy refuses
+ * it, medium when it only just meets the policy, strong when it is clearly past it.
+ */
+export function passwordStrength(password: string, avoid: string[] = []): Strength {
+  if (passwordProblem(password, avoid)) return 'weak'
+  const bytes = new TextEncoder().encode(password).length
+  const kinds = [/\p{Ll}/u, /\p{Lu}/u, /\p{Nd}/u, /[^\p{L}\p{Nd}]/u].filter((re) => [...password].some((c) => re.test(c))).length
+  return bytes >= 14 || (bytes >= 12 && kinds >= 3) ? 'strong' : 'medium'
+}
+
 /** Returns why the password is too weak, or null when it meets the policy. `avoid` lists words it must not contain. */
 export function passwordProblem(password: string, avoid: string[] = []): string | null {
   const bytes = new TextEncoder().encode(password).length

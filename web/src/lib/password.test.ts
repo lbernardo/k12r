@@ -1,4 +1,4 @@
-import { passwordProblem } from './password'
+import { passwordProblem, passwordStrength } from './password'
 
 // The same cases as internal/auth/passwords_test.go.
 test.each([
@@ -29,4 +29,13 @@ test.each([
   ['alice-Rides-9-Bikes', ['alice'], /user name/],
 ])('refuses %s', (password, avoid, reason) => {
   expect(passwordProblem(password, avoid)).toMatch(reason)
+})
+
+describe('passwordStrength', () => {
+  it('grades a password as weak, medium or strong', () => {
+    expect(passwordStrength('abc')).toBe('weak')
+    expect(passwordStrength('password123')).toBe('weak')
+    expect(passwordStrength('Tr0ub4dr')).toBe('medium')
+    expect(passwordStrength('correct-horse-battery-staple')).toBe('strong')
+  })
 })
