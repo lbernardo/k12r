@@ -63,7 +63,7 @@ kubectl -n k12r-system port-forward svc/k12r 8443:8443 7443:7443</code></pre></l
       <p>Leia a senha gerada, abra <code>https://localhost:8443</code> (aceite o certificado autoassinado por enquanto) e cadastre um app autenticador quando solicitado.</p>
 <pre data-lang="bash"><code>kubectl -n k12r-system get secret k12r-initial-admin -o jsonpath='{.data.password}' | base64 -d; echo</code></pre></li>
     <li><strong>Registre este cluster e conecte o agente</strong>
-      <p>No console vá em <em>Clusters → Novo cluster</em>, chame-o de <code>hub</code> e abra a aba <em>Agente</em> para ver o comando pronto. Ou siga <a href="#clusters-same">Manager e agente no mesmo cluster</a>.</p></li>
+      <p>No console vá em <em>Clusters → Novo cluster</em>, chame-o de <code>hub</code> e abra a aba <em>Agente</em> para ver o comando pronto. Ou siga <a href="#clusters-upgrade-same">Já instalou? Adicione o endereço interno</a> ou <a href="#clusters-same">Manager e agente no mesmo cluster</a>.</p></li>
     <li><strong>Crie uma permissão e um usuário</strong>
       <p>Crie o usuário <code>alice</code>, uma permissão que concede o ClusterRole <code>view</code> no namespace <code>default</code> do <code>hub</code>, e um grupo <code>devs</code> com a alice e essa permissão. Veja <a href="#permissions-example">um exemplo completo</a>.</p></li>
     <li><strong>Use como alice</strong>
@@ -108,17 +108,30 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
   --set database.existingSecret=k12r-database</code></pre>
 
   <h3 data-id="install-expose">Expondo o manager</h3>
-  <p>O Service publica o console e a API na 8443 e o túnel dos agentes na 7443. O chart não cria um Ingress.</p>
+  <p>O Service publica o console e a API na 8443 e o túnel dos agentes na 7443. O chart só cria um Ingress se você pedir (<code>ingress.enabled</code>).</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Valor</th><th>Significado</th></tr></thead>
     <tbody>
-      <tr><td><code>service.type</code></td><td><code>LoadBalancer</code>, ou <code>NodePort</code> junto com <code>service.httpsNodePort</code> e <code>service.tunnelNodePort</code>.</td></tr>
+      <tr><td><code>service.type</code></td><td><code>LoadBalancer</code>, ou <code>NodePort</code> junto com <code>service.httpsNodePort</code> e <code>service.tunnelNodePort</code>. Para <code>LoadBalancer</code> também há <code>service.loadBalancerClass</code>, <code>service.loadBalancerSourceRanges</code> e <code>service.externalTrafficPolicy</code>, e <code>service.annotations</code> para as opções do seu provedor.</td></tr>
+      <tr><td><code>ingress.enabled</code></td><td>Cria um Ingress só para o console e a API (porta 8443). Também <code>ingress.className</code>, <code>ingress.annotations</code>, <code>ingress.host</code> (padrão: o host de <code>externalUrl</code>), <code>ingress.path</code> e <code>ingress.tls.secretName</code>.</td></tr>
       <tr><td><code>externalUrl</code></td><td>A URL que os usuários abrem. Também usada nos redirecionamentos de login e SSO.</td></tr>
       <tr><td><code>tunnelExternalAddress</code></td><td><code>host:porta</code> que os agentes discam, por exemplo <code>k12r.example.com:7443</code>. Vazio significa o host de <code>externalUrl</code> com a porta do túnel.</td></tr>
       <tr><td><code>tunnelHostnames</code>, <code>serverHostnames</code></td><td>Nomes DNS ou IPs extras nos certificados do túnel e do HTTPS emitidos pela CA do k12r. O endereço do túnel precisa estar em <code>tunnelHostnames</code>.</td></tr>
     </tbody>
   </table></div>
-  <p>Se você colocar um Ingress ou proxy TCP na frente, ele deve repassar o túnel (mTLS) sem terminá-lo.</p>
+  <p>O túnel dos agentes usa mTLS, então não passa por um Ingress HTTP. Mantenha o Service como <code>LoadBalancer</code> ou <code>NodePort</code> para o túnel (defina <code>tunnelExternalAddress</code>), ou use um proxy TCP que o repasse sem terminá-lo.</p>
+  <p>Console atrás de um Ingress e túnel em um LoadBalancer. O k12r serve HTTPS, então diga ao controller para falar HTTPS com o backend (exemplo com ingress-nginx):</p>
+<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.2.0 \
+  --namespace k12r-system --create-namespace \
+  --set externalUrl=https://k12r.example.com \
+  --set postgresql.enabled=true \
+  --set service.type=LoadBalancer \
+  --set tunnelExternalAddress=tunnel.example.com:7443 \
+  --set-json 'tunnelHostnames=["tunnel.example.com"]' \
+  --set ingress.enabled=true \
+  --set ingress.className=nginx \
+  --set ingress.tls.secretName=k12r-tls \
+  --set 'ingress.annotations.nginx\.ingress\.kubernetes\.io/backend-protocol=HTTPS'</code></pre>
 
   <h3 data-id="install-tls">Seu próprio certificado</h3>
   <p>Para servir o console com um certificado seu, crie um Secret <code>kubernetes.io/tls</code> e use <code>--set tls.existingSecret=NOME</code>. O túnel continua usando certificados da CA do k12r.</p>
@@ -186,6 +199,29 @@ helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-ag
   --set token="$TOKEN" \
   --set-file caCert=k12r-ca.crt</code></pre>
   <div class="callout warn"><span class="label">Mantenha uma porta de entrada</span><p>Se o manager cair, ninguém alcança este cluster pelo k12r, porque o agente é o caminho. Mantenha acesso administrativo direto ao hub fora do k12r. A ServiceAccount do agente e os Secrets do manager (CA, tokens, credenciais do banco) dividem o <code>k12r-system</code>, então restrinja esse namespace.</p></div>
+
+  <h3 data-id="clusters-upgrade-same">Já instalou? Adicione o endereço interno</h3>
+  <p>Se o manager está rodando sem <code>k12r.k12r-system.svc</code> nos certificados (como na instalação do Início rápido), adicione-o com um upgrade. O <code>--reuse-values</code> mantém o resto, e o manager emite o certificado do túnel ao iniciar, então o restart do upgrade já usa os novos nomes.</p>
+<pre data-lang="bash"><code>helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.2.0 \
+  --namespace k12r-system --reuse-values \
+  --set-json 'tunnelHostnames=["k12r.k12r-system.svc","localhost"]' \
+  --set tunnelExternalAddress=k12r.k12r-system.svc:7443</code></pre>
+  <p>Depois registre o cluster e instale o agente como na seção anterior, com <code>managerAddress=k12r.k12r-system.svc:7443</code>. O <code>tunnelExternalAddress</code> é o que o console mostra no comando do agente, então precisa ser um endereço que o agente alcance e estar listado em <code>tunnelHostnames</code>.</p>
+
+  <h3 data-id="clusters-local">Rodando localmente (kind)</h3>
+  <p>Para testar na sua máquina, o manager e o agente podem ficar no mesmo cluster <code>kind</code>. O console e a CLI chegam ao manager por <code>port-forward</code>, enquanto o agente usa o endereço interno e não sai do cluster.</p>
+<pre data-lang="bash"><code>kind create cluster --name hub
+
+helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.2.0 \
+  --namespace k12r-system --create-namespace \
+  --set externalUrl=https://localhost:8443 \
+  --set postgresql.enabled=true \
+  --set-json 'tunnelHostnames=["k12r.k12r-system.svc","localhost"]' \
+  --set tunnelExternalAddress=k12r.k12r-system.svc:7443
+
+kubectl -n k12r-system port-forward svc/k12r 8443:8443 7443:7443</code></pre>
+  <p>Deixe o port-forward rodando, entre em <code>https://localhost:8443</code>, crie o cluster <code>hub</code> e rode o comando da aba <em>Agente</em> no mesmo cluster kind. Depois use <code>k12r init --server https://localhost:8443 --ca-file k12r-ca.crt</code> na sua máquina.</p>
+  <div class="callout"><span class="label">Outros clusters na mesma máquina</span><p>Um agente em outro cluster kind não resolve <code>k12r.k12r-system.svc</code>. Dê a ele um endereço que alcance a sua máquina (por exemplo <code>host.docker.internal:7443</code>, com o port-forward ouvindo em todas as interfaces: <code>--address 0.0.0.0</code>) e adicione esse nome em <code>tunnelHostnames</code>.</p></div>
 </section>
 
 <section class="chapter" data-id="first-login" data-title="Primeiro acesso" data-group="Instalação">

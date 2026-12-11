@@ -63,7 +63,7 @@ kubectl -n k12r-system port-forward svc/k12r 8443:8443 7443:7443</code></pre></l
       <p>Read the generated password, open <code>https://localhost:8443</code> (accept the self-signed certificate for now) and enroll an authenticator app when asked.</p>
 <pre data-lang="bash"><code>kubectl -n k12r-system get secret k12r-initial-admin -o jsonpath='{.data.password}' | base64 -d; echo</code></pre></li>
     <li><strong>Register this cluster and connect its agent</strong>
-      <p>In the console go to <em>Clusters → New cluster</em>, name it <code>hub</code>, then open its <em>Agent</em> tab for a ready-made command. Or follow <a href="#clusters-same">Manager and agent in the same cluster</a>.</p></li>
+      <p>In the console go to <em>Clusters → New cluster</em>, name it <code>hub</code>, then open its <em>Agent</em> tab for a ready-made command. Or follow <a href="#clusters-upgrade-same">Already installed? Add the in-cluster address</a> or <a href="#clusters-same">Manager and agent in the same cluster</a>.</p></li>
     <li><strong>Create a permission and a user</strong>
       <p>Create a user <code>alice</code>, a permission that grants the built-in <code>view</code> ClusterRole in the <code>default</code> namespace of <code>hub</code>, and a group <code>devs</code> containing alice with that permission. See <a href="#permissions-example">a complete example</a>.</p></li>
     <li><strong>Use it as alice</strong>
@@ -108,17 +108,30 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
   --set database.existingSecret=k12r-database</code></pre>
 
   <h3 data-id="install-expose">Exposing the manager</h3>
-  <p>The Service publishes the console and API on 8443 and the agent tunnel on 7443. The chart does not create an Ingress.</p>
+  <p>The Service publishes the console and API on 8443 and the agent tunnel on 7443. The chart only creates an Ingress if you ask for one (<code>ingress.enabled</code>).</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Value</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>service.type</code></td><td><code>LoadBalancer</code>, or <code>NodePort</code> together with <code>service.httpsNodePort</code> and <code>service.tunnelNodePort</code>.</td></tr>
+      <tr><td><code>service.type</code></td><td><code>LoadBalancer</code>, or <code>NodePort</code> together with <code>service.httpsNodePort</code> and <code>service.tunnelNodePort</code>. For <code>LoadBalancer</code> you can also set <code>service.loadBalancerClass</code>, <code>service.loadBalancerSourceRanges</code> and <code>service.externalTrafficPolicy</code>, and use <code>service.annotations</code> for your cloud's options.</td></tr>
+      <tr><td><code>ingress.enabled</code></td><td>Creates an Ingress for the console and API (port 8443) only. Also <code>ingress.className</code>, <code>ingress.annotations</code>, <code>ingress.host</code> (default: the host of <code>externalUrl</code>), <code>ingress.path</code> and <code>ingress.tls.secretName</code>.</td></tr>
       <tr><td><code>externalUrl</code></td><td>The URL users open. Also used for login and SSO redirects.</td></tr>
       <tr><td><code>tunnelExternalAddress</code></td><td><code>host:port</code> agents dial, for example <code>k12r.example.com:7443</code>. Empty means the host of <code>externalUrl</code> with the tunnel port.</td></tr>
       <tr><td><code>tunnelHostnames</code>, <code>serverHostnames</code></td><td>Extra DNS names or IPs placed in the tunnel and HTTPS certificates issued by the k12r CA. The tunnel address must be listed in <code>tunnelHostnames</code>.</td></tr>
     </tbody>
   </table></div>
-  <p>If you put an Ingress or TCP proxy in front, it must pass the tunnel through (mutual TLS) without terminating it.</p>
+  <p>The agent tunnel uses mutual TLS, so it cannot go through an HTTP Ingress. Keep the Service as <code>LoadBalancer</code> or <code>NodePort</code> for the tunnel (set <code>tunnelExternalAddress</code>), or use a TCP proxy that passes it through without terminating it.</p>
+  <p>Console behind an Ingress and tunnel on a LoadBalancer. k12r serves HTTPS, so tell the controller to use HTTPS to the backend (ingress-nginx shown):</p>
+<pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.2.0 \
+  --namespace k12r-system --create-namespace \
+  --set externalUrl=https://k12r.example.com \
+  --set postgresql.enabled=true \
+  --set service.type=LoadBalancer \
+  --set tunnelExternalAddress=tunnel.example.com:7443 \
+  --set-json 'tunnelHostnames=["tunnel.example.com"]' \
+  --set ingress.enabled=true \
+  --set ingress.className=nginx \
+  --set ingress.tls.secretName=k12r-tls \
+  --set 'ingress.annotations.nginx\.ingress\.kubernetes\.io/backend-protocol=HTTPS'</code></pre>
 
   <h3 data-id="install-tls">Your own certificate</h3>
   <p>To serve the console with a certificate you own, create a <code>kubernetes.io/tls</code> Secret and set <code>--set tls.existingSecret=NAME</code>. The tunnel keeps using certificates from the k12r CA.</p>
@@ -186,6 +199,29 @@ helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-ag
   --set token="$TOKEN" \
   --set-file caCert=k12r-ca.crt</code></pre>
   <div class="callout warn"><span class="label">Keep a way in</span><p>If the manager goes down, nobody reaches this cluster through k12r, because the agent is the path. Keep direct administrative access to the hub outside k12r. The agent's ServiceAccount and the manager's Secrets (CA, tokens, database credentials) share <code>k12r-system</code>, so restrict that namespace.</p></div>
+
+  <h3 data-id="clusters-upgrade-same">Already installed? Add the in-cluster address</h3>
+  <p>If the manager is running without <code>k12r.k12r-system.svc</code> in its certificates (the Quickstart install, for example), add it with an upgrade. <code>--reuse-values</code> keeps everything else, and the manager issues the tunnel certificate when it starts, so the restart from the upgrade picks up the new names.</p>
+<pre data-lang="bash"><code>helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.2.0 \
+  --namespace k12r-system --reuse-values \
+  --set-json 'tunnelHostnames=["k12r.k12r-system.svc","localhost"]' \
+  --set tunnelExternalAddress=k12r.k12r-system.svc:7443</code></pre>
+  <p>Then register the cluster and install the agent as in the previous section, with <code>managerAddress=k12r.k12r-system.svc:7443</code>. <code>tunnelExternalAddress</code> is what the console shows in the agent command, so it must be an address the agent can reach and it must be listed in <code>tunnelHostnames</code>.</p>
+
+  <h3 data-id="clusters-local">Running it locally (kind)</h3>
+  <p>For a trial on your machine, the manager and its agent can live in the same <code>kind</code> cluster. The console and the CLI reach the manager through <code>port-forward</code>, while the agent uses the in-cluster address and never leaves the cluster.</p>
+<pre data-lang="bash"><code>kind create cluster --name hub
+
+helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.2.0 \
+  --namespace k12r-system --create-namespace \
+  --set externalUrl=https://localhost:8443 \
+  --set postgresql.enabled=true \
+  --set-json 'tunnelHostnames=["k12r.k12r-system.svc","localhost"]' \
+  --set tunnelExternalAddress=k12r.k12r-system.svc:7443
+
+kubectl -n k12r-system port-forward svc/k12r 8443:8443 7443:7443</code></pre>
+  <p>Leave the port-forward running, sign in at <code>https://localhost:8443</code>, create the cluster <code>hub</code> and run the command from its <em>Agent</em> tab on the same kind cluster. Then use <code>k12r init --server https://localhost:8443 --ca-file k12r-ca.crt</code> from your machine.</p>
+  <div class="callout"><span class="label">Other clusters on the same machine</span><p>An agent in a different kind cluster cannot resolve <code>k12r.k12r-system.svc</code>. Give it an address that reaches your machine instead (for example <code>host.docker.internal:7443</code> with the port-forward bound to all interfaces: <code>--address 0.0.0.0</code>) and add that name to <code>tunnelHostnames</code>.</p></div>
 </section>
 
 <section class="chapter" data-id="first-login" data-title="First sign-in" data-group="Set up">
