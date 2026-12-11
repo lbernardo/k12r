@@ -539,6 +539,61 @@ helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 
   <p>By default (<code>config.auditFailClosed=false</code>) the proxy keeps serving and you lose events. With <code>true</code> it answers 503 until it can write again: safer, less available. Retention is <code>config.auditRetention</code> (2160h, 90 days).</p>
 </section>
 
+<section class="chapter" data-id="backup" data-title="Backup and restore" data-group="Administer">
+  <h2>Backup and restore</h2>
+  <p class="lede">k12r can back itself up to S3 or an S3-compatible bucket (MinIO, Cloudflare R2…). It is off by default.</p>
+
+  <h3 data-id="backup-what">What is backed up</h3>
+  <ul>
+    <li><strong>PostgreSQL</strong>: audit events and browser sessions, read in one consistent snapshot (no <code>pg_dump</code> needed: the manager image stays minimal).</li>
+    <li><strong>Custom resources</strong>: Cluster, User, Group, RolePermission and AccessRequest, with their status.</li>
+    <li><strong>Secrets</strong> of the k12r namespace that belong to k12r: local password hashes and MFA enrollments (<code>user-*</code>), the CA (<code>k12r-ca</code>) and the agent tokens. Nothing else in the namespace is read into the archive.</li>
+  </ul>
+  <p>Each backup is one file, <code>&lt;prefix&gt;/k12r-backup-YYYYMMDDTHHMMSSZ.tar.gz</code> (<code>.enc</code> when encrypted). Because it holds password hashes and the CA key, <strong>encrypt it</strong> with a passphrase (AES-256-GCM, key derived with scrypt) or use bucket-side encryption (SSE) with tight access. Keep the passphrase elsewhere: without it a backup cannot be restored.</p>
+
+  <h3 data-id="backup-helm">Configure with Helm</h3>
+  <p>Create a Secret with the keys <code>access-key-id</code> and <code>secret-access-key</code> and, optionally, <code>passphrase</code>, then:</p>
+<pre data-lang="yaml"><code>backup:
+  enabled: true
+  schedule: "0 3 * * *"   # cron, UTC
+  retention: 7            # backups kept
+  s3:
+    endpoint: https://minio.example.com:9000   # empty: AWS S3
+    region: us-east-1
+    bucket: k12r-backups
+    prefix: k12r
+    usePathStyle: true
+    existingSecret: k12r-backup-s3</code></pre>
+  <p>Credentials are only read from the Secret. The console then shows the settings read-only.</p>
+
+  <h3 data-id="backup-console">Configure in the console</h3>
+  <p>With <code>backup.enabled=false</code>, open <strong>Settings → Backup</strong> (admins). Enable it, set the schedule, how many backups to keep and the S3 target, use <strong>Test connection</strong> (it writes and deletes a probe object) and <strong>Back up now</strong>. The page lists the backups in the bucket with size and date, and the result of the last run. The secret key and passphrase are write-only: they are stored in the Kubernetes Secret <code>k12r-backup</code> and never returned by the API.</p>
+
+  <h3 data-id="backup-retention">Retention and audit</h3>
+  <p>After every successful backup the oldest ones beyond <code>retention</code> are deleted. Only objects directly under the prefix whose name is a k12r archive name are ever deleted. Each run writes an audit event, <code>backup.completed</code> or <code>backup.failed</code> (and <code>backup.configured</code> when settings change in the console). Secrets are never logged.</p>
+
+  <h3 data-id="backup-restore">Restore</h3>
+  <p>Restore into a fresh install of the <strong>same manager version</strong> (the database schema version must match; <code>--force</code> overrides it). The restore replaces the database tables and creates or updates the custom resources and Secrets; it never deletes Kubernetes objects.</p>
+  <ol>
+    <li>Install k12r with the database and the CRDs, then stop the manager: <code>kubectl -n k12r-system scale deployment/k12r-k12r-manager --replicas=0</code>.</li>
+    <li>Get the archive, from the console list or with your S3 tool, or let the command read it from S3.</li>
+    <li>Run the restore with the manager image, which holds <code>k12r-manager restore</code>. From your workstation (with a kubeconfig for the cluster and the database reachable, e.g. through <code>kubectl port-forward</code>):</li>
+  </ol>
+<pre data-lang="bash"><code>export K12R_DATABASE_URL='postgres://user:pass@localhost:5432/k12r?sslmode=disable'
+export K12R_BACKUP_PASSPHRASE='…'   # only for encrypted archives
+k12r-manager restore --file k12r-backup-20261211T030000Z.tar.gz.enc --namespace k12r-system
+
+# or straight from the bucket
+export K12R_BACKUP_ACCESS_KEY_ID=… K12R_BACKUP_SECRET_ACCESS_KEY=…
+k12r-manager restore --s3-endpoint https://minio.example.com:9000 --s3-bucket k12r-backups \
+  --s3-path-style --s3-key k12r/k12r-backup-20261211T030000Z.tar.gz.enc</code></pre>
+  <ol start="4">
+    <li>Scale the manager back up. Users keep their passwords and MFA, agents keep their tokens and certificates stay valid, because the CA was restored.</li>
+  </ol>
+  <p>Flags: <code>--skip-database</code> restores only the Kubernetes objects, <code>--skip-kubernetes</code> only the database.</p>
+  <p>The Secret <code>k12r-backup</code> (the console-managed settings) is not part of the archive, so after a restore into an empty cluster configure backups again.</p>
+</section>
+
 <section class="chapter" data-id="operations" data-title="Operations" data-group="Administer">
   <h2>Operations</h2>
 
@@ -1179,6 +1234,61 @@ helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 
   <div class="callout"><span class="label">Lendo os códigos de status</span><p><code>403</code> é uma negação de autorização (do k12r ou do RBAC do cluster). <code>499</code> significa que o cliente desistiu antes de o cluster responder, como uma aba fechada ou Ctrl-C, e não é falha do cluster. Um <code>502</code> é. <code>101</code> no fim de uma sessão é um upgrade de protocolo concluído.</p></div>
   <h3 data-id="audit-failclosed">Quando o banco de auditoria cai</h3>
   <p>Por padrão (<code>config.auditFailClosed=false</code>) o proxy continua atendendo e você perde eventos. Com <code>true</code> ele responde 503 até conseguir gravar de novo: mais seguro, menos disponível. A retenção é <code>config.auditRetention</code> (2160h, 90 dias).</p>
+</section>
+
+<section class="chapter" data-id="backup" data-title="Backup e restauração" data-group="Administração">
+  <h2>Backup e restauração</h2>
+  <p class="lede">O k12r pode fazer backup de si mesmo para o S3 ou um bucket compatível (MinIO, Cloudflare R2…). Vem desligado.</p>
+
+  <h3 data-id="backup-what">O que entra no backup</h3>
+  <ul>
+    <li><strong>PostgreSQL</strong>: eventos de auditoria e sessões do navegador, lidos em um único snapshot consistente (sem <code>pg_dump</code>: a imagem do manager continua mínima).</li>
+    <li><strong>Recursos customizados</strong>: Cluster, User, Group, RolePermission e AccessRequest, com o status.</li>
+    <li><strong>Secrets</strong> do namespace do k12r que pertencem ao k12r: hashes de senha locais e cadastros de MFA (<code>user-*</code>), a CA (<code>k12r-ca</code>) e os tokens dos agentes. Nada mais do namespace entra no arquivo.</li>
+  </ul>
+  <p>Cada backup é um arquivo, <code>&lt;prefixo&gt;/k12r-backup-AAAAMMDDTHHMMSSZ.tar.gz</code> (<code>.enc</code> se criptografado). Como contém hashes de senha e a chave da CA, <strong>criptografe-o</strong> com uma senha (AES-256-GCM, chave derivada com scrypt) ou use criptografia do bucket (SSE) com acesso restrito. Guarde a senha em outro lugar: sem ela não há restauração.</p>
+
+  <h3 data-id="backup-helm">Configurar com Helm</h3>
+  <p>Crie um Secret com as chaves <code>access-key-id</code> e <code>secret-access-key</code> e, opcionalmente, <code>passphrase</code>, e então:</p>
+<pre data-lang="yaml"><code>backup:
+  enabled: true
+  schedule: "0 3 * * *"   # cron, UTC
+  retention: 7            # backups mantidos
+  s3:
+    endpoint: https://minio.example.com:9000   # vazio: AWS S3
+    region: us-east-1
+    bucket: k12r-backups
+    prefix: k12r
+    usePathStyle: true
+    existingSecret: k12r-backup-s3</code></pre>
+  <p>As credenciais só são lidas do Secret. O console passa a mostrar a configuração somente leitura.</p>
+
+  <h3 data-id="backup-console">Configurar no console</h3>
+  <p>Com <code>backup.enabled=false</code>, abra <strong>Configurações → Backup</strong> (admins). Ative, defina o agendamento, quantos backups manter e o destino S3; use <strong>Testar conexão</strong> (grava e apaga um objeto de teste) e <strong>Fazer backup agora</strong>. A página lista os backups do bucket com tamanho e data e o resultado da última execução. A secret key e a senha são write-only: ficam no Secret <code>k12r-backup</code> do Kubernetes e a API nunca as devolve.</p>
+
+  <h3 data-id="backup-retention">Retenção e auditoria</h3>
+  <p>Após cada backup bem-sucedido, os mais antigos além de <code>retention</code> são apagados. Só são apagados objetos diretamente sob o prefixo cujo nome seja o de um arquivo do k12r. Cada execução gera um evento de auditoria, <code>backup.completed</code> ou <code>backup.failed</code> (e <code>backup.configured</code> quando as configurações mudam no console). Segredos nunca vão para os logs.</p>
+
+  <h3 data-id="backup-restore">Restaurar</h3>
+  <p>Restaure em uma instalação nova da <strong>mesma versão do manager</strong> (a versão do schema do banco precisa coincidir; <code>--force</code> ignora a checagem). A restauração substitui as tabelas do banco e cria ou atualiza os recursos customizados e Secrets; nunca apaga objetos do Kubernetes.</p>
+  <ol>
+    <li>Instale o k12r com o banco e os CRDs e pare o manager: <code>kubectl -n k12r-system scale deployment/k12r-k12r-manager --replicas=0</code>.</li>
+    <li>Obtenha o arquivo, pela lista do console ou com sua ferramenta S3, ou deixe o comando ler direto do S3.</li>
+    <li>Rode a restauração com o binário <code>k12r-manager restore</code> (a imagem do manager o contém). Da sua estação (com kubeconfig do cluster e o banco acessível, por exemplo via <code>kubectl port-forward</code>):</li>
+  </ol>
+<pre data-lang="bash"><code>export K12R_DATABASE_URL='postgres://user:pass@localhost:5432/k12r?sslmode=disable'
+export K12R_BACKUP_PASSPHRASE='…'   # só para arquivos criptografados
+k12r-manager restore --file k12r-backup-20261211T030000Z.tar.gz.enc --namespace k12r-system
+
+# ou direto do bucket
+export K12R_BACKUP_ACCESS_KEY_ID=… K12R_BACKUP_SECRET_ACCESS_KEY=…
+k12r-manager restore --s3-endpoint https://minio.example.com:9000 --s3-bucket k12r-backups \
+  --s3-path-style --s3-key k12r/k12r-backup-20261211T030000Z.tar.gz.enc</code></pre>
+  <ol start="4">
+    <li>Suba o manager de novo. Os usuários mantêm senhas e MFA, os agentes mantêm seus tokens e os certificados continuam válidos, porque a CA foi restaurada.</li>
+  </ol>
+  <p>Flags: <code>--skip-database</code> restaura só os objetos do Kubernetes, <code>--skip-kubernetes</code> só o banco.</p>
+  <p>O Secret <code>k12r-backup</code> (configurações feitas no console) não faz parte do arquivo; depois de restaurar em um cluster vazio, configure o backup de novo.</p>
 </section>
 
 <section class="chapter" data-id="operations" data-title="Operação" data-group="Administração">
