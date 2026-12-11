@@ -402,7 +402,21 @@ k12r logout</code></pre>
 
 <section class="chapter" data-id="sso" data-title="Single sign-on" data-group="Administer">
   <h2>Single sign-on</h2>
-  <p class="lede">Sign in with OpenID Connect (authorization code with PKCE).</p>
+  <p class="lede">Sign in with OpenID Connect (authorization code with PKCE). Configure it from the console or with Helm values.</p>
+  <h3>From the console</h3>
+  <ol>
+    <li>Open <strong>Settings → Single sign-on</strong> (admins only) and copy the <strong>Redirect URI</strong>, <code>&lt;externalUrl&gt;/auth/oidc/callback</code>. Register it in your identity provider.</li>
+    <li>Fill in the issuer URL, client ID, client secret, groups claim and scopes. Choose whether new users are created at their first sign-in.</li>
+    <li>Click <strong>Test connection</strong>. k12r fetches the provider's discovery document and tells you what is wrong, or warns about scopes and claims the provider does not list.</li>
+    <li>Click <strong>Save and apply</strong>. The change is active at once, with no restart, and other replicas pick it up within about 30 seconds. If the new configuration cannot be initialised, it is not saved and the current one keeps working.</li>
+  </ol>
+  <ul>
+    <li>The client secret is encrypted at rest (AES-256-GCM, with a key derived from the CA private key in the <code>k12r-ca</code> Secret) and is never returned by the API; the console only knows that one is set. Leave the field empty to keep it. If the CA is ever replaced, enter the secret again.</li>
+    <li>Saving or turning it off records a <code>config.oidc_updated</code> audit event, without the secret.</li>
+    <li><strong>Turn off single sign-on</strong> removes the stored configuration. Local accounts are never affected, so an admin can always sign in with a password.</li>
+  </ul>
+  <div class="callout"><span class="label">Helm takes precedence</span><p>When <code>oidc.issuerUrl</code> (or <code>--oidc-issuer-url</code>) is set, the console shows the configuration read-only, labelled <em>Set by Helm</em>, and refuses changes. To manage it from the console, remove the OIDC values from the deployment and restart k12r.</p></div>
+  <h3>With Helm values</h3>
 <pre data-lang="bash"><code>kubectl -n k12r-system create secret generic k12r-oidc --from-literal=client-secret=SECRET
 helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version &lt;new-version&gt; --namespace k12r-system --reuse-values \
   --set oidc.issuerUrl=https://idp.example.com \
