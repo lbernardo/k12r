@@ -49,6 +49,24 @@ oidc:
   autoProvision: true
   scopes: [openid, email, profile]
 
+# Automatic backups to S3 or an S3-compatible service (MinIO, R2...): PostgreSQL (audit, sessions)
+# and the k12r custom resources plus the Secrets with credentials, the CA and agent tokens.
+# Off by default. When enabled here, the console shows the settings read-only; leave it off to
+# configure backups in the console (Settings -> Backup) instead.
+backup:
+  enabled: false
+  schedule: "0 3 * * *"   # cron, UTC
+  retention: 7             # backups kept; older ones under the prefix are deleted
+  s3:
+    endpoint: ""           # empty: AWS S3. MinIO/R2: https://host[:port]
+    region: ""
+    bucket: ""
+    prefix: k12r           # objects live under <prefix>/; only k12r-backup-*.tar.gz[.enc] there are ever deleted
+    usePathStyle: false    # true for MinIO and most S3-compatible services
+    # A Secret with keys access-key-id and secret-access-key, and optionally passphrase
+    # (encrypts the archive client-side; keep it safe: without it a backup cannot be restored).
+    existingSecret: ""
+
 # Controller metrics: "0" disables the endpoint. With secure=true it is served over HTTPS
 # behind authn/authz (this also renders the tokenreviews/subjectaccessreviews ClusterRole).
 metrics:

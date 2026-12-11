@@ -76,6 +76,24 @@ spec:
         - --oidc-auto-provision={{ .Values.oidc.autoProvision }}
         - --oidc-scopes={{ join "," .Values.oidc.scopes }}
         {{- end }}
+        {{- if .Values.backup.enabled }}
+        - --backup-enabled=true
+        - --backup-schedule={{ .Values.backup.schedule }}
+        - --backup-retention={{ .Values.backup.retention }}
+        - --backup-s3-bucket={{ required "set backup.s3.bucket with backup.enabled" .Values.backup.s3.bucket }}
+        {{- with .Values.backup.s3.endpoint }}
+        - --backup-s3-endpoint={{ . }}
+        {{- end }}
+        {{- with .Values.backup.s3.region }}
+        - --backup-s3-region={{ . }}
+        {{- end }}
+        {{- with .Values.backup.s3.prefix }}
+        - --backup-s3-prefix={{ . }}
+        {{- end }}
+        {{- if .Values.backup.s3.usePathStyle }}
+        - --backup-s3-path-style=true
+        {{- end }}
+        {{- end }}
         {{- range .Values.extraArgs }}
         - {{ . | quote }}
         {{- end }}
@@ -95,6 +113,26 @@ spec:
             secretKeyRef:
               name: {{ .Values.oidc.clientSecretExistingSecret }}
               key: client-secret
+        {{- end }}
+        {{- if .Values.backup.enabled }}
+        {{- $bsecret := required "set backup.s3.existingSecret (keys access-key-id and secret-access-key) with backup.enabled" .Values.backup.s3.existingSecret }}
+        - name: K12R_BACKUP_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ $bsecret }}
+              key: access-key-id
+        - name: K12R_BACKUP_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $bsecret }}
+              key: secret-access-key
+        # Optional: encrypts the archives client-side.
+        - name: K12R_BACKUP_PASSPHRASE
+          valueFrom:
+            secretKeyRef:
+              name: {{ $bsecret }}
+              key: passphrase
+              optional: true
         {{- end }}
         ports:
         - name: health
