@@ -15,6 +15,7 @@ import (
 	"github.com/lbernardo/k12r/internal/apitypes"
 	"github.com/lbernardo/k12r/internal/audit"
 	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/notify"
 	"github.com/lbernardo/k12r/internal/rbac"
 )
 
@@ -305,6 +306,18 @@ func (s *Server) handleCreateAccessRequest(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusCreated, v.dto(ar))
 }
 
+// notifyEvent maps a decision verb to the notification it causes.
+func notifyEvent(verb string) notify.EventType {
+	switch verb {
+	case verbApprove:
+		return notify.EventApproved
+	case verbDeny:
+		return notify.EventDenied
+	default:
+		return notify.EventRevoked
+	}
+}
+
 const (
 	verbApprove = "approve"
 	verbDeny    = "deny"
@@ -404,6 +417,7 @@ func (s *Server) decide(verb string) identityHandler {
 			return
 		}
 		s.recordRequest(r, id, typ, http.StatusOK, &ar, details)
+		s.cfg.Notifier.AccessRequest(notifyEvent(verb), &ar, id.User.Name)
 		writeJSON(w, http.StatusOK, v.dto(&ar))
 	}
 }

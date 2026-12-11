@@ -504,6 +504,35 @@ k12r logout</code></pre>
 <figure class="shot"><a href="assets/screens/access-review-light.webp" target="_blank" rel="noopener"><img class="for-light" src="assets/screens/access-review-light.webp" width="1440" height="600" loading="lazy" alt="A reviewer approves or denies a pending request."><img class="for-dark" src="assets/screens/access-review-dark.webp" width="1440" height="600" loading="lazy" alt="A reviewer approves or denies a pending request."></a><figcaption>A reviewer approves or denies a pending request.</figcaption></figure>
 </section>
 
+<section class="chapter" data-id="notifications" data-title="Notifications" data-group="Administer">
+  <h2>Notifications</h2>
+  <p class="lede">Tell approvers and requesters about access requests where they already look: a webhook, Slack, Microsoft Teams, Discord or e-mail.</p>
+  <p>Admins configure channels in the console under <em>Settings → Notifications</em>. Each channel picks the events it receives and can be disabled without deleting it. <em>Send test</em> delivers a sample message right away and shows the answer.</p>
+  <div class="table-wrap"><table><thead><tr><th>Event</th><th>When</th><th>E-mail goes to</th></tr></thead><tbody>
+    <tr><td><code>request.created</code></td><td>A new request passed validation and waits for a decision</td><td>Approvers (users and group members of the permission; admins if none is named)</td></tr>
+    <tr><td><code>request.approved</code>, <code>request.denied</code></td><td>An approver decided, or the request was refused at validation</td><td>The requester</td></tr>
+    <tr><td><code>request.revoked</code></td><td>An approver revoked an approved request, or the requester cancelled a pending one</td><td>The requester (not for their own cancellation)</td></tr>
+    <tr><td><code>request.expired</code></td><td>An approved request ran out of time</td><td>The requester</td></tr>
+  </tbody></table></div>
+  <p>Webhook, Slack, Teams and Discord channels get one message per event. E-mail uses the address of each <code>User</code>; extra recipients you list on the channel receive every message.</p>
+  <h3 data-id="notifications-channels">Channels</h3>
+  <ul>
+    <li><strong>Webhook.</strong> <code>POST</code> of a JSON event (<code>id</code>, <code>type</code>, <code>time</code>, <code>request</code>, <code>actor</code>, <code>comment</code>, <code>url</code>). Each call carries <code>X-K12R-Timestamp</code>, <code>X-K12R-Event</code>, <code>X-K12R-Delivery</code> and <code>X-K12R-Signature: sha256=HEX</code>, the HMAC-SHA256 of <code>TIMESTAMP.BODY</code> with the shared secret. Recompute it, compare in constant time and reject old timestamps. Leave the secret empty to have k12r generate one; it is shown once.</li>
+    <li><strong>Slack, Teams, Discord.</strong> Paste the incoming-webhook URL (HTTPS only). The message has the request details and a button that opens it in the console. For Teams use a Workflows webhook (Adaptive Card).</li>
+    <li><strong>E-mail (SMTP).</strong> Host, port, encryption (<code>STARTTLS</code>, implicit <code>TLS</code> or none), user, password and sender. Credentials are never sent over an unencrypted connection to a remote host.</li>
+  </ul>
+  <h3 data-id="notifications-security">Secrets and network safety</h3>
+  <ul>
+    <li>Webhook secrets, chat URLs and SMTP passwords are stored encrypted (AES-256-GCM, key derived from the manager's CA key) and are <strong>write-only</strong>: the API and console only tell you that they are set. Leave a secret field empty when editing to keep it.</li>
+    <li>k12r refuses to connect to loopback, link-local (including the <code>169.254.169.254</code> cloud metadata address), multicast and reserved addresses. The check runs on the resolved address at connect time, redirects are not followed and proxies from the environment are ignored.</li>
+    <li>Private ranges (<code>10/8</code>, <code>172.16/12</code>, <code>192.168/16</code>, <code>fc00::/7</code>, <code>100.64/10</code>) are refused unless you tick <em>Allow private network addresses</em> on that channel. Use it for a receiver inside your network, such as a self-hosted chat or an in-cluster service.</li>
+  </ul>
+  <h3 data-id="notifications-delivery">Delivery and failures</h3>
+  <p>Delivery is asynchronous and never slows or fails an access request. Events wait in a bounded queue (256); a transient failure (network error, HTTP 429 or 5xx) is retried up to three times with backoff, while other errors are final. Each channel shows its last delivery in the console. Failures are audited as <code>notify.failed</code> (channel, kind, event, request, attempts and a message with no secret or URL). Changes are audited as <code>notify.channel_create</code>, <code>.channel_update</code>, <code>.channel_delete</code> and <code>notify.test</code>.</p>
+  <p>Notifications are not delivered when the manager is down or the queue is full, and a restart drops what is queued; the request itself is never affected. Messages are in English.</p>
+  <p>API (admin): <code>GET|POST /notifications/channels</code>, <code>PUT|DELETE /notifications/channels/ID</code>, <code>POST /notifications/channels/ID/test</code>.</p>
+</section>
+
 <section class="chapter" data-id="sso" data-title="Single sign-on" data-group="Administer">
   <h2>Single sign-on</h2>
   <p class="lede">Sign in with OpenID Connect (authorization code with PKCE). Configure it from the console or with Helm values.</p>
@@ -694,6 +723,7 @@ helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 
       <tr><td>Audit</td><td><code>GET /audit</code>, <code>GET /audit/ID</code></td></tr>
       <tr><td>Console to clusters</td><td><code>GET /clusters/NAME/kube/…</code> (browser session only)</td></tr>
       <tr><td>Settings</td><td><code>GET /settings</code> (admin)</td></tr>
+      <tr><td>Notifications</td><td><code>GET|POST /notifications/channels</code>, <code>PUT|DELETE /notifications/channels/ID</code>, <code>POST /notifications/channels/ID/test</code> (admin)</td></tr>
     </tbody>
   </table></div>
 <pre data-lang="bash"><code>CERT=~/.k12r
@@ -1170,6 +1200,35 @@ k12r logout</code></pre>
 <figure class="shot"><a href="assets/screens/access-review-light.webp" target="_blank" rel="noopener"><img class="for-light" src="assets/screens/access-review-light.webp" width="1440" height="600" loading="lazy" alt="Quem revisa aprova ou nega um pedido pendente."><img class="for-dark" src="assets/screens/access-review-dark.webp" width="1440" height="600" loading="lazy" alt="Quem revisa aprova ou nega um pedido pendente."></a><figcaption>Quem revisa aprova ou nega um pedido pendente.</figcaption></figure>
 </section>
 
+<section class="chapter" data-id="notifications" data-title="Notificações" data-group="Administração">
+  <h2>Notificações</h2>
+  <p class="lede">Avise aprovadores e solicitantes sobre pedidos de acesso onde eles já olham: webhook, Slack, Microsoft Teams, Discord ou e-mail.</p>
+  <p>Admins configuram os canais no console em <em>Configurações → Notificações</em>. Cada canal escolhe os eventos que recebe e pode ser desativado sem ser excluído. <em>Enviar teste</em> entrega uma mensagem de exemplo na hora e mostra a resposta.</p>
+  <div class="table-wrap"><table><thead><tr><th>Evento</th><th>Quando</th><th>O e-mail vai para</th></tr></thead><tbody>
+    <tr><td><code>request.created</code></td><td>Um novo pedido passou na validação e espera decisão</td><td>Aprovadores (usuários e membros dos grupos da permissão; admins se ninguém foi indicado)</td></tr>
+    <tr><td><code>request.approved</code>, <code>request.denied</code></td><td>Um aprovador decidiu, ou o pedido foi recusado na validação</td><td>O solicitante</td></tr>
+    <tr><td><code>request.revoked</code></td><td>Um aprovador revogou um pedido aprovado, ou o solicitante cancelou um pendente</td><td>O solicitante (não no próprio cancelamento)</td></tr>
+    <tr><td><code>request.expired</code></td><td>Um pedido aprovado chegou ao fim do prazo</td><td>O solicitante</td></tr>
+  </tbody></table></div>
+  <p>Canais de webhook, Slack, Teams e Discord recebem uma mensagem por evento. O e-mail usa o endereço de cada <code>User</code>; os destinatários extras do canal recebem todas as mensagens.</p>
+  <h3 data-id="notifications-channels">Canais</h3>
+  <ul>
+    <li><strong>Webhook.</strong> <code>POST</code> de um evento JSON (<code>id</code>, <code>type</code>, <code>time</code>, <code>request</code>, <code>actor</code>, <code>comment</code>, <code>url</code>). Cada chamada leva <code>X-K12R-Timestamp</code>, <code>X-K12R-Event</code>, <code>X-K12R-Delivery</code> e <code>X-K12R-Signature: sha256=HEX</code>, o HMAC-SHA256 de <code>TIMESTAMP.CORPO</code> com o segredo compartilhado. Recalcule, compare em tempo constante e rejeite timestamps antigos. Deixe o segredo vazio para o k12r gerar um; ele é exibido uma vez.</li>
+    <li><strong>Slack, Teams, Discord.</strong> Cole a URL do webhook de entrada (somente HTTPS). A mensagem traz os detalhes do pedido e um botão que o abre no console. No Teams use um webhook do Workflows (Adaptive Card).</li>
+    <li><strong>E-mail (SMTP).</strong> Servidor, porta, criptografia (<code>STARTTLS</code>, <code>TLS</code> implícito ou nenhuma), usuário, senha e remetente. As credenciais nunca são enviadas por conexão sem criptografia a um servidor remoto.</li>
+  </ul>
+  <h3 data-id="notifications-security">Segredos e segurança de rede</h3>
+  <ul>
+    <li>Segredos de webhook, URLs de chat e senhas SMTP ficam criptografados (AES-256-GCM, chave derivada da chave da CA do manager) e são <strong>somente de escrita</strong>: a API e o console só informam que estão definidos. Deixe o campo vazio ao editar para mantê-lo.</li>
+    <li>O k12r se recusa a conectar em loopback, link-local (inclusive o endereço de metadados de nuvem <code>169.254.169.254</code>), multicast e endereços reservados. A verificação ocorre no endereço resolvido, no momento da conexão; redirecionamentos não são seguidos e proxies do ambiente são ignorados.</li>
+    <li>Faixas privadas (<code>10/8</code>, <code>172.16/12</code>, <code>192.168/16</code>, <code>fc00::/7</code>, <code>100.64/10</code>) são recusadas, a menos que você marque <em>Permitir endereços de rede privada</em> naquele canal. Use para um receptor dentro da sua rede, como um chat próprio ou um serviço no cluster.</li>
+  </ul>
+  <h3 data-id="notifications-delivery">Entrega e falhas</h3>
+  <p>A entrega é assíncrona e nunca atrasa nem faz falhar um pedido de acesso. Os eventos esperam em uma fila limitada (256); uma falha transitória (erro de rede, HTTP 429 ou 5xx) é repetida até três vezes com espera crescente, e os demais erros são definitivos. Cada canal mostra a última entrega no console. Falhas são auditadas como <code>notify.failed</code> (canal, tipo, evento, pedido, tentativas e uma mensagem sem segredo nem URL). As alterações são auditadas como <code>notify.channel_create</code>, <code>.channel_update</code>, <code>.channel_delete</code> e <code>notify.test</code>.</p>
+  <p>Notificações não são entregues se o manager estiver parado ou a fila cheia, e um reinício descarta o que estava na fila; o pedido em si nunca é afetado. As mensagens são em inglês.</p>
+  <p>API (admin): <code>GET|POST /notifications/channels</code>, <code>PUT|DELETE /notifications/channels/ID</code>, <code>POST /notifications/channels/ID/test</code>.</p>
+</section>
+
 <section class="chapter" data-id="sso" data-title="Login único (SSO)" data-group="Administração">
   <h2>Login único (SSO)</h2>
   <p class="lede">Entre com OpenID Connect (authorization code com PKCE). Configure pelo console ou com valores do Helm.</p>
@@ -1360,6 +1419,7 @@ helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 
       <tr><td>Auditoria</td><td><code>GET /audit</code>, <code>GET /audit/ID</code></td></tr>
       <tr><td>Console para clusters</td><td><code>GET /clusters/NOME/kube/…</code> (somente sessão do navegador)</td></tr>
       <tr><td>Configurações</td><td><code>GET /settings</code> (admin)</td></tr>
+      <tr><td>Notificações</td><td><code>GET|POST /notifications/channels</code>, <code>PUT|DELETE /notifications/channels/ID</code>, <code>POST /notifications/channels/ID/test</code> (admin)</td></tr>
     </tbody>
   </table></div>
 <pre data-lang="bash"><code>CERT=~/.k12r

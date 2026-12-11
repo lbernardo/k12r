@@ -20,6 +20,7 @@ import (
 	"github.com/lbernardo/k12r/internal/auth"
 	"github.com/lbernardo/k12r/internal/controller"
 	"github.com/lbernardo/k12r/internal/fleet"
+	"github.com/lbernardo/k12r/internal/notify"
 	"github.com/lbernardo/k12r/internal/pki"
 	"github.com/lbernardo/k12r/internal/proxy"
 	"github.com/lbernardo/k12r/internal/settings"
@@ -106,14 +107,29 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 	}); err != nil {
 		return nil, fmt.Errorf("add tunnel server: %w", err)
 	}
-	if err := controller.Setup(mgr, controller.Options{Namespace: o.Namespace, Publisher: fl}); err != nil {
-		return nil, err
-	}
-
 	// Audit and housekeeping.
 	writer := audit.NewWriter(audit.PGSink{Pool: db.Pool}, audit.WriterOptions{Log: log.WithName("audit")})
 	if err := mgr.Add(writer); err != nil {
 		return nil, fmt.Errorf("add audit writer: %w", err)
+	}
+
+	// Notifications: channel secrets are sealed with a key derived from the CA key.
+	secretsCipher, err := notify.NewCipher(ca.KeyPEM)
+	if err != nil {
+		return nil, fmt.Errorf("notification cipher: %w", err)
+	}
+	notifier, err := notify.New(notify.Options{
+		Store: notify.PGStore{Pool: db.Pool}, Cipher: secretsCipher, Audit: writer,
+		Resolver: notify.K8sResolver{Reader: mgr.GetClient()}, ExternalURL: o.ExternalURL, Log: log.WithName("notify"),
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := mgr.Add(notifier); err != nil {
+		return nil, fmt.Errorf("add notifier: %w", err)
+	}
+	if err := controller.Setup(mgr, controller.Options{Namespace: o.Namespace, Publisher: fl, Notifier: notifier}); err != nil {
+		return nil, err
 	}
 	sessions := &auth.PGSessions{Pool: db.Pool, TTL: o.SessionTTL}
 	if err := mgr.Add(&store.Janitor{
@@ -196,6 +212,7 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		CertTTL:         o.CertTTL,
 		OIDCManager:     oidcManager,
 		Audit:           writer,
+		Notifier:        notifier,
 		Namespace:       o.Namespace,
 		TunnelAddress:   tunnelExternalAddress(o),
 		RequireAdminMFA: o.RequireAdminMFA,

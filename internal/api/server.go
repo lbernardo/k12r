@@ -18,6 +18,7 @@ import (
 	"github.com/lbernardo/k12r/internal/apitypes"
 	"github.com/lbernardo/k12r/internal/audit"
 	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/notify"
 	"github.com/lbernardo/k12r/internal/pki"
 	"github.com/lbernardo/k12r/internal/settings"
 	webui "github.com/lbernardo/k12r/web"
@@ -59,7 +60,10 @@ type Config struct {
 	// SettingsStore keeps runtime settings edited from the console (see
 	// package settings); nil disables them.
 	SettingsStore *settings.Store
-	Proxy         http.Handler // mounted on /k8s/
+	// Notifier delivers access request events to the configured channels; nil
+	// disables notifications and their API answers 503.
+	Notifier *notify.Notifier
+	Proxy    http.Handler // mounted on /k8s/
 	// Console serves the web console's requests to clusters; nil disables them.
 	Console Console
 	Now     func() time.Time
@@ -178,6 +182,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("PUT /api/v1/settings/oidc", s.admin(s.handlePutOIDCSettings))
 	s.mux.HandleFunc("DELETE /api/v1/settings/oidc", s.admin(s.handleDeleteOIDCSettings))
 	s.mux.HandleFunc("POST /api/v1/settings/oidc/test", s.admin(s.handleTestOIDCSettings))
+	s.notifyRoutes()
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}

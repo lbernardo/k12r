@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { msg } from '@/i18n'
 import { GeneralSettings } from './GeneralSettings'
 import { SsoSettings } from './SsoSettings'
+import { NotificationsSettings } from './NotificationsSettings'
 
 export interface SettingsSection {
   /** Path under /settings; '' is the section shown first. */
@@ -17,4 +18,5 @@ export interface SettingsSection {
 export const settingsSections: SettingsSection[] = [
   { path: '', label: msg('General'), element: <GeneralSettings /> },
   { path: 'sso', label: msg('Single sign-on'), element: <SsoSettings /> },
+  { path: 'notifications', label: msg('Notifications'), element: <NotificationsSettings /> },
 ]
