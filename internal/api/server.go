@@ -18,6 +18,7 @@ import (
 	"github.com/lbernardo/k12r/internal/apitypes"
 	"github.com/lbernardo/k12r/internal/audit"
 	"github.com/lbernardo/k12r/internal/auth"
+	"github.com/lbernardo/k12r/internal/notify"
 	"github.com/lbernardo/k12r/internal/pki"
 	webui "github.com/lbernardo/k12r/web"
 )
@@ -52,6 +53,9 @@ type Config struct {
 	// Settings holds the values GET /api/v1/settings reports that the API
 	// does not know by itself (session TTL, retention, OIDC details).
 	Settings apitypes.Settings
+	// Notifier delivers access request events to the configured channels; nil
+	// disables notifications and their API answers 503.
+	Notifier *notify.Notifier
 	Proxy    http.Handler // mounted on /k8s/
 	// Console serves the web console's requests to clusters; nil disables them.
 	Console Console
@@ -167,6 +171,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/accessrequests/{name}/deny", s.authenticated(s.decide(verbDeny)))
 	s.mux.HandleFunc("POST /api/v1/accessrequests/{name}/revoke", s.authenticated(s.decide(verbRevoke)))
 	s.mux.HandleFunc("GET /api/v1/settings", s.admin(s.handleSettings))
+	s.notifyRoutes()
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}

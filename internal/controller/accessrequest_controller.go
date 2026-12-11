@@ -13,7 +13,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
+	"github.com/lbernardo/k12r/internal/notify"
 )
+
+// RequestNotifier is told about the lifecycle transitions the controller makes.
+// *notify.Notifier implements it; a nil value disables notifications.
+type RequestNotifier interface {
+	AccessRequest(typ notify.EventType, ar *v1alpha1.AccessRequest, actor string)
+}
 
 // DefaultMissingReferenceGrace is how long a new AccessRequest waits for its User
 // or RolePermission to appear before being denied. It absorbs apply-order races
@@ -28,6 +35,8 @@ type AccessRequestReconciler struct {
 	client.Client
 	Now                   func() time.Time
 	MissingReferenceGrace time.Duration
+	// Notifier hears about new (Pending), invalid (Denied) and expired requests.
+	Notifier RequestNotifier
 }
 
 // +kubebuilder:rbac:groups=k12r.io,resources=accessrequests,verbs=get;list;watch
@@ -42,6 +51,7 @@ func (r *AccessRequestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 	orig := ar.DeepCopy()
 	now := r.Now()
 	var result ctrl.Result
+	var emit notify.EventType
 
 	switch ar.Status.State {
 	case "":
@@ -56,9 +66,11 @@ func (r *AccessRequestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		case msg != "":
 			ar.Status.State = v1alpha1.AccessRequestDenied
 			ar.Status.Message = msg
+			emit = notify.EventDenied
 		default:
 			ar.Status.State = v1alpha1.AccessRequestPending
 			ar.Status.Message = ""
+			emit = notify.EventCreated
 		}
 	case v1alpha1.AccessRequestApproved:
 		if ar.Status.ExpiresAt == nil {
@@ -72,6 +84,7 @@ func (r *AccessRequestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		if !now.Before(ar.Status.ExpiresAt.Time) {
 			ar.Status.State = v1alpha1.AccessRequestExpired
 			ar.Status.Message = "access expired"
+			emit = notify.EventExpired
 		} else {
 			result.RequeueAfter = ar.Status.ExpiresAt.Sub(now)
 		}
@@ -81,6 +94,10 @@ func (r *AccessRequestReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		patch := client.MergeFromWithOptions(orig, client.MergeFromWithOptimisticLock{})
 		if err := r.Status().Patch(ctx, &ar, patch); err != nil {
 			return ctrl.Result{}, fmt.Errorf("patch access request status: %w", err)
+		}
+		// Only after the patch stuck: a conflict retries the reconcile without telling anyone twice.
+		if emit != "" && r.Notifier != nil {
+			r.Notifier.AccessRequest(emit, &ar, "")
 		}
 	}
 	return result, nil

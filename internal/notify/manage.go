@@ -188,3 +188,6 @@ func (n *Notifier) sendEmailTest(ctx context.Context, ch Channel, ev Event) erro
 	}
 	return n.sendEmail(ctx, ch, ev, nil)
 }
+
+// Reveal opens the secrets of ch for the manager's own use (never for the API).
+func (n *Notifier) Reveal(ch Channel) (Channel, error) { return n.open(ch) }

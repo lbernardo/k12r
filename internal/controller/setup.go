@@ -21,6 +21,8 @@ type Options struct {
 	MissingReferenceGrace time.Duration
 	// Publisher receives the desired RBAC state of each target cluster.
 	Publisher RBACPublisher
+	// Notifier receives access request events; optional.
+	Notifier RequestNotifier
 }
 
 // CacheOptions restricts the Secret informer to the platform namespace.
@@ -46,7 +48,7 @@ func Setup(mgr ctrl.Manager, o Options) error {
 	if grace <= 0 {
 		grace = DefaultMissingReferenceGrace
 	}
-	if err := (&AccessRequestReconciler{Client: mgr.GetClient(), Now: now, MissingReferenceGrace: grace}).SetupWithManager(mgr); err != nil {
+	if err := (&AccessRequestReconciler{Client: mgr.GetClient(), Now: now, MissingReferenceGrace: grace, Notifier: o.Notifier}).SetupWithManager(mgr); err != nil {
 		return fmt.Errorf("setup accessrequest controller: %w", err)
 	}
 	if err := (&AccessReconciler{Client: mgr.GetClient(), Publisher: o.Publisher, Now: now}).SetupWithManager(mgr); err != nil {
