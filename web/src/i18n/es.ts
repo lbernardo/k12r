@@ -102,6 +102,8 @@ export const es: Record<string, string> = {
   "Clusters you can reach with kubectl right now.": "Clústeres a los que puedes acceder con kubectl ahora.",
   "Collapse sidebar": "Contraer la barra lateral",
   "Expand sidebar": "Expandir la barra lateral",
+  "General": "General",
+  "Single sign-on is configured in": "El inicio de sesión único se configura en",
   "Weak": "Débil",
   "Medium": "Media",
   "Strong": "Fuerte",

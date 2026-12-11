@@ -102,6 +102,8 @@ export const ptBR: Record<string, string> = {
   "Clusters you can reach with kubectl right now.": "Clusters que você alcança com o kubectl agora.",
   "Collapse sidebar": "Recolher a barra lateral",
   "Expand sidebar": "Expandir a barra lateral",
+  "General": "Geral",
+  "Single sign-on is configured in": "O login único é configurado em",
   "Weak": "Fraca",
   "Medium": "Média",
   "Strong": "Forte",

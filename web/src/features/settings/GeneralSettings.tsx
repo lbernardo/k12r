@@ -1,21 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { api } from '@/lib/api'
 import type { Settings } from '@/lib/types'
 import { ErrorBanner } from '@/ui/ErrorBanner'
 import { Loading } from '@/ui/Loading'
-import { PageBody, PageHeader } from '@/ui/PageHeader'
+import { PageBody } from '@/ui/PageHeader'
 import { Properties, Section } from '@/ui/Section'
-import { StatusBadge, Tag } from '@/ui/Status'
+import { StatusBadge } from '@/ui/Status'
 import { t } from '@/i18n'
 
 const mono = (v?: string) => (v ? <span className="font-mono">{v}</span> : undefined)
 
-export function SettingsPage() {
+export function GeneralSettings() {
   const settings = useQuery({ queryKey: ['settings'], queryFn: ({ signal }) => api.get<Settings>('/api/v1/settings', signal) })
   return (
     <>
-      <PageHeader title={t('Settings')} context={t("These come from the manager's flags. Change them in the deployment and restart k12r.")} />
       <PageBody>
+        <p className="text-muted">{t("These come from the manager's flags. Change them in the deployment and restart k12r.")}</p>
         {settings.isPending && <Loading />}
         {settings.isError && <ErrorBanner error={settings.error} onRetry={() => void settings.refetch()} />}
         {settings.data && (
@@ -43,21 +44,9 @@ export function SettingsPage() {
                 ]}
               />
             </Section>
-            <Section title={t('Single sign-on')}>
-              {settings.data.oidc.enabled ? (
-                <Properties
-                  items={[
-                    [t('Identity provider'), mono(settings.data.oidc.issuerURL)],
-                    [t('Client ID'), mono(settings.data.oidc.clientID)],
-                    [t('Groups claim'), mono(settings.data.oidc.groupsClaim)],
-                    [t('Scopes'), settings.data.oidc.scopes?.length ? <span className="flex flex-wrap gap-1">{settings.data.oidc.scopes.map((s) => <Tag key={s}>{s}</Tag>)}</span> : undefined],
-                    [t('New users'), settings.data.oidc.autoProvision ? t('Created at their first sign-in') : t('Must be added in k12r first')],
-                  ]}
-                />
-              ) : (
-                <p className="text-muted">{t('Not configured. Users sign in with passwords set in k12r.')}</p>
-              )}
-            </Section>
+            <p className="text-muted">
+              {t('Single sign-on is configured in')} <Link className="text-accent hover:underline" to="/settings/sso">{t('Single sign-on')}</Link>.
+            </p>
           </>
         )}
       </PageBody>
