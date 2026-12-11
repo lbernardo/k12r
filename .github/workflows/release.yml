@@ -109,3 +109,35 @@ jobs:
           for pkg in k12r-manager-*.tgz k12r-agent-*.tgz; do
             helm push "$pkg" "oci://${REGISTRY}/${NAMESPACE}"
           done
+
+  # Builds the `k12r` CLI for darwin/linux/windows (amd64/arm64), attaches the
+  # archives and checksums to the GitHub release and, when the secret below is
+  # set, updates the Homebrew formula in lbernardo/homebrew-k12r:
+  #   HOMEBREW_TAP_GITHUB_TOKEN  a token with write access to the tap repository
+  # Without that secret the release still succeeds and only the formula is skipped.
+  cli:
+    name: Publish the CLI binaries
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Clone the code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
