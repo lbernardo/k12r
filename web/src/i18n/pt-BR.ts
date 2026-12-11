@@ -100,6 +100,8 @@ export const ptBR: Record<string, string> = {
   "Clusters by name": "Clusters por nome",
   "Clusters matching the names or the labels, in these namespaces.": "Clusters que correspondem aos nomes ou às labels, nestes namespaces.",
   "Clusters you can reach with kubectl right now.": "Clusters que você alcança com o kubectl agora.",
+  "Collapse sidebar": "Recolher a barra lateral",
+  "Expand sidebar": "Expandir a barra lateral",
   "Comment": "Comentário",
   "Comment (optional)": "Comentário (opcional)",
   "Computing…": "Calculando…",

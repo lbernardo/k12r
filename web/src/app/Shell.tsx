@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { usePendingReviews } from '@/lib/accessrequests'
@@ -12,12 +12,35 @@ import { ThemeToggle } from './ThemeToggle'
 import { UserMenu } from './UserMenu'
 import { t } from '@/i18n'
 
+const SIDEBAR_KEY = 'k12r.sidebar'
+
+// The sidebar starts collapsed on narrow screens and remembers what the user chose.
+function initialCollapsed(): boolean {
+  try {
+    const saved = localStorage.getItem(SIDEBAR_KEY)
+    if (saved === 'collapsed') return true
+    if (saved === 'expanded') return false
+  } catch {
+    // No storage: fall back to the screen width.
+  }
+  return typeof window.matchMedia === 'function' && !window.matchMedia('(min-width: 1280px)').matches
+}
+
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
 
 export function Shell() {
   const me = useCurrentUser()
   const pending = usePendingReviews()
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(initialCollapsed)
+  const toggleSidebar = () => {
+    setCollapsed(!collapsed)
+    try {
+      localStorage.setItem(SIDEBAR_KEY, collapsed ? 'expanded' : 'collapsed')
+    } catch {
+      // The choice only lasts for this visit.
+    }
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -35,10 +58,10 @@ export function Shell() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-surface focus:px-3 focus:py-2">
         {t('Skip to content')}
       </a>
-      <nav aria-label={t('Main')} className="sticky top-0 flex h-screen w-14 shrink-0 flex-col border-r border-line bg-surface xl:w-52">
+      <nav aria-label={t('Main')} className={cn('sticky top-0 flex h-screen shrink-0 flex-col border-r border-line bg-surface', collapsed ? 'w-14' : 'w-52')}>
         <Link to="/" className="flex h-12 items-center gap-2 border-b border-line px-4.5 font-mono text-sm font-semibold">
           <Mark />
-          <span className="sr-only xl:not-sr-only">k12r</span>
+          <span className={collapsed ? 'sr-only' : undefined}>k12r</span>
         </Link>
         <ul className="flex flex-1 flex-col gap-0.5 p-2">
           {visibleNav(me).map((item) => (
@@ -55,11 +78,11 @@ export function Shell() {
                 }
               >
                 <item.icon aria-hidden className="size-4 shrink-0" />
-                <span className="sr-only xl:not-sr-only">{t(item.label)}</span>
+                <span className={collapsed ? 'sr-only' : undefined}>{t(item.label)}</span>
                 {item.to === '/access' && pending > 0 && (
                   <>
                     <span className="sr-only">{`${pending} to review`}</span>
-                    <span aria-hidden className="ml-auto hidden rounded-full bg-accent px-1.5 text-2xs font-medium text-accent-ink xl:inline">
+                    <span aria-hidden className={cn('ml-auto rounded-full bg-accent px-1.5 text-2xs font-medium text-accent-ink', collapsed && 'hidden')}>
                       {pending}
                     </span>
                   </>
@@ -68,6 +91,16 @@ export function Shell() {
             </li>
           ))}
         </ul>
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          aria-expanded={!collapsed}
+          title={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}
+          className="m-2 flex h-8 items-center gap-2.5 rounded px-2.5 text-muted hover:bg-raised hover:text-ink"
+        >
+          {collapsed ? <PanelLeftOpen aria-hidden className="size-4 shrink-0" /> : <PanelLeftClose aria-hidden className="size-4 shrink-0" />}
+          <span className={collapsed ? 'sr-only' : undefined}>{collapsed ? t('Expand sidebar') : t('Collapse sidebar')}</span>
+        </button>
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-12 items-center gap-3 border-b border-line bg-paper px-4">

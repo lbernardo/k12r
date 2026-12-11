@@ -100,6 +100,8 @@ export const es: Record<string, string> = {
   "Clusters by name": "Clústeres por nombre",
   "Clusters matching the names or the labels, in these namespaces.": "Clústeres que coinciden con los nombres o las labels, en estos namespaces.",
   "Clusters you can reach with kubectl right now.": "Clústeres a los que puedes acceder con kubectl ahora.",
+  "Collapse sidebar": "Contraer la barra lateral",
+  "Expand sidebar": "Expandir la barra lateral",
   "Comment": "Comentario",
   "Comment (optional)": "Comentario (opcional)",
   "Computing…": "Calculando…",

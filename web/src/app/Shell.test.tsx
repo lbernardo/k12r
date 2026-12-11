@@ -47,3 +47,16 @@ test('the rail badges requests waiting for your review', async () => {
   renderRoutes(routes, '/')
   expect(await screen.findByText('2 to review')).toBeInTheDocument()
 })
+
+test('the sidebar collapses and remembers the choice', async () => {
+  localStorage.removeItem('k12r.sidebar')
+  mockApi({ 'GET /api/v1/me': admin, 'GET /api/v1/clusters': { items: clusters } })
+  const { user } = renderRoutes(routes, '/')
+  await screen.findByText('overview page')
+  const toggle = screen.getByRole('button', { name: /sidebar/i })
+  const was = toggle.getAttribute('aria-expanded')
+  await user.click(toggle)
+  expect(screen.getByRole('button', { name: /sidebar/i })).toHaveAttribute('aria-expanded', was === 'true' ? 'false' : 'true')
+  expect(localStorage.getItem('k12r.sidebar')).toBe(was === 'true' ? 'collapsed' : 'expanded')
+  localStorage.removeItem('k12r.sidebar')
+})
