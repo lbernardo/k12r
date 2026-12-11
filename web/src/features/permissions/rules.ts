@@ -38,11 +38,29 @@ export const verbPresets = {
   all: ['*'],
 }
 export const clusterRoles = ['view', 'edit', 'admin', 'cluster-admin']
-export const commonResources = [
-  'pods', 'pods/log', 'pods/exec', 'pods/portforward', 'services', 'endpoints', 'configmaps', 'secrets', 'events',
-  'persistentvolumeclaims', 'deployments', 'statefulsets', 'daemonsets', 'replicasets', 'jobs', 'cronjobs',
-  'ingresses', 'networkpolicies', 'horizontalpodautoscalers', 'namespaces', 'nodes', '*',
-]
+// The resources of the built-in API groups. Anything else (a CRD, a group added
+// later) is not listed here, and can still be typed.
+const resourcesByGroup: Record<string, string[]> = {
+  core: ['pods', 'pods/log', 'pods/exec', 'pods/portforward', 'services', 'endpoints', 'configmaps', 'secrets', 'events', 'persistentvolumeclaims', 'namespaces', 'nodes', 'serviceaccounts', 'resourcequotas', 'limitranges'],
+  apps: ['deployments', 'statefulsets', 'daemonsets', 'replicasets'],
+  batch: ['jobs', 'cronjobs'],
+  'networking.k8s.io': ['ingresses', 'networkpolicies', 'ingressclasses'],
+  'rbac.authorization.k8s.io': ['roles', 'rolebindings', 'clusterroles', 'clusterrolebindings'],
+  autoscaling: ['horizontalpodautoscalers'],
+  policy: ['poddisruptionbudgets'],
+  'storage.k8s.io': ['storageclasses', 'volumeattachments', 'csidrivers'],
+}
+
+/**
+ * resourceSuggestions lists the resources worth suggesting for the API groups
+ * of a rule. With no group, with * or with a group k12r does not know (a CRD),
+ * it cannot tell what the groups hold, so it suggests everything it knows.
+ */
+export function resourceSuggestions(apiGroups: string[]): string[] {
+  const known = apiGroups.length > 0 && apiGroups.every((g) => g in resourcesByGroup)
+  if (!known) return [...new Set([...Object.values(resourcesByGroup).flat(), '*'])]
+  return [...new Set([...apiGroups.flatMap((g) => resourcesByGroup[g] ?? []), '*'])]
+}
 
 export const emptyRule = (): RuleDraft => ({ apiGroups: ['core'], resources: [], verbs: [...verbPresets.read], resourceNames: [] })
 

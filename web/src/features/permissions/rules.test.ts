@@ -1,5 +1,5 @@
 import type { RolePermissionSpec } from '@/lib/types'
-import { emptyForm, fromSpec, matchingClusters, ruleSummary, rulesFromYaml, toSpec, validateForm } from './rules'
+import { emptyForm, fromSpec, matchingClusters, resourceSuggestions, ruleSummary, rulesFromYaml, toSpec, validateForm } from './rules'
 
 const full: RolePermissionSpec = {
   description: 'Edit team-a',
@@ -112,4 +112,17 @@ rules:
 test('rulesFromYaml explains what it cannot import', () => {
   expect(rulesFromYaml('kind: Deployment\nspec: {}')).toHaveProperty('error', expect.stringMatching(/ClusterRole or a Role/))
   expect(rulesFromYaml('a: [unclosed')).toHaveProperty('error', expect.stringMatching(/not valid YAML/))
+})
+
+describe('resourceSuggestions', () => {
+  it('follows the API groups of the rule', () => {
+    expect(resourceSuggestions(['apps'])).toEqual(['deployments', 'statefulsets', 'daemonsets', 'replicasets', '*'])
+    expect(resourceSuggestions(['apps', 'batch'])).toContain('cronjobs')
+    expect(resourceSuggestions(['apps'])).not.toContain('pods')
+  })
+  it('suggests everything when it cannot know what the groups hold', () => {
+    expect(resourceSuggestions([])).toContain('pods')
+    expect(resourceSuggestions(['*'])).toContain('jobs')
+    expect(resourceSuggestions(['apps', 'argoproj.io'])).toContain('pods')
+  })
 })

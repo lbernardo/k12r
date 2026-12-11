@@ -3,7 +3,7 @@ import { useId } from 'react'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { TagInput } from '@/ui/TagInput'
-import { apiGroupSuggestions, commonResources, emptyRule, verbPresets, VERBS, type FormErrors, type RuleDraft } from './rules'
+import { apiGroupSuggestions, emptyRule, resourceSuggestions, verbPresets, VERBS, type FormErrors, type RuleDraft } from './rules'
 import { t } from '@/i18n'
 
 function RuleCard({ index, rule, onChange, onRemove, error }: {
@@ -20,10 +20,10 @@ function RuleCard({ index, rule, onChange, onRemove, error }: {
   return (
     <fieldset className="flex flex-col gap-3 border border-line bg-surface p-4">
       <legend className="px-1 text-xs font-medium text-muted">{t('Rule')} {index + 1}</legend>
-      <Field id={`${id}-res`} label={t('Resources')} hint={t('Plural names, such as pods or deployments. Subresources: pods/log.')}>
-        <TagInput id={`${id}-res`} value={rule.resources} onChange={(resources) => onChange({ ...rule, resources })} suggestions={commonResources} />
+      <Field id={`${id}-res`} label={t('Resources')} hint={t('Plural names, such as pods or deployments. Subresources: pods/log. The list follows the API groups; type any other resource, such as a custom one.')}>
+        <TagInput id={`${id}-res`} value={rule.resources} onChange={(resources) => onChange({ ...rule, resources })} suggestions={resourceSuggestions(rule.apiGroups)} />
       </Field>
-      <Field id={`${id}-groups`} label={t('API groups')} hint={t('core for pods, services and configmaps; apps for deployments; * for all.')}>
+      <Field id={`${id}-groups`} label={t('API groups')} hint={t('core for pods, services and configmaps; apps for deployments; * for all. Type a group that is not listed, such as one from a CRD.')}>
         <TagInput id={`${id}-groups`} value={rule.apiGroups} onChange={(apiGroups) => onChange({ ...rule, apiGroups })} suggestions={apiGroupSuggestions} />
       </Field>
       <div className="flex flex-col gap-2">
