@@ -14,7 +14,7 @@ export const ptBR: Record<string, string> = {
   "About": "Sobre",
   "Access": "Acesso",
   "Access ends": "O acesso termina",
-  "Access requests": "Solicitações de acesso",
+  "Access requests": "Solicitações",
   "Access to {rolePermission}": "Acesso a {rolePermission}",
   "Account": "Conta",
   "Account disabled": "Conta desativada",

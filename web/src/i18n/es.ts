@@ -14,7 +14,7 @@ export const es: Record<string, string> = {
   "About": "Acerca de",
   "Access": "Acceso",
   "Access ends": "El acceso termina",
-  "Access requests": "Solicitudes de acceso",
+  "Access requests": "Solicitudes",
   "Access to {rolePermission}": "Acceso a {rolePermission}",
   "Account": "Cuenta",
   "Account disabled": "Cuenta desactivada",
