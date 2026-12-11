@@ -63,7 +63,9 @@ type Config struct {
 	// Notifier delivers access request events to the configured channels; nil
 	// disables notifications and their API answers 503.
 	Notifier *notify.Notifier
-	Proxy    http.Handler // mounted on /k8s/
+	// Backup serves the Settings → Backup endpoints; nil answers 503.
+	Backup BackupService
+	Proxy  http.Handler // mounted on /k8s/
 	// Console serves the web console's requests to clusters; nil disables them.
 	Console Console
 	Now     func() time.Time
@@ -183,6 +185,11 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("DELETE /api/v1/settings/oidc", s.admin(s.handleDeleteOIDCSettings))
 	s.mux.HandleFunc("POST /api/v1/settings/oidc/test", s.admin(s.handleTestOIDCSettings))
 	s.notifyRoutes()
+	s.mux.HandleFunc("GET /api/v1/backup", s.admin(s.handleBackupGet))
+	s.mux.HandleFunc("PUT /api/v1/backup", s.admin(s.handleBackupPut))
+	s.mux.HandleFunc("POST /api/v1/backup/test", s.admin(s.handleBackupTest))
+	s.mux.HandleFunc("POST /api/v1/backup/run", s.admin(s.handleBackupRun))
+	s.mux.HandleFunc("GET /api/v1/backup/objects", s.admin(s.handleBackupList))
 	if s.cfg.Proxy != nil {
 		s.mux.Handle("/k8s/", s.cfg.Proxy)
 	}

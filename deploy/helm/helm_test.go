@@ -597,3 +597,60 @@ func TestManagerIngress(t *testing.T) {
 		t.Error("a tls block is rendered without a secret")
 	}
 }
+
+func TestManagerBackupOffByDefault(t *testing.T) {
+	docs := render(t, managerChart, dbURL)
+	dep := find(docs, kindDeployment, "")
+	if hasPrefix(args(t, dep), "--backup") {
+		t.Fatalf("backup flags rendered by default: %v", args(t, dep))
+	}
+	for _, e := range get(t, dep, "spec.template.spec.containers.0.env").([]any) {
+		if strings.HasPrefix(e.(map[string]any)["name"].(string), "K12R_BACKUP") {
+			t.Fatalf("backup env rendered by default: %v", e)
+		}
+	}
+}
+
+func TestManagerBackupEnabled(t *testing.T) {
+	docs := render(t, managerChart, dbURL, "backup.enabled=true", "backup.s3.bucket=bk", "backup.s3.existingSecret=s3creds",
+		"backup.s3.endpoint=https://minio:9000", "backup.s3.usePathStyle=true", "backup.retention=14", "backup.schedule=30 2 * * *")
+	dep := find(docs, kindDeployment, "")
+	list := args(t, dep)
+	for _, want := range []string{"--backup-enabled=true", "--backup-retention=14", "--backup-schedule=30 2 * * *",
+		"--backup-s3-bucket=bk", "--backup-s3-endpoint=https://minio:9000", "--backup-s3-path-style=true", "--backup-s3-prefix=k12r"} {
+		if !hasArg(list, want) {
+			t.Errorf("missing %s in %v", want, list)
+		}
+	}
+	for env, key := range map[string]string{"K12R_BACKUP_ACCESS_KEY_ID": "access-key-id",
+		"K12R_BACKUP_SECRET_ACCESS_KEY": "secret-access-key", "K12R_BACKUP_PASSPHRASE": "passphrase"} {
+		if name, k := secretRef(t, dep, env); name != "s3creds" || k != key {
+			t.Errorf("%s reads %s/%s", env, name, k)
+		}
+	}
+	// Credentials never appear as plain values.
+	for _, e := range get(t, dep, "spec.template.spec.containers.0.env").([]any) {
+		m := e.(map[string]any)
+		if strings.HasPrefix(m["name"].(string), "K12R_BACKUP") && m["value"] != nil {
+			t.Errorf("%s is a plain value", m["name"])
+		}
+	}
+}
+
+func TestManagerBackupRequiresItsSettings(t *testing.T) {
+	if _, err := exec.LookPath("helm"); err != nil {
+		t.Skip("helm is not installed")
+	}
+	for _, sets := range [][]string{
+		{"backup.enabled=true", "backup.s3.existingSecret=s"},
+		{"backup.enabled=true", "backup.s3.bucket=b"},
+	} {
+		args := []string{"template", "rel", "./" + managerChart, "-n", "k12r-system", "--set", dbURL}
+		for _, s := range sets {
+			args = append(args, "--set", s)
+		}
+		if out, err := exec.Command("helm", args...).CombinedOutput(); err == nil || !strings.Contains(string(out), "backup.s3") {
+			t.Errorf("%v: expected a backup.s3 error, got %v\n%s", sets, err, out)
+		}
+	}
+}

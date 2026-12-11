@@ -28,6 +28,10 @@ const (
 	TypeAgentTokenViewed  = "cluster.agent_token_viewed"
 	TypeConfigOIDCUpdated = "config.oidc_updated"
 
+	TypeBackupCompleted  = "backup.completed"
+	TypeBackupFailed     = "backup.failed"
+	TypeBackupConfigured = "backup.configured"
+
 	TypeAccessRequestCreate  = "accessrequest.create"
 	TypeAccessRequestApprove = "accessrequest.approve"
 	TypeAccessRequestDeny    = "accessrequest.deny"

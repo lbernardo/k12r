@@ -309,3 +309,53 @@ export interface RequestablePermission {
   maxDuration: string
   approvers: string[]
 }
+
+export interface BackupS3 {
+  endpoint: string
+  region: string
+  bucket: string
+  prefix: string
+  usePathStyle: boolean
+  accessKeyId: string
+}
+
+export interface BackupResult {
+  time: string
+  ok: boolean
+  trigger: 'schedule' | 'manual'
+  key?: string
+  size?: number
+  durationMs: number
+  pruned?: number
+  error?: string
+}
+
+export interface BackupSettings {
+  readOnly: boolean
+  enabled: boolean
+  schedule: string
+  retention: number
+  s3: BackupS3
+  secretAccessKeySet: boolean
+  passphraseSet: boolean
+  lastResult?: BackupResult
+  running: boolean
+}
+
+export interface BackupUpdate {
+  enabled: boolean
+  schedule: string
+  retention: number
+  s3: BackupS3
+  secretAccessKey?: string
+  passphrase?: string
+  clearPassphrase?: boolean
+}
+
+export interface BackupObject {
+  key: string
+  size: number
+  createdAt: string
+  encrypted: boolean
+  status: 'complete'
+}

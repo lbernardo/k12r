@@ -347,3 +347,61 @@ type RequestablePermission struct {
 type RequestablePermissionList struct {
 	Items []RequestablePermission `json:"items"`
 }
+
+// BackupS3 is the S3 target of the automatic backups, without secrets.
+type BackupS3 struct {
+	Endpoint     string `json:"endpoint"`
+	Region       string `json:"region"`
+	Bucket       string `json:"bucket"`
+	Prefix       string `json:"prefix"`
+	UsePathStyle bool   `json:"usePathStyle"`
+	AccessKeyID  string `json:"accessKeyId"`
+}
+
+// BackupResult is the outcome of one backup run.
+type BackupResult struct {
+	Time       time.Time `json:"time"`
+	OK         bool      `json:"ok"`
+	Trigger    string    `json:"trigger"` // "schedule" or "manual"
+	Key        string    `json:"key,omitempty"`
+	Size       int64     `json:"size,omitempty"`
+	DurationMs int64     `json:"durationMs"`
+	Pruned     int       `json:"pruned,omitempty"`
+	Error      string    `json:"error,omitempty"`
+}
+
+// BackupSettings is GET /api/v1/backup. Secrets are write-only: the response
+// only tells whether they are set. ReadOnly is true when Helm values set the
+// configuration; then PUT is refused.
+type BackupSettings struct {
+	ReadOnly   bool          `json:"readOnly"`
+	Enabled    bool          `json:"enabled"`
+	Schedule   string        `json:"schedule"` // five-field cron expression, UTC
+	Retention  int           `json:"retention"`
+	S3         BackupS3      `json:"s3"`
+	SecretKey  bool          `json:"secretAccessKeySet"`
+	Encrypted  bool          `json:"passphraseSet"`
+	LastResult *BackupResult `json:"lastResult,omitempty"`
+	Running    bool          `json:"running"`
+}
+
+// BackupUpdate is the body of PUT /api/v1/backup and POST /api/v1/backup/test.
+// Empty secrets keep the stored ones; ClearPassphrase removes the passphrase.
+type BackupUpdate struct {
+	Enabled         bool     `json:"enabled"`
+	Schedule        string   `json:"schedule"`
+	Retention       int      `json:"retention"`
+	S3              BackupS3 `json:"s3"`
+	SecretAccessKey string   `json:"secretAccessKey,omitempty"`
+	Passphrase      string   `json:"passphrase,omitempty"`
+	ClearPassphrase bool     `json:"clearPassphrase,omitempty"`
+}
+
+// BackupObject is one archive in the bucket.
+type BackupObject struct {
+	Key       string    `json:"key"`
+	Size      int64     `json:"size"`
+	CreatedAt time.Time `json:"createdAt"`
+	Encrypted bool      `json:"encrypted"`
+	Status    string    `json:"status"` // "complete"
+}
