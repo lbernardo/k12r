@@ -19,6 +19,7 @@ import (
 	"github.com/lbernardo/k12r/internal/audit"
 	"github.com/lbernardo/k12r/internal/auth"
 	"github.com/lbernardo/k12r/internal/pki"
+	"github.com/lbernardo/k12r/internal/settings"
 	webui "github.com/lbernardo/k12r/web"
 )
 
@@ -52,7 +53,10 @@ type Config struct {
 	// Settings holds the values GET /api/v1/settings reports that the API
 	// does not know by itself (session TTL, retention, OIDC details).
 	Settings apitypes.Settings
-	Proxy    http.Handler // mounted on /k8s/
+	// SettingsStore keeps runtime settings edited from the console (see
+	// package settings); nil disables them.
+	SettingsStore *settings.Store
+	Proxy         http.Handler // mounted on /k8s/
 	// Console serves the web console's requests to clusters; nil disables them.
 	Console Console
 	Now     func() time.Time

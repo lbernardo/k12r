@@ -22,6 +22,7 @@ import (
 	"github.com/lbernardo/k12r/internal/fleet"
 	"github.com/lbernardo/k12r/internal/pki"
 	"github.com/lbernardo/k12r/internal/proxy"
+	"github.com/lbernardo/k12r/internal/settings"
 	"github.com/lbernardo/k12r/internal/store"
 	"github.com/lbernardo/k12r/internal/tunnel"
 )
@@ -63,6 +64,8 @@ type Components struct {
 	CA       *pki.CA
 	Registry *tunnel.Registry
 	Audit    *audit.Writer
+	// Settings holds the runtime settings edited from the console.
+	Settings *settings.Store
 }
 
 // Setup creates every component and adds it to mgr. setupClient must not be
@@ -133,6 +136,16 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		log.Info("Created initial admin; its password is in a Secret", "user", auth.InitialAdminName, "secret", o.Namespace+"/"+auth.InitialAdminSecret)
 	}
 
+	// Runtime settings; secrets in them are sealed with a key derived from the CA's.
+	settingsKey, err := settings.DeriveKey(ca.KeyPEM, "settings")
+	if err != nil {
+		return nil, err
+	}
+	settingsStore, err := settings.New(settings.PGBackend{Pool: db.Pool}, settingsKey)
+	if err != nil {
+		return nil, err
+	}
+
 	var oidcClient *auth.OIDC
 	if o.OIDC != nil {
 		cfg := *o.OIDC
@@ -180,7 +193,8 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		RequireAdminMFA: o.RequireAdminMFA,
 		WebAuthnOrigins: o.WebAuthnOrigins,
 		AuditLog:        audit.PGQuerier{Pool: db.Pool},
-		Settings:        settings(o),
+		Settings:        settingsView(o),
+		SettingsStore:   settingsStore,
 		Proxy:           kubeProxy,
 		Console:         kubeProxy,
 		Log:             log.WithName("api"),
@@ -203,7 +217,7 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 	}); err != nil {
 		return nil, fmt.Errorf("add HTTPS server: %w", err)
 	}
-	return &Components{CA: ca, Registry: registry, Audit: writer}, nil
+	return &Components{CA: ca, Registry: registry, Audit: writer, Settings: settingsStore}, nil
 }
 
 func tunnelExternalAddress(o Options) string {
@@ -221,7 +235,7 @@ func tunnelExternalAddress(o Options) string {
 	return net.JoinHostPort(o.ExternalURL.Hostname(), port)
 }
 
-func settings(o Options) apitypes.Settings {
+func settingsView(o Options) apitypes.Settings {
 	sessionTTL := o.SessionTTL
 	if sessionTTL <= 0 {
 		sessionTTL = auth.DefaultSessionTTL
