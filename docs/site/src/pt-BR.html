@@ -157,6 +157,8 @@ spec:
   <p>Para manter credenciais fora dos values do Helm, use <code>--set existingSecret=NOME</code>: o agente lê então o seu Secret com as chaves <code>cluster</code>, <code>manager-address</code>, <code>token</code> e <code>ca.crt</code>. <code>serverName</code> substitui o nome TLS esperado do manager.</p>
   <div class="callout warn"><span class="label">O que o agente pode fazer</span><p>A ServiceAccount dele precisa de <code>impersonate</code>, <code>escalate</code> e <code>bind</code> para materializar suas permissões, então trate-a como cluster-admin. Ele só cria, altera e remove objetos com o label <code>k12r.io/managed=true</code>. Mantenha o namespace <code>k12r-system</code> com acesso bem restrito.</p></div>
 
+<figure class="shot"><a href="assets/screens/cluster-agent-light.webp" target="_blank" rel="noopener"><img class="for-light" src="assets/screens/cluster-agent-light.webp" width="1440" height="760" loading="lazy" alt="A aba Agent mostra o comando de instalação, com o token do cluster. Exibi-lo é auditado."><img class="for-dark" src="assets/screens/cluster-agent-dark.webp" width="1440" height="760" loading="lazy" alt="A aba Agent mostra o comando de instalação, com o token do cluster. Exibi-lo é auditado."></a><figcaption>A aba Agent mostra o comando de instalação, com o token do cluster. Exibi-lo é auditado.</figcaption></figure>
+
   <h3 data-id="clusters-same">Manager e agente no mesmo cluster</h3>
   <p>Para que as pessoas alcancem o próprio hub pelo k12r, instale um agente nele também. O agente fala com o manager dentro do cluster pelo nome DNS do Service (<code>RELEASE.NAMESPACE.svc</code>, aqui <code>k12r.k12r-system.svc</code>), que precisa estar em <code>tunnelHostnames</code> para o certificado do túnel ser válido.</p>
 <pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.1.0 \
@@ -271,6 +273,7 @@ spec:
   email: alice@example.com</code></pre>
   <p>Usuários locais recebem a senha de um administrador (<em>Usuários → Definir senha</em>, ou <code>k12r admin set-password alice</code>) e a trocam no primeiro uso.</p>
   <div class="callout"><span class="label">Desativando um usuário</span><p>Definir <code>spec.disabled</code> (ou usar o console) vale imediatamente: sessões e certificados deixam de ser aceitos e o acesso aos clusters é revogado.</p></div>
+<figure class="shot"><a href="assets/screens/permission-light.webp" target="_blank" rel="noopener"><img class="for-light" src="assets/screens/permission-light.webp" width="1440" height="900" loading="lazy" alt="A página de uma permissão mostra quem a tem e os objetos RBAC que o k12r mantém em cada cluster."><img class="for-dark" src="assets/screens/permission-dark.webp" width="1440" height="900" loading="lazy" alt="A página de uma permissão mostra quem a tem e os objetos RBAC que o k12r mantém em cada cluster."></a><figcaption>A página de uma permissão mostra quem a tem e os objetos RBAC que o k12r mantém em cada cluster.</figcaption></figure>
 </section>
 
 <section class="chapter" data-id="cli" data-title="A CLI" data-group="Uso">
@@ -315,6 +318,9 @@ k12r logout</code></pre>
     <li><strong>Perfil</strong>: senha, app autenticador, chaves de segurança, sessões ativas e download do kubeconfig. O par de chaves é gerado no seu navegador e só o pedido de certificado é enviado.</li>
   </ul>
 
+<figure class="shot"><a href="assets/screens/overview-light.webp" target="_blank" rel="noopener"><img class="for-light" src="assets/screens/overview-light.webp" width="1440" height="900" loading="lazy" alt="A visão geral: clusters que você alcança, pedidos aguardando sua revisão e atividade recente."><img class="for-dark" src="assets/screens/overview-dark.webp" width="1440" height="900" loading="lazy" alt="A visão geral: clusters que você alcança, pedidos aguardando sua revisão e atividade recente."></a><figcaption>A visão geral: clusters que você alcança, pedidos aguardando sua revisão e atividade recente. Todas as capturas usam dados de exemplo.</figcaption></figure>
+<figure class="shot"><a href="assets/screens/clusters-light.webp" target="_blank" rel="noopener"><img class="for-light" src="assets/screens/clusters-light.webp" width="1440" height="900" loading="lazy" alt="Clusters, com status e labels."><img class="for-dark" src="assets/screens/clusters-dark.webp" width="1440" height="900" loading="lazy" alt="Clusters, com status e labels."></a><figcaption>Clusters, com status e labels.</figcaption></figure>
+
   <h3 data-id="console-resources">Navegar pelos recursos</h3>
   <p>Na página de um cluster, a aba <em>Recursos</em> lista pods, Deployments, StatefulSets, DaemonSets, Jobs, CronJobs, Services, ConfigMaps, Eventos, Ingresses, Nodes e Namespaces. Escolha um tipo e um namespace, filtre por nome e clique numa linha para ler o objeto em YAML. As listas atualizam a cada poucos segundos.</p>
   <ul>
@@ -322,13 +328,19 @@ k12r logout</code></pre>
     <li><strong>Secrets nunca aparecem</strong> no console, mesmo que seu RBAC permita. Use o <code>kubectl</code> para eles; a auditoria registra.</li>
   </ul>
 
+<figure class="shot"><a href="assets/screens/resources-light.webp" target="_blank" rel="noopener"><img class="for-light" src="assets/screens/resources-light.webp" width="1440" height="900" loading="lazy" alt="A aba Resources lista os objetos ao vivo, aqui os pods de um namespace."><img class="for-dark" src="assets/screens/resources-dark.webp" width="1440" height="900" loading="lazy" alt="A aba Resources lista os objetos ao vivo, aqui os pods de um namespace."></a><figcaption>A aba Resources lista os objetos ao vivo, aqui os pods de um namespace.</figcaption></figure>
+<figure class="shot"><a href="assets/screens/resource-yaml-light.webp" target="_blank" rel="noopener"><img class="for-light" src="assets/screens/resource-yaml-light.webp" width="1440" height="900" loading="lazy" alt="Ao selecionar um objeto, abre o YAML dele, com atalhos para os logs e um terminal."><img class="for-dark" src="assets/screens/resource-yaml-dark.webp" width="1440" height="900" loading="lazy" alt="Ao selecionar um objeto, abre o YAML dele, com atalhos para os logs e um terminal."></a><figcaption>Ao selecionar um objeto, abre o YAML dele, com atalhos para os logs e um terminal.</figcaption></figure>
+
   <h3 data-id="console-logs">Logs de pods</h3>
   <p>Abra <em>Logs</em> em um pod para acompanhar ao vivo. Escolha o container, veja os logs do container anterior, pause o fluxo ou baixe o que está na tela. O visualizador mantém as últimas 5.000 linhas.</p>
+
+<figure class="shot"><a href="assets/screens/logs-light.webp" target="_blank" rel="noopener"><img class="for-light" src="assets/screens/logs-light.webp" width="1440" height="900" loading="lazy" alt="Acompanhando os logs de um pod ao vivo."><img class="for-dark" src="assets/screens/logs-dark.webp" width="1440" height="900" loading="lazy" alt="Acompanhando os logs de um pod ao vivo."></a><figcaption>Acompanhando os logs de um pod ao vivo.</figcaption></figure>
 
   <h3 data-id="console-terminal">Terminal</h3>
   <p>Abra <em>Terminal</em> em um pod para obter um shell em uma nova aba do navegador. Escolha o container e o shell (<code>/bin/sh</code> ou <code>/bin/bash</code>) e clique em <em>Conectar</em>.</p>
   <div class="callout warn"><span class="label">Permissão necessária</span><p>Seu RBAC no cluster deve permitir <code>get</code> e <code>create</code> em <code>pods/exec</code>: o Kubernetes autoriza o exec por WebSocket como um GET. Se o terminal não abrir, verifique isso primeiro. O container também precisa ter o shell escolhido instalado.</p></div>
   <p>Os terminais são auditados (<code>kube.session.start</code> e <code>kube.session.end</code>, com <code>details.via = "console"</code>). O conteúdo da sessão não é gravado.</p>
+<figure class="shot"><a href="assets/screens/terminal-light.webp" target="_blank" rel="noopener"><img class="for-light" src="assets/screens/terminal-light.webp" width="1440" height="560" loading="lazy" alt="Um shell em um pod, no navegador."><img class="for-dark" src="assets/screens/terminal-dark.webp" width="1440" height="560" loading="lazy" alt="Um shell em um pod, no navegador."></a><figcaption>Um shell em um pod, no navegador.</figcaption></figure>
 </section>
 
 <section class="chapter" data-id="access-requests" data-title="Pedidos de acesso" data-group="Uso">
@@ -343,6 +355,8 @@ k12r logout</code></pre>
   </ol>
   <p>Estados: <code>Pending → Approved | Denied → Expired | Revoked</code>. Um pedido não pode ser editado depois de criado, e não é possível ter dois pedidos pendentes para a mesma permissão.</p>
   <p>Eventos de auditoria: <code>accessrequest.create</code>, <code>.approve</code>, <code>.deny</code> e <code>.revoke</code>. A expiração automática aparece no estado do pedido, não no log de auditoria.</p>
+<figure class="shot"><a href="assets/screens/access-requests-light.webp" target="_blank" rel="noopener"><img class="for-light" src="assets/screens/access-requests-light.webp" width="1440" height="900" loading="lazy" alt="Pedidos de acesso, com seus estados."><img class="for-dark" src="assets/screens/access-requests-dark.webp" width="1440" height="900" loading="lazy" alt="Pedidos de acesso, com seus estados."></a><figcaption>Pedidos de acesso, com seus estados.</figcaption></figure>
+<figure class="shot"><a href="assets/screens/access-review-light.webp" target="_blank" rel="noopener"><img class="for-light" src="assets/screens/access-review-light.webp" width="1440" height="600" loading="lazy" alt="Quem revisa aprova ou nega um pedido pendente."><img class="for-dark" src="assets/screens/access-review-dark.webp" width="1440" height="600" loading="lazy" alt="Quem revisa aprova ou nega um pedido pendente."></a><figcaption>Quem revisa aprova ou nega um pedido pendente.</figcaption></figure>
 </section>
 
 <section class="chapter" data-id="sso" data-title="Login único (SSO)" data-group="Administração">
@@ -368,6 +382,8 @@ helm upgrade k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 
   <p>Os eventos ficam na tabela <code>audit_events</code>. Leia no console (os filtros fazem parte da URL, então você pode compartilhar uma visão) ou pela API:</p>
 <pre data-lang="bash"><code>GET /api/v1/audit?user=alice&amp;cluster=prod-us&amp;type=kube.request&amp;status=4xx&amp;since=2026-12-01T00:00:00Z&amp;limit=100</code></pre>
   <p>Quem não tem o papel <code>admin</code> ou <code>viewer</code> vê apenas os próprios eventos.</p>
+<figure class="shot"><a href="assets/screens/audit-light.webp" target="_blank" rel="noopener"><img class="for-light" src="assets/screens/audit-light.webp" width="1440" height="900" loading="lazy" alt="O log de auditoria, com filtros por usuário, cluster, tipo e status."><img class="for-dark" src="assets/screens/audit-dark.webp" width="1440" height="900" loading="lazy" alt="O log de auditoria, com filtros por usuário, cluster, tipo e status."></a><figcaption>O log de auditoria, com filtros por usuário, cluster, tipo e status.</figcaption></figure>
+
   <h3 data-id="audit-types">Tipos de evento</h3>
   <div class="table-wrap"><table>
     <thead><tr><th>Tipo</th><th>Registrado quando</th></tr></thead>

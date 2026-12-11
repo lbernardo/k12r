@@ -356,3 +356,12 @@ figure.diagram figcaption { color: var(--muted); font-size: 0.8125rem; margin-to
   .shell { display: block; padding: 0; }
   .doc-wrap { padding: 0; }
 }
+
+/* Console screenshots: light and dark variants follow the site theme */
+figure.shot { margin: 1.25rem 0 1.5rem; }
+figure.shot a { display: block; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px -12px rgba(0, 0, 0, 0.25); }
+figure.shot img { display: block; width: 100%; height: auto; }
+figure.shot .for-dark { display: none; }
+[data-theme="dark"] figure.shot .for-light { display: none; }
+[data-theme="dark"] figure.shot .for-dark { display: block; }
+figure.shot figcaption { margin-top: 0.5rem; font-size: 0.8125rem; color: var(--muted); }
