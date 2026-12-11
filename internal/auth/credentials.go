@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -51,7 +52,7 @@ type Credentials struct {
 // SetPassword hashes and stores a password; the Secret is owned by the User so
 // it is garbage-collected with it.
 func (c *Credentials) SetPassword(ctx context.Context, user *v1alpha1.User, password string) error {
-	hash, err := HashPassword(password)
+	hash, err := HashPassword(password, user.Name, emailLocalPart(user.Spec.Email))
 	if err != nil {
 		return err
 	}
@@ -183,4 +184,9 @@ func (c *Credentials) setMFAStatus(ctx context.Context, user *v1alpha1.User, ena
 		return fmt.Errorf("update mfaEnabled of %s: %w", user.Name, err)
 	}
 	return nil
+}
+
+func emailLocalPart(email string) string {
+	local, _, _ := strings.Cut(email, "@")
+	return local
 }

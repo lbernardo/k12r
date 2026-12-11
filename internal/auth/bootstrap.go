@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
@@ -41,11 +42,10 @@ func EnsureInitialAdmin(ctx context.Context, c client.Client, creds *Credentials
 		}
 	}
 
-	raw := make([]byte, 18)
-	if _, err := rand.Read(raw); err != nil {
+	password, err := generatePassword()
+	if err != nil {
 		return false, err
 	}
-	password := base64.RawURLEncoding.EncodeToString(raw) // 24 characters
 
 	admin := &v1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Name: InitialAdminName},
@@ -73,4 +73,19 @@ func EnsureInitialAdmin(ctx context.Context, c client.Client, creds *Credentials
 		return false, fmt.Errorf("create initial admin secret: %w", err)
 	}
 	return true, nil
+}
+
+// generatePassword returns 24 random characters that meet the password policy.
+func generatePassword() (string, error) {
+	for range 20 {
+		raw := make([]byte, 18)
+		if _, err := rand.Read(raw); err != nil {
+			return "", err
+		}
+		password := base64.RawURLEncoding.EncodeToString(raw)
+		if CheckPassword(password, InitialAdminName) == nil {
+			return password, nil
+		}
+	}
+	return "", errors.New("could not generate a password that meets the policy")
 }

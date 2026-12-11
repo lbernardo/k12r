@@ -77,3 +77,14 @@ test('explains effective permissions and disables a user', async () => {
   const put = calls.find((c) => c.method === 'PUT')!
   expect(put.body).toMatchObject({ metadata: { name: 'alice', resourceVersion: '3' }, spec: { disabled: true, email: 'alice@acme.com' } })
 })
+
+test('refuses a weak initial password before it creates the user', async () => {
+  const { calls } = mockApi({ 'GET /api/v1/me': admin, 'GET /api/v1/rolepermissions': { items: [] } })
+  const { user } = renderRoutes(routes, '/users/new')
+  await user.type(await screen.findByLabelText('Name'), 'bob')
+  await user.type(screen.getByLabelText('Email'), 'bob@acme.com')
+  await user.type(screen.getByLabelText('Initial password'), 'password')
+  expect(await screen.findByText(/Mix at least three of/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Add user' }))
+  expect(calls.some((c) => c.method === 'POST')).toBe(false)
+})

@@ -3,12 +3,14 @@ import { useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, ApiError, enc } from '@/lib/api'
 import { nameError } from '@/lib/names'
+import { passwordProblem } from '@/lib/password'
 import { useList, useObject, useSave } from '@/lib/resources'
 import type { Provider, Role, RolePermission, User } from '@/lib/types'
 import { Button, buttonClass } from '@/ui/Button'
 import { ErrorBanner, errorMessage } from '@/ui/ErrorBanner'
 import { Checkbox, Field, Input, Select } from '@/ui/Field'
 import { Loading } from '@/ui/Loading'
+import { PasswordInput } from '@/ui/PasswordInput'
 import { PageBody, PageHeader } from '@/ui/PageHeader'
 import { TagInput } from '@/ui/TagInput'
 import { useToast } from '@/ui/Toast'
@@ -49,6 +51,7 @@ function UserForm({ initial }: { initial?: User }) {
     const err = initial ? null : nameError(name)
     setNameErr(err)
     if (err) return
+    if (!initial && provider === 'local' && password && passwordProblem(password, [name, (email.split('@')[0] ?? '')])) return
     let saved: User
     try {
       saved = await save.mutateAsync({
@@ -126,9 +129,14 @@ function UserForm({ initial }: { initial?: User }) {
             />
           </Field>
           {!initial && provider === 'local' && (
-            <Field id={`${id}-password`} label="Initial password" hint="Optional. Without one, the user can't sign in until you set it.">
-              <Input id={`${id}-password`} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            </Field>
+            <PasswordInput
+              id={`${id}-password`}
+              label="Initial password"
+              optional
+              value={password}
+              onChange={setPassword}
+              avoid={[name, (email.split('@')[0] ?? '')]}
+            />
           )}
           {save.isError && !apiErr?.causes.length && <ErrorBanner error={save.error} />}
           <div className="flex gap-2">
