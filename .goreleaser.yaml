@@ -1,0 +1,75 @@
+# GoReleaser configuration for the end-user CLI (`k12r`).
+# The manager and agent are shipped as container images by the release workflow's
+# other jobs; this file only builds and publishes the CLI.
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+version: 2
+
+project_name: k12r
+
+before:
+  hooks:
+    - go mod download
+
+builds:
+  - id: k12r
+    main: ./cmd/k12r
+    binary: k12r
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X main.version={{ .Version }}
+
+archives:
+  - id: k12r
+    ids: [k12r]
+    formats: [tar.gz]
+    name_template: "k12r_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs?(\\(.+\\))?:"
+      - "^test(\\(.+\\))?:"
+      - "^ci(\\(.+\\))?:"
+      - "^chore(\\(.+\\))?:"
+
+release:
+  # Tags such as v0.3.0-rc.1 are published as pre-releases.
+  prerelease: auto
+
+# The formula is pushed to the tap repository only when HOMEBREW_TAP_GITHUB_TOKEN
+# is set; without it the release still succeeds and the formula is just not published.
+brews:
+  - name: k12r
+    ids: [k12r]
+    repository:
+      owner: lbernardo
+      name: homebrew-k12r
+      token: '{{ index .Env "HOMEBREW_TAP_GITHUB_TOKEN" }}'
+    skip_upload: '{{ if index .Env "HOMEBREW_TAP_GITHUB_TOKEN" }}false{{ else }}true{{ end }}'
+    homepage: https://github.com/lbernardo/k12r
+    description: Command-line client for k12r, a Kubernetes access management platform
+    commit_author:
+      name: k12r-releaser
+      email: noreply@users.noreply.github.com
+    commit_msg_template: "Brew formula update for {{ .ProjectName }} version {{ .Tag }}"
+    install: |
+      bin.install "k12r"
+      generate_completions_from_executable(bin/"k12r", "completion")
+    test: |
+      assert_match version.to_s, shell_output("#{bin}/k12r --version")
