@@ -16,6 +16,9 @@ or set service.type to NodePort or LoadBalancer (and tunnelExternalAddress) to r
 An Ingress publishes the console and API only. Agents still need the tunnel (7443): use service.type
 LoadBalancer or NodePort and set tunnelExternalAddress. Make sure the Ingress controller talks HTTPS
 to the backend (ingress-nginx: nginx.ingress.kubernetes.io/backend-protocol: HTTPS).
+The CLI and kubectl authenticate with a client certificate, which does not survive TLS termination:
+through the Ingress "k12r login" works but "k12r clusters" and kubectl answer 401. Point them at a
+direct address (the Service on 8443) with: k12r init --server https://HOST:8443 --ca-file k12r-ca.crt
 {{- end }}
 {{- if .Values.postgresql.enabled }}
 

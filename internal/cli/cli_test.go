@@ -268,3 +268,54 @@ func mustHost(t *testing.T, raw string) string {
 }
 
 func portOf(u *url.URL) int { p, _ := strconv.Atoi(u.Port()); return p }
+
+func TestLoginKeepsNoCAWhenTheSystemRootsVerifyTheServer(t *testing.T) {
+	m := newFakeManager(t)
+	defer cli.SetSystemRoots(m.ca.CertPool())()
+	paths := cli.Paths{Dir: t.TempDir()}
+	if _, err := cli.Login(context.Background(), cli.LoginOptions{
+		Server: m.srv.URL, Paths: paths, OpenBrowser: m.browser(t), Out: os.Stderr, Timeout: 10 * time.Second,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(paths.ServerCA()); !os.IsNotExist(err) {
+		t.Fatalf("the manager's CA must not be stored when the system roots verify the server: %v", err)
+	}
+}
+
+func TestLoginDropsAStaleStoredCA(t *testing.T) {
+	m := newFakeManager(t)
+	defer cli.SetSystemRoots(m.ca.CertPool())()
+	other, err := pki.NewCA(time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := cli.Paths{Dir: t.TempDir()}
+	if err := os.WriteFile(paths.ServerCA(), other.CertPEM, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli.Login(context.Background(), cli.LoginOptions{
+		Server: m.srv.URL, Paths: paths, OpenBrowser: m.browser(t), Out: os.Stderr, Timeout: 10 * time.Second,
+	}); err != nil {
+		t.Fatalf("a stored CA that no longer verifies must fall back to the system roots: %v", err)
+	}
+	if _, err := os.Stat(paths.ServerCA()); !os.IsNotExist(err) {
+		t.Fatalf("the stale CA must be removed: %v", err)
+	}
+}
+
+func TestLoginKeepsTheStoredCAWhenItVerifiesTheServer(t *testing.T) {
+	m := newFakeManager(t)
+	paths := cli.Paths{Dir: t.TempDir()}
+	if err := os.WriteFile(paths.ServerCA(), m.ca.CertPEM, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli.Login(context.Background(), cli.LoginOptions{
+		Server: m.srv.URL, Paths: paths, OpenBrowser: m.browser(t), Out: os.Stderr, Timeout: 10 * time.Second,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(paths.ServerCA()); err != nil {
+		t.Fatalf("the stored CA must be kept: %v", err)
+	}
+}

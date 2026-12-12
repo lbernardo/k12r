@@ -6,6 +6,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/subtle"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/hex"
@@ -52,7 +53,8 @@ func Login(ctx context.Context, opts LoginOptions) (Config, error) {
 	if err != nil || base.Scheme != "https" || base.Host == "" {
 		return Config{}, fmt.Errorf("--server must be an https URL, got %q", opts.Server)
 	}
-	if opts.CAFile == "" {
+	explicitCA := opts.CAFile != ""
+	if !explicitCA {
 		// The CA stored by `k12r init` (or a previous login) verifies the server.
 		if _, err := os.Stat(opts.Paths.ServerCA()); err == nil {
 			opts.CAFile = opts.Paths.ServerCA()
@@ -61,6 +63,13 @@ func Login(ctx context.Context, opts LoginOptions) (Config, error) {
 	tlsCfg, err := tlsConfig(opts.CAFile, opts.Paths, false)
 	if err != nil {
 		return Config{}, err
+	}
+	if !explicitCA && opts.CAFile != "" && !serverTrusted(ctx, base, tlsCfg) {
+		// The stored CA no longer verifies the server, e.g. it now sits behind a
+		// publicly trusted certificate: fall back to the system roots.
+		if sys, err := tlsConfig("", opts.Paths, false); err == nil && serverTrusted(ctx, base, sys) {
+			opts.CAFile, tlsCfg = "", sys
+		}
 	}
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -148,17 +157,17 @@ func Login(ctx context.Context, opts LoginOptions) (Config, error) {
 	if err := writeFile(p.Cert(), []byte(cert.Certificate)); err != nil {
 		return Config{}, err
 	}
-	serverCA := []byte(cert.ServerCA)
 	if opts.CAFile != "" {
-		if serverCA, err = os.ReadFile(opts.CAFile); err != nil {
+		serverCA, err := os.ReadFile(opts.CAFile)
+		if err != nil {
 			return Config{}, err
 		}
-	}
-	if len(serverCA) > 0 {
 		if err := writeFile(p.ServerCA(), serverCA); err != nil {
 			return Config{}, err
 		}
 	} else {
+		// The system roots verified the server (a publicly trusted certificate):
+		// keep no CA, so later commands and the kubeconfig use the system roots too.
 		_ = os.Remove(p.ServerCA())
 	}
 	cfg := Config{Server: opts.Server, Username: cert.Username, ExpiresAt: cert.ExpiresAt}
@@ -166,4 +175,28 @@ func Login(ctx context.Context, opts LoginOptions) (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// serverTrusted reports whether a TLS handshake with the server succeeds under
+// cfg. Only certificate verification failures count as "not trusted"; a
+// network error is left for the real request to report.
+func serverTrusted(ctx context.Context, base *url.URL, cfg *tls.Config) bool {
+	host := base.Host
+	if base.Port() == "" {
+		host = net.JoinHostPort(base.Hostname(), "443")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	c := cfg.Clone()
+	c.ServerName = base.Hostname()
+	conn, err := (&tls.Dialer{Config: c}).DialContext(ctx, "tcp", host)
+	if err != nil {
+		var unknown x509.UnknownAuthorityError
+		var invalid x509.CertificateInvalidError
+		var hostErr x509.HostnameError
+		var verr *tls.CertificateVerificationError
+		return !(errors.As(err, &unknown) || errors.As(err, &invalid) || errors.As(err, &hostErr) || errors.As(err, &verr))
+	}
+	_ = conn.Close()
+	return true
 }

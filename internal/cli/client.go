@@ -27,8 +27,16 @@ func (e *APIError) Error() string {
 	if e.Body.Message == "" {
 		return fmt.Sprintf("k12r server answered %d", e.Status)
 	}
-	return fmt.Sprintf("%s (%d)", e.Body.Message, e.Status)
+	msg := fmt.Sprintf("%s (%d)", e.Body.Message, e.Status)
+	if e.Status == http.StatusUnauthorized {
+		msg += "\nIf you already ran `k12r login`, the server may sit behind an Ingress or proxy that terminates TLS, " +
+			"so the client certificate never reaches k12r. Use an address that reaches k12r directly (see `k12r init`)."
+	}
+	return msg
 }
+
+// systemRoots overrides the system roots; nil uses them. Tests set it.
+var systemRoots *x509.CertPool
 
 // tlsConfig trusts caFile when set (else the system roots) and presents the
 // stored client certificate when withCert is true.
@@ -44,6 +52,8 @@ func tlsConfig(caFile string, p Paths, withCert bool) (*tls.Config, error) {
 			return nil, fmt.Errorf("%s contains no PEM certificate", caFile)
 		}
 		cfg.RootCAs = pool
+	} else {
+		cfg.RootCAs = systemRoots
 	}
 	if withCert {
 		cert, err := tls.LoadX509KeyPair(p.Cert(), p.Key())
