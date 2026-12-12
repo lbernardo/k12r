@@ -37,7 +37,7 @@ Para usar um build seu, troque o chart por `./deploy/helm/k12r-manager` (ou `k12
 Teste rápido, com o PostgreSQL embutido (instância única, sem replicação nem backup):
 
 ```bash
-helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
+helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.1 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set postgresql.enabled=true
@@ -48,7 +48,7 @@ Produção: use um banco gerenciado e um Secret existente com o DSN na chave `ur
 ```bash
 kubectl -n k12r-system create secret generic k12r-database \
   --from-literal=url='postgres://k12r:senha@db.example.com:5432/k12r?sslmode=require'
-helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.0 \
+helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.3.1 \
   --namespace k12r-system --create-namespace \
   --set externalUrl=https://k12r.example.com \
   --set database.existingSecret=k12r-database
@@ -63,7 +63,7 @@ kubectl -n k12r-system get secret k12r-initial-admin -o jsonpath='{.data.passwor
 O Service expõe o HTTPS (8443) e o túnel dos agentes (7443). Para alcançá-los de fora, use
 `--set service.type=LoadBalancer` (ou `NodePort`, com `service.httpsNodePort` e `service.tunnelNodePort`) e
 informe o endereço do túnel com `--set tunnelExternalAddress=k12r.example.com:7443`. Para um certificado
-próprio use `tls.existingSecret` (Secret `kubernetes.io/tls`). O chart não cria Ingress.
+próprio use `tls.existingSecret` (Secret `kubernetes.io/tls`). `ingress.enabled=true` cria um Ingress só para o console: a CLI, o `kubectl` e os agentes precisam de um endereço direto (o certificado de cliente não sobrevive à terminação de TLS).
 
 ### Agente
 
@@ -71,7 +71,7 @@ Em cada cluster de destino, com o kubectl apontando para ele, salve a CA do k12r
 (aba Agent do cluster no console) e rode:
 
 ```bash
-helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.3.0 \
+helm upgrade --install k12r-agent oci://registry-1.docker.io/lbernardo12/k12r-agent --version 0.3.1 \
   --namespace k12r-system --create-namespace \
   --set cluster=<cluster> \
   --set managerAddress=<tunnelAddress> \
