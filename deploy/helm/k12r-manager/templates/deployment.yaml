@@ -45,14 +45,27 @@ spec:
         args:
         - --external-url={{ .Values.externalUrl }}
         - --health-probe-bind-address=:8081
-        {{- if .Values.tunnelExternalAddress }}
-        - --tunnel-external-address={{ .Values.tunnelExternalAddress }}
+        {{- $pt := .Values.tcpPassthrough }}
+        {{- $tunnelAddr := .Values.tunnelExternalAddress }}
+        {{- if and $pt.enabled $pt.tunnelHost (not $tunnelAddr) }}
+        {{- $tunnelAddr = printf "%s:%v" $pt.tunnelHost $pt.port }}
         {{- end }}
-        {{- if .Values.tunnelHostnames }}
-        - --tunnel-hostnames={{ join "," .Values.tunnelHostnames }}
+        {{- if $tunnelAddr }}
+        - --tunnel-external-address={{ $tunnelAddr }}
         {{- end }}
-        {{- if .Values.serverHostnames }}
-        - --server-hostnames={{ join "," .Values.serverHostnames }}
+        {{- $tunnelNames := .Values.tunnelHostnames }}
+        {{- if and $pt.enabled $pt.tunnelHost }}
+        {{- $tunnelNames = uniq (append $tunnelNames $pt.tunnelHost) }}
+        {{- end }}
+        {{- if $tunnelNames }}
+        - --tunnel-hostnames={{ join "," $tunnelNames }}
+        {{- end }}
+        {{- $serverNames := .Values.serverHostnames }}
+        {{- if and $pt.enabled $pt.apiHost }}
+        {{- $serverNames = uniq (append $serverNames $pt.apiHost) }}
+        {{- end }}
+        {{- if $serverNames }}
+        - --server-hostnames={{ join "," $serverNames }}
         {{- end }}
         {{- if .Values.config.webauthnOrigins }}
         - --webauthn-origins={{ join "," .Values.config.webauthnOrigins }}

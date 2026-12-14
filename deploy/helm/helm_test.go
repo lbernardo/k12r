@@ -654,3 +654,46 @@ func TestManagerBackupRequiresItsSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestManagerNoTCPPassthroughByDefault(t *testing.T) {
+	if find(render(t, managerChart, dbURL), "IngressRouteTCP", "") != nil {
+		t.Error("an IngressRouteTCP is rendered by default")
+	}
+}
+
+func TestManagerTCPPassthrough(t *testing.T) {
+	docs := render(t, managerChart, dbURL, "tcpPassthrough.enabled=true",
+		"tcpPassthrough.apiHost=api.example.com", "tcpPassthrough.tunnelHost=tunnel.example.com",
+		"serverHostnames={localhost}", "tunnelHostnames={localhost}")
+	api := find(docs, "IngressRouteTCP", "rel-k12r-api")
+	tun := find(docs, "IngressRouteTCP", "rel-k12r-tunnel")
+	if api == nil || tun == nil {
+		t.Fatalf("expected an api and a tunnel IngressRouteTCP, got %v / %v", api, tun)
+	}
+	if get(t, api, "apiVersion") != "traefik.io/v1alpha1" ||
+		get(t, api, "spec.routes.0.match") != "HostSNI(`api.example.com`)" ||
+		get(t, api, "spec.routes.0.services.0.port") != "https" ||
+		get(t, api, "spec.tls.passthrough") != true || get(t, api, "spec.entryPoints.0") != "websecure" {
+		t.Errorf("api route = %v", api["spec"])
+	}
+	if get(t, tun, "spec.routes.0.match") != "HostSNI(`tunnel.example.com`)" || get(t, tun, "spec.routes.0.services.0.port") != "tunnel" {
+		t.Errorf("tunnel route = %v", tun["spec"])
+	}
+	args := strings.Join(args(t, find(docs, kindDeployment, "")), " ")
+	for _, want := range []string{"--server-hostnames=localhost,api.example.com", "--tunnel-hostnames=localhost,tunnel.example.com",
+		"--tunnel-external-address=tunnel.example.com:443"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("args %q lack %q", args, want)
+		}
+	}
+}
+
+func TestManagerTCPPassthroughNeedsAHost(t *testing.T) {
+	if _, err := exec.LookPath("helm"); err != nil {
+		t.Skip("helm is not installed")
+	}
+	out, err := exec.Command("helm", "template", "rel", "./"+managerChart, "--set", dbURL, "--set", "tcpPassthrough.enabled=true").CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "tcpPassthrough.apiHost") {
+		t.Errorf("enabling the passthrough without a host must fail: %v\n%s", err, out)
+	}
+}

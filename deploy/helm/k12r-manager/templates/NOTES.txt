@@ -18,7 +18,19 @@ LoadBalancer or NodePort and set tunnelExternalAddress. Make sure the Ingress co
 to the backend (ingress-nginx: nginx.ingress.kubernetes.io/backend-protocol: HTTPS).
 The CLI and kubectl authenticate with a client certificate, which does not survive TLS termination:
 through the Ingress "k12r login" works but "k12r clusters" and kubectl answer 401. Point them at a
-direct address (the Service on 8443) with: k12r init --server https://HOST:8443 --ca-file k12r-ca.crt
+direct address (the Service on 8443, or tcpPassthrough on Traefik) with:
+  k12r init --server https://HOST:8443 --ca-file k12r-ca.crt
+{{- end }}
+{{- if .Values.tcpPassthrough.enabled }}
+
+Traefik passes the TLS connection through to k12r on the entry point's port ({{ .Values.tcpPassthrough.port }}):
+{{- if .Values.tcpPassthrough.apiHost }}
+  CLI and kubectl: k12r init --server https://{{ .Values.tcpPassthrough.apiHost }}{{ if ne (int .Values.tcpPassthrough.port) 443 }}:{{ .Values.tcpPassthrough.port }}{{ end }} --ca-file k12r-ca.crt
+{{- end }}
+{{- if .Values.tcpPassthrough.tunnelHost }}
+  Agents: set the tunnel address to {{ .Values.tcpPassthrough.tunnelHost }}:{{ .Values.tcpPassthrough.port }} (the manager already hands it out).
+{{- end }}
+Create a DNS record for each host pointing at the Traefik address.
 {{- end }}
 {{- if .Values.postgresql.enabled }}
 

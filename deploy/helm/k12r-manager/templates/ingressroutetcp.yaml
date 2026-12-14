@@ -1,0 +1,28 @@
+{{- if .Values.tcpPassthrough.enabled }}
+{{- if not (or .Values.tcpPassthrough.apiHost .Values.tcpPassthrough.tunnelHost) }}
+{{- fail "tcpPassthrough.enabled needs tcpPassthrough.apiHost and/or tcpPassthrough.tunnelHost" }}
+{{- end }}
+{{- $ctx := . }}
+{{- range $r := list (dict "name" "api" "host" .Values.tcpPassthrough.apiHost "port" "https") (dict "name" "tunnel" "host" .Values.tcpPassthrough.tunnelHost "port" "tunnel") }}
+{{- if $r.host }}
+---
+apiVersion: {{ $ctx.Values.tcpPassthrough.apiVersion }}
+kind: IngressRouteTCP
+metadata:
+  name: {{ include "k12r-manager.fullname" $ctx }}-{{ $r.name }}
+  namespace: {{ $ctx.Release.Namespace }}
+  labels:
+    {{- include "k12r-manager.labels" $ctx | nindent 4 }}
+spec:
+  entryPoints:
+  {{- toYaml $ctx.Values.tcpPassthrough.entryPoints | nindent 4 }}
+  routes:
+  - match: HostSNI(`{{ $r.host }}`)
+    services:
+    - name: {{ include "k12r-manager.fullname" $ctx }}
+      port: {{ $r.port }}
+  tls:
+    passthrough: true
+{{- end }}
+{{- end }}
+{{- end }}

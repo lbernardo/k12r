@@ -102,6 +102,19 @@ ingress:
   tls:
     secretName: ""    # a kubernetes.io/tls Secret for the host; empty: no tls block
 
+# Traefik only: publish the CLI/kubectl API (8443) and the agent tunnel (7443) through the
+# Ingress controller's TLS port with SNI passthrough, so nothing but 443 has to be open. The
+# connection reaches k12r without being terminated, so client certificates keep working.
+# Each host needs its own DNS record pointing at the controller and is added to the k12r
+# certificates automatically. Needs the Traefik CRDs and an entry point that allows TCP TLS.
+tcpPassthrough:
+  enabled: false
+  apiVersion: traefik.io/v1alpha1   # traefik.containo.us/v1alpha1 on Traefik v2 before 2.10
+  entryPoints: [websecure]
+  port: 443                         # the entry point's public port, used to default tunnelExternalAddress
+  apiHost: ""                       # CLI and kubectl, for example k12r-api.example.com
+  tunnelHost: ""                    # agents, for example k12r-tunnel.example.com
+
 replicaCount: 1
 resources:
   requests: {cpu: 50m, memory: 96Mi}
