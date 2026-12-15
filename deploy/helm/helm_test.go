@@ -757,7 +757,7 @@ func TestManagerCertManagerCertificate(t *testing.T) {
 	if cert == nil {
 		t.Fatal("expected a Certificate")
 	}
-	if get(t, cert, "spec.secretName") != "rel-k12r-tls" || get(t, cert, "spec.dnsNames.0") != "api.example.com" ||
+	if get(t, cert, "spec.secretName") != "rel-k12r-api-tls" || get(t, cert, "spec.dnsNames.0") != "api.example.com" ||
 		get(t, cert, "spec.issuerRef.name") != "letsencrypt-prod" || get(t, cert, "spec.issuerRef.kind") != "ClusterIssuer" {
 		t.Errorf("unexpected Certificate: %v", cert["spec"])
 	}
@@ -765,7 +765,7 @@ func TestManagerCertManagerCertificate(t *testing.T) {
 	if !hasArg(args(t, dep), "--tls-cert-file=/etc/k12r/tls/tls.crt") {
 		t.Error("the manager must serve the cert-manager Secret")
 	}
-	if get(t, dep, "spec.template.spec.volumes.1.secret.secretName") != "rel-k12r-tls" {
+	if get(t, dep, "spec.template.spec.volumes.1.secret.secretName") != "rel-k12r-api-tls" {
 		t.Errorf("the TLS volume must mount the Certificate's Secret: %v", get(t, dep, "spec.template.spec.volumes"))
 	}
 }

@@ -27,7 +27,7 @@ tls:
       kind: ClusterIssuer           # or Issuer
       group: cert-manager.io
     dnsNames: []                    # default: [tcpPassthrough.apiHost]
-    secretName: ""                  # default: <release>-k12r-tls
+    secretName: ""                  # default: <release>-k12r-api-tls
 
 database:
   url: ""            # postgres://user:pass@host:5432/db?sslmode=require (stored in a Secret)

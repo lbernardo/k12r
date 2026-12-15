@@ -59,7 +59,7 @@ Secret (kept across upgrades), else a random one. The result is written back to
 {{- if .Values.tls.existingSecret -}}
 {{- .Values.tls.existingSecret -}}
 {{- else if .Values.tls.certManager.enabled -}}
-{{- default (printf "%s-tls" (include "k12r-manager.fullname" .)) .Values.tls.certManager.secretName -}}
+{{- default (printf "%s-api-tls" (include "k12r-manager.fullname" .)) .Values.tls.certManager.secretName -}}
 {{- end -}}
 {{- end -}}
 
