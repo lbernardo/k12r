@@ -2,6 +2,7 @@ package helm_test
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -695,5 +696,53 @@ func TestManagerTCPPassthroughNeedsAHost(t *testing.T) {
 	out, err := exec.Command("helm", "template", "rel", "./"+managerChart, "--set", dbURL, "--set", "tcpPassthrough.enabled=true").CombinedOutput()
 	if err == nil || !strings.Contains(string(out), "tcpPassthrough.apiHost") {
 		t.Errorf("enabling the passthrough without a host must fail: %v\n%s", err, out)
+	}
+}
+
+func TestManagerGatewayAPIPassthrough(t *testing.T) {
+	docs := render(t, managerChart, dbURL, "tcpPassthrough.enabled=true", "tcpPassthrough.provider=gatewayApi",
+		"tcpPassthrough.apiHost=api.example.com", "tcpPassthrough.tunnelHost=tunnel.example.com",
+		"tcpPassthrough.gatewayApi.parentRefs[0].name=public", "tcpPassthrough.gatewayApi.parentRefs[0].sectionName=tls")
+	if find(docs, "IngressRouteTCP", "") != nil {
+		t.Error("the Traefik routes must not render with provider gatewayApi")
+	}
+	api := find(docs, "TLSRoute", "rel-k12r-api")
+	tun := find(docs, "TLSRoute", "rel-k12r-tunnel")
+	if api == nil || tun == nil {
+		t.Fatalf("expected two TLSRoutes, got %v / %v", api, tun)
+	}
+	if get(t, api, "apiVersion") != "gateway.networking.k8s.io/v1alpha2" ||
+		get(t, api, "spec.parentRefs.0.name") != "public" || get(t, api, "spec.parentRefs.0.sectionName") != "tls" ||
+		get(t, api, "spec.hostnames.0") != "api.example.com" ||
+		get(t, api, "spec.rules.0.backendRefs.0.name") != "rel-k12r" ||
+		fmt.Sprint(get(t, api, "spec.rules.0.backendRefs.0.port")) != "8443" {
+		t.Errorf("api route = %v", api["spec"])
+	}
+	if fmt.Sprint(get(t, tun, "spec.rules.0.backendRefs.0.port")) != "7443" || get(t, tun, "spec.hostnames.0") != "tunnel.example.com" {
+		t.Errorf("tunnel route = %v", tun["spec"])
+	}
+	a := strings.Join(args(t, find(docs, kindDeployment, "")), " ")
+	if !strings.Contains(a, "--server-hostnames=localhost,127.0.0.1,api.example.com") {
+		t.Errorf("args %q lack the API host", a)
+	}
+}
+
+func TestManagerPassthroughValidation(t *testing.T) {
+	if _, err := exec.LookPath("helm"); err != nil {
+		t.Skip("helm is not installed")
+	}
+	cases := map[string][]string{
+		"parentRefs is required":  {"tcpPassthrough.provider=gatewayApi", "tcpPassthrough.apiHost=a.example.com"},
+		"must be traefik or gate": {"tcpPassthrough.provider=nginx", "tcpPassthrough.apiHost=a.example.com"},
+	}
+	for want, sets := range cases {
+		args := []string{"template", "rel", "./" + managerChart, "--set", dbURL, "--set", "tcpPassthrough.enabled=true"}
+		for _, s := range sets {
+			args = append(args, "--set", s)
+		}
+		out, err := exec.Command("helm", args...).CombinedOutput()
+		if err == nil || !strings.Contains(string(out), want) {
+			t.Errorf("%v: want an error containing %q, got %v\n%s", sets, want, err, out)
+		}
 	}
 }

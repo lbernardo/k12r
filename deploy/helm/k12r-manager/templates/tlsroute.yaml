@@ -1,0 +1,27 @@
+{{- if and .Values.tcpPassthrough.enabled (eq .Values.tcpPassthrough.provider "gatewayApi") }}
+{{- if not .Values.tcpPassthrough.gatewayApi.parentRefs }}
+{{- fail "tcpPassthrough.gatewayApi.parentRefs is required: name the Gateway (listener with protocol TLS and tls.mode Passthrough) that serves the hosts" }}
+{{- end }}
+{{- $ctx := . }}
+{{- range $r := list (dict "name" "api" "host" .Values.tcpPassthrough.apiHost "port" 8443) (dict "name" "tunnel" "host" .Values.tcpPassthrough.tunnelHost "port" 7443) }}
+{{- if $r.host }}
+---
+apiVersion: {{ $ctx.Values.tcpPassthrough.gatewayApi.apiVersion }}
+kind: TLSRoute
+metadata:
+  name: {{ include "k12r-manager.fullname" $ctx }}-{{ $r.name }}
+  namespace: {{ $ctx.Release.Namespace }}
+  labels:
+    {{- include "k12r-manager.labels" $ctx | nindent 4 }}
+spec:
+  parentRefs:
+  {{- toYaml $ctx.Values.tcpPassthrough.gatewayApi.parentRefs | nindent 2 }}
+  hostnames:
+  - {{ $r.host | quote }}
+  rules:
+  - backendRefs:
+    - name: {{ include "k12r-manager.fullname" $ctx }}
+      port: {{ $r.port }}
+{{- end }}
+{{- end }}
+{{- end }}

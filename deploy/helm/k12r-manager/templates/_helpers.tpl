@@ -43,3 +43,13 @@ Secret (kept across upgrades), else a random one. The result is written back to
 {{- end -}}
 {{- .Values.postgresql.auth.password -}}
 {{- end -}}
+
+{{/* Validates tcpPassthrough: a known provider and at least one host. */}}
+{{- define "k12r-manager.passthroughCheck" -}}
+{{- if not (has .Values.tcpPassthrough.provider (list "traefik" "gatewayApi")) }}
+{{- fail (printf "tcpPassthrough.provider must be traefik or gatewayApi, got %q" .Values.tcpPassthrough.provider) }}
+{{- end }}
+{{- if not (or .Values.tcpPassthrough.apiHost .Values.tcpPassthrough.tunnelHost) }}
+{{- fail "tcpPassthrough.enabled needs tcpPassthrough.apiHost and/or tcpPassthrough.tunnelHost" }}
+{{- end }}
+{{- end }}

@@ -102,16 +102,25 @@ ingress:
   tls:
     secretName: ""    # a kubernetes.io/tls Secret for the host; empty: no tls block
 
-# Traefik only: publish the CLI/kubectl API (8443) and the agent tunnel (7443) through the
-# Ingress controller's TLS port with SNI passthrough, so nothing but 443 has to be open. The
-# connection reaches k12r without being terminated, so client certificates keep working.
-# Each host needs its own DNS record pointing at the controller and is added to the k12r
-# certificates automatically. Needs the Traefik CRDs and an entry point that allows TCP TLS.
+# Publish the CLI/kubectl API (8443) and the agent tunnel (7443) through the cluster's TLS
+# port with SNI passthrough, so nothing but 443 has to be open. The connection reaches k12r
+# without being terminated, so client certificates keep working. Each host needs its own DNS
+# record pointing at the gateway and is added to the k12r certificates automatically.
+#   provider traefik:    IngressRouteTCP (needs the Traefik CRDs and a TLS entry point).
+#   provider gatewayApi: TLSRoute for any Gateway API controller (Istio, Envoy Gateway, Cilium,
+#                        Traefik, Contour, NGINX Gateway Fabric...). You provide the Gateway, with
+#                        a listener of protocol TLS and tls.mode Passthrough, and name it in parentRefs.
 tcpPassthrough:
   enabled: false
+  provider: traefik                 # traefik or gatewayApi
+  port: 443                         # the gateway's public TLS port, used to default tunnelExternalAddress
+  # provider traefik
   apiVersion: traefik.io/v1alpha1   # traefik.containo.us/v1alpha1 on Traefik v2 before 2.10
   entryPoints: [websecure]
-  port: 443                         # the entry point's public port, used to default tunnelExternalAddress
+  # provider gatewayApi
+  gatewayApi:
+    apiVersion: gateway.networking.k8s.io/v1alpha2   # TLSRoute lives in the experimental channel on many versions
+    parentRefs: []                  # for example [{name: public, namespace: gateway-system, sectionName: tls}]
   apiHost: ""                       # CLI and kubectl, for example k12r-api.example.com
   tunnelHost: ""                    # agents, for example k12r-tunnel.example.com
 

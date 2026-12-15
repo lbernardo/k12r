@@ -228,14 +228,19 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
   --set ingress.tls.secretName=k12r-tls \
   --set 'ingress.annotations.nginx\.ingress\.kubernetes\.io/backend-protocol=HTTPS'</code></pre>
 
-  <h3 data-id="install-passthrough">Everything on port 443 (Traefik)</h3>
-  <p>If you would rather not open 8443 and 7443, Traefik can pass the TLS connection through to k12r by host name (SNI) on its own TLS port. The connection is not terminated, so client certificates keep working. The console keeps its Ingress and its Let's Encrypt certificate; the CLI, <code>kubectl</code> and the agents use two extra host names.</p>
+  <h3 data-id="install-passthrough">Everything on port 443 (passthrough)</h3>
+  <p>If you would rather not open 8443 and 7443, your gateway can pass the TLS connection through to k12r by host name (SNI) on its TLS port. The connection is not terminated, so client certificates keep working. The console keeps its Ingress and its Let's Encrypt certificate; the CLI, <code>kubectl</code> and the agents use two extra host names. The default provider is Traefik (<code>IngressRouteTCP</code>).</p>
 <pre data-lang="bash"><code>--set tcpPassthrough.enabled=true \
 --set tcpPassthrough.apiHost=k12r-api.example.com \
 --set tcpPassthrough.tunnelHost=k12r-tunnel.example.com</code></pre>
+  <p>For any controller that implements the Gateway API (Istio, Envoy Gateway, Cilium, Contour, NGINX Gateway Fabric, Traefik) use <code>TLSRoute</code> instead. You provide a Gateway with a listener of protocol <code>TLS</code> and <code>tls.mode: Passthrough</code>, and name it:</p>
+<pre data-lang="bash"><code>--set tcpPassthrough.provider=gatewayApi \
+--set 'tcpPassthrough.gatewayApi.parentRefs[0].name=public' \
+--set 'tcpPassthrough.gatewayApi.parentRefs[0].namespace=gateway-system'</code></pre>
   <ul>
-    <li>Create a DNS record for each host pointing at Traefik. Both are added to the k12r certificates, and the tunnel address defaults to <code>k12r-tunnel.example.com:443</code>.</li>
-    <li>It needs the Traefik CRDs. On Traefik v2 before 2.10 set <code>tcpPassthrough.apiVersion=traefik.containo.us/v1alpha1</code>. Use <code>tcpPassthrough.entryPoints</code> and <code>tcpPassthrough.port</code> if your TLS entry point is not <code>websecure</code> on 443.</li>
+    <li>Create a DNS record for each host pointing at the gateway. Both are added to the k12r certificates, and the tunnel address defaults to <code>k12r-tunnel.example.com:443</code> (<code>tcpPassthrough.port</code>).</li>
+    <li>Traefik needs its CRDs; on v2 before 2.10 set <code>tcpPassthrough.apiVersion=traefik.containo.us/v1alpha1</code>, and use <code>tcpPassthrough.entryPoints</code> if the TLS entry point is not <code>websecure</code>.</li>
+    <li><code>TLSRoute</code> is in the experimental channel on many Gateway API versions: install those CRDs and check that your controller supports it. <code>tcpPassthrough.gatewayApi.apiVersion</code> sets the version.</li>
     <li>Point the CLI at the API host with the k12r CA: <code>k12r init --server https://k12r-api.example.com --ca-file k12r-ca.crt</code>.</li>
   </ul>
 
@@ -991,14 +996,19 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
   --set ingress.tls.secretName=k12r-tls \
   --set 'ingress.annotations.nginx\.ingress\.kubernetes\.io/backend-protocol=HTTPS'</code></pre>
 
-  <h3 data-id="install-passthrough">Tudo na porta 443 (Traefik)</h3>
-  <p>Se você prefere não abrir a 8443 e a 7443, o Traefik pode repassar a conexão TLS ao k12r pelo nome do host (SNI), na própria porta TLS dele. A conexão não é terminada, então os certificados de cliente continuam funcionando. O console mantém o Ingress e o certificado do Let's Encrypt; a CLI, o <code>kubectl</code> e os agentes usam dois nomes de host a mais.</p>
+  <h3 data-id="install-passthrough">Tudo na porta 443 (passthrough)</h3>
+  <p>Se você prefere não abrir a 8443 e a 7443, o seu gateway pode repassar a conexão TLS ao k12r pelo nome do host (SNI), na porta TLS dele. A conexão não é terminada, então os certificados de cliente continuam funcionando. O console mantém o Ingress e o certificado do Let's Encrypt; a CLI, o <code>kubectl</code> e os agentes usam dois nomes de host a mais. O provider padrão é o Traefik (<code>IngressRouteTCP</code>).</p>
 <pre data-lang="bash"><code>--set tcpPassthrough.enabled=true \
 --set tcpPassthrough.apiHost=k12r-api.example.com \
 --set tcpPassthrough.tunnelHost=k12r-tunnel.example.com</code></pre>
+  <p>Para qualquer controller que implemente a Gateway API (Istio, Envoy Gateway, Cilium, Contour, NGINX Gateway Fabric, Traefik) use o <code>TLSRoute</code>. Você fornece um Gateway com um listener de protocolo <code>TLS</code> e <code>tls.mode: Passthrough</code>, e o nomeia:</p>
+<pre data-lang="bash"><code>--set tcpPassthrough.provider=gatewayApi \
+--set 'tcpPassthrough.gatewayApi.parentRefs[0].name=public' \
+--set 'tcpPassthrough.gatewayApi.parentRefs[0].namespace=gateway-system'</code></pre>
   <ul>
-    <li>Crie um registro DNS para cada host apontando para o Traefik. Os dois entram nos certificados do k12r, e o endereço do túnel assume <code>k12r-tunnel.example.com:443</code> por padrão.</li>
-    <li>Precisa dos CRDs do Traefik. No Traefik v2 anterior à 2.10, use <code>tcpPassthrough.apiVersion=traefik.containo.us/v1alpha1</code>. Use <code>tcpPassthrough.entryPoints</code> e <code>tcpPassthrough.port</code> se a sua entrada TLS não for a <code>websecure</code> na 443.</li>
+    <li>Crie um registro DNS para cada host apontando para o gateway. Os dois entram nos certificados do k12r, e o endereço do túnel assume <code>k12r-tunnel.example.com:443</code> (<code>tcpPassthrough.port</code>).</li>
+    <li>O Traefik precisa dos CRDs dele; no v2 anterior à 2.10, use <code>tcpPassthrough.apiVersion=traefik.containo.us/v1alpha1</code>, e <code>tcpPassthrough.entryPoints</code> se a entrada TLS não for a <code>websecure</code>.</li>
+    <li>O <code>TLSRoute</code> está no canal experimental em muitas versões da Gateway API: instale esses CRDs e confira se o seu controller o suporta. <code>tcpPassthrough.gatewayApi.apiVersion</code> define a versão.</li>
     <li>Aponte a CLI para o host da API com a CA do k12r: <code>k12r init --server https://k12r-api.example.com --ca-file k12r-ca.crt</code>.</li>
   </ul>
 

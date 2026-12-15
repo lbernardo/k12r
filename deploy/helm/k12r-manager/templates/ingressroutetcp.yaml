@@ -1,7 +1,7 @@
 {{- if .Values.tcpPassthrough.enabled }}
-{{- if not (or .Values.tcpPassthrough.apiHost .Values.tcpPassthrough.tunnelHost) }}
-{{- fail "tcpPassthrough.enabled needs tcpPassthrough.apiHost and/or tcpPassthrough.tunnelHost" }}
+{{- include "k12r-manager.passthroughCheck" . }}
 {{- end }}
+{{- if and .Values.tcpPassthrough.enabled (eq .Values.tcpPassthrough.provider "traefik") }}
 {{- $ctx := . }}
 {{- range $r := list (dict "name" "api" "host" .Values.tcpPassthrough.apiHost "port" "https") (dict "name" "tunnel" "host" .Values.tcpPassthrough.tunnelHost "port" "tunnel") }}
 {{- if $r.host }}
