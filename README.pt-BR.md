@@ -63,7 +63,7 @@ kubectl -n k12r-system get secret k12r-initial-admin -o jsonpath='{.data.passwor
 O Service expõe o HTTPS (8443) e o túnel dos agentes (7443). Para alcançá-los de fora, use
 `--set service.type=LoadBalancer` (ou `NodePort`, com `service.httpsNodePort` e `service.tunnelNodePort`) e
 informe o endereço do túnel com `--set tunnelExternalAddress=k12r.example.com:7443`. Para um certificado
-próprio use `tls.existingSecret` (Secret `kubernetes.io/tls`). `ingress.enabled=true` cria um Ingress só para o console: a CLI, o `kubectl` e os agentes precisam de um endereço direto (o certificado de cliente não sobrevive à terminação de TLS).
+próprio use `tls.existingSecret` (Secret `kubernetes.io/tls`). `ingress.enabled=true` cria um Ingress só para o console: a CLI, o `kubectl` e os agentes precisam de um endereço direto (o certificado de cliente não sobrevive à terminação de TLS): o Service nas portas 8443/7443, ou `tcpPassthrough` para servi-los na porta 443 pelo Traefik ou por qualquer controller da Gateway API (veja os docs).
 
 ### Agente
 

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,6 +42,9 @@ func certCN(t *testing.T, certPEM string) string {
 	return cert.Subject.CommonName
 }
 
+// consoleURL is the test server's external URL: /cli/login only serves from there.
+const consoleURL = "https://k12r.example.com"
+
 func cliLoginURL(port, challenge, state string) string {
 	return "/cli/login?" + url.Values{"port": {port}, "challenge": {challenge}, "state": {state}}.Encode()
 }
@@ -51,13 +55,13 @@ func TestCLILoginFlow(t *testing.T) {
 	challenge := oauth2.S256ChallengeFromVerifier(verifier)
 	target := cliLoginURL("49152", challenge, "st-1")
 
-	rec := e.do(httptest.NewRequest("GET", target, nil))
+	rec := e.do(httptest.NewRequest("GET", consoleURL+target, nil))
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login?next="+url.QueryEscape(target) {
 		t.Fatalf("anonymous: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 
 	token, _, _ := e.sessions.Create(context.Background(), "alice", "", "")
-	r := httptest.NewRequest("GET", target, nil)
+	r := httptest.NewRequest("GET", consoleURL+target, nil)
 	r.AddCookie(&http.Cookie{Name: auth.SessionCookie, Value: token})
 	rec = e.do(r)
 	loc, err := url.Parse(rec.Header().Get("Location"))
@@ -103,7 +107,7 @@ func TestCLILoginRejectsBadParameters(t *testing.T) {
 		cliLoginURL("49152", "short", "s"),
 		cliLoginURL("49152", challenge, ""),
 	} {
-		if rec := e.do(e.asSession(httptest.NewRequest("GET", target, nil), "alice")); rec.Code != http.StatusBadRequest {
+		if rec := e.do(e.asSession(httptest.NewRequest("GET", consoleURL+target, nil), "alice")); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: status %d, want 400", target, rec.Code)
 		}
 	}
@@ -122,5 +126,22 @@ func TestCertificateEndpointRequiresSession(t *testing.T) {
 	rec = e.do(e.asSession(httptest.NewRequest("POST", "/api/v1/certificates", jsonBody(t, apitypes.CertificateRequest{CSR: "junk"})), "alice"))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid CSR: %d", rec.Code)
+	}
+}
+
+func TestCLILoginRedirectsToTheExternalURL(t *testing.T) {
+	e := newEnv(t)
+	challenge := oauth2.S256ChallengeFromVerifier(oauth2.GenerateVerifier())
+	target := cliLoginURL("49152", challenge, "st-1")
+	for _, host := range []string{"https://api.k12r.example.com", "https://10.0.0.1:8443", "http://evil.example.org"} {
+		rec := e.do(httptest.NewRequest("GET", host+target, nil))
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != consoleURL+target {
+			t.Errorf("%s: %d %q, want a redirect to %s%s", host, rec.Code, rec.Header().Get("Location"), consoleURL, target)
+		}
+	}
+	// The sign-in page itself is not redirected again.
+	rec := e.do(httptest.NewRequest("GET", consoleURL+target, nil))
+	if loc := rec.Header().Get("Location"); strings.HasPrefix(loc, "http") {
+		t.Errorf("the external URL must not redirect: %q", loc)
 	}
 }

@@ -58,6 +58,14 @@ func (c *codeStore) take(code string, now time.Time) (cliCode, bool) {
 }
 
 func (s *Server) handleCLILogin(w http.ResponseWriter, r *http.Request) {
+	// The sign-in page only works from the external URL (same-origin checks, cookies, OIDC):
+	// the CLI may have been pointed at another address that reaches the manager directly.
+	if r.Host != s.cfg.ExternalURL.Host {
+		target := s.cfg.ExternalURL.JoinPath("cli/login")
+		target.RawQuery = r.URL.RawQuery
+		http.Redirect(w, r, target.String(), http.StatusSeeOther)
+		return
+	}
 	q := r.URL.Query()
 	port, err := strconv.Atoi(q.Get("port"))
 	challenge, state := q.Get("challenge"), q.Get("state")

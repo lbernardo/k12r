@@ -242,6 +242,7 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
     <li>Traefik needs its CRDs; on v2 before 2.10 set <code>tcpPassthrough.apiVersion=traefik.containo.us/v1alpha1</code>, and use <code>tcpPassthrough.entryPoints</code> if the TLS entry point is not <code>websecure</code>.</li>
     <li><code>TLSRoute</code> is in the experimental channel on many Gateway API versions: install those CRDs and check that your controller supports it. <code>tcpPassthrough.gatewayApi.apiVersion</code> sets the version.</li>
     <li>Point the CLI at the API host with the k12r CA: <code>k12r init --server https://k12r-api.example.com --ca-file k12r-ca.crt</code>.</li>
+    <li><code>k12r login</code> opens the sign-in page on the API host, and the manager redirects it to the console address (<code>externalUrl</code>), where you sign in. The certificate exchange then goes to the API host, which is why that host must reach k12r without TLS termination. The redirect needs a manager from 0.3.2; with an older one, open the printed URL with the console host instead.</li>
   </ul>
 
   <h3 data-id="install-tls">Your own certificate</h3>
@@ -1010,6 +1011,7 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
     <li>O Traefik precisa dos CRDs dele; no v2 anterior à 2.10, use <code>tcpPassthrough.apiVersion=traefik.containo.us/v1alpha1</code>, e <code>tcpPassthrough.entryPoints</code> se a entrada TLS não for a <code>websecure</code>.</li>
     <li>O <code>TLSRoute</code> está no canal experimental em muitas versões da Gateway API: instale esses CRDs e confira se o seu controller o suporta. <code>tcpPassthrough.gatewayApi.apiVersion</code> define a versão.</li>
     <li>Aponte a CLI para o host da API com a CA do k12r: <code>k12r init --server https://k12r-api.example.com --ca-file k12r-ca.crt</code>.</li>
+    <li>O <code>k12r login</code> abre a tela de login no host da API, e o manager a redireciona para o endereço do console (<code>externalUrl</code>), onde você entra. A troca do certificado vai então para o host da API, e por isso esse host precisa chegar ao k12r sem terminação de TLS. O redirecionamento exige um manager a partir da 0.3.2; com um anterior, abra a URL impressa trocando o host pelo do console.</li>
   </ul>
 
   <h3 data-id="install-tls">Seu próprio certificado</h3>

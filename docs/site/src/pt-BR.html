@@ -148,6 +148,7 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
     <li>O Traefik precisa dos CRDs dele; no v2 anterior à 2.10, use <code>tcpPassthrough.apiVersion=traefik.containo.us/v1alpha1</code>, e <code>tcpPassthrough.entryPoints</code> se a entrada TLS não for a <code>websecure</code>.</li>
     <li>O <code>TLSRoute</code> está no canal experimental em muitas versões da Gateway API: instale esses CRDs e confira se o seu controller o suporta. <code>tcpPassthrough.gatewayApi.apiVersion</code> define a versão.</li>
     <li>Aponte a CLI para o host da API com a CA do k12r: <code>k12r init --server https://k12r-api.example.com --ca-file k12r-ca.crt</code>.</li>
+    <li>O <code>k12r login</code> abre a tela de login no host da API, e o manager a redireciona para o endereço do console (<code>externalUrl</code>), onde você entra. A troca do certificado vai então para o host da API, e por isso esse host precisa chegar ao k12r sem terminação de TLS. O redirecionamento exige um manager a partir da 0.3.2; com um anterior, abra a URL impressa trocando o host pelo do console.</li>
   </ul>
 
   <h3 data-id="install-tls">Seu próprio certificado</h3>
