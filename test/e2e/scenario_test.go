@@ -22,8 +22,8 @@ import (
 )
 
 const (
-	alicePassword = "alice-e2e-password-1234"
-	bobPassword   = "bob-e2e-password-1234"
+	alicePassword = "Zebra-Quartz-Lantern-4821"
+	bobPassword   = "Maple-Orbit-Harbor-7305"
 )
 
 func TestEndToEnd(t *testing.T) {
