@@ -42,7 +42,7 @@ func TestAccessRequestLifecycle(t *testing.T) {
 	for _, name := range []string{requester, approver} {
 		u := &v1alpha1.User{ObjectMeta: metav1.ObjectMeta{Name: name}, Spec: v1alpha1.UserSpec{Email: name + "@acme.com"}}
 		upsert(ctx, t, s.k8s, u)
-		if err := creds.SetPassword(ctx, u, name+" password 123"); err != nil {
+		if err := creds.SetPassword(ctx, u, testPassword); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -61,8 +61,8 @@ func TestAccessRequestLifecycle(t *testing.T) {
 	}
 
 	rw, aw := s.web(t), s.web(t)
-	rw.signIn(requester, requester+" password 123")
-	aw.signIn(approver, approver+" password 123")
+	rw.signIn(requester, testPassword)
+	aw.signIn(approver, testPassword)
 
 	// The requester sees the permission and asks for it; the controller validates it.
 	var offers apitypes.RequestablePermissionList

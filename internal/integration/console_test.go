@@ -44,12 +44,12 @@ func TestConsoleKubeAccess(t *testing.T) {
 	}
 	upsert(ctx, t, s.k8s, user)
 	creds := &auth.Credentials{Client: s.k8s, Namespace: ns}
-	if err := creds.SetPassword(ctx, user, "alice password 123"); err != nil {
+	if err := creds.SetPassword(ctx, user, testPassword); err != nil {
 		t.Fatal(err)
 	}
 
 	w := s.web(t)
-	w.signIn(alice, "alice password 123")
+	w.signIn(alice, testPassword)
 	base := "/api/v1/clusters/" + cluster + "/kube"
 
 	var pods struct {

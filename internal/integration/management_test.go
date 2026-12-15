@@ -118,14 +118,14 @@ func TestManagementAPI(t *testing.T) {
 	}
 	upsert(ctx, t, s.k8s, admin)
 	creds := &auth.Credentials{Client: s.k8s, Namespace: ns}
-	if err := creds.SetPassword(ctx, admin, "admin password 123"); err != nil {
+	if err := creds.SetPassword(ctx, admin, testPassword); err != nil {
 		t.Fatal(err)
 	}
 	if err := creds.DisableTOTP(ctx, admin); err != nil {
 		t.Fatal(err)
 	}
 	aw := s.web(t)
-	aw.signIn("mgmt-admin", "admin password 123")
+	aw.signIn("mgmt-admin", testPassword)
 
 	// Create everything the way the web UI will.
 	for _, c := range []struct {
@@ -151,7 +151,7 @@ func TestManagementAPI(t *testing.T) {
 			t.Fatalf("POST %s: %d", c.path, st)
 		}
 	}
-	if st := aw.call("PUT", "/api/v1/users/"+alice+"/password", apitypes.PasswordChange{Password: "alice password 123"}, nil); st != http.StatusNoContent {
+	if st := aw.call("PUT", "/api/v1/users/"+alice+"/password", apitypes.PasswordChange{Password: testPassword}, nil); st != http.StatusNoContent {
 		t.Fatalf("set password: %d", st)
 	}
 
@@ -195,7 +195,7 @@ func TestManagementAPI(t *testing.T) {
 
 	// alice (no role, no MFA) signs in and sees only what she can reach.
 	uw := s.web(t)
-	uw.signIn(alice, "alice password 123")
+	uw.signIn(alice, testPassword)
 	var clusters apitypes.ClusterList
 	if st := uw.call("GET", "/api/v1/clusters", nil, &clusters); st != http.StatusOK {
 		t.Fatalf("alice clusters: %d", st)
@@ -247,3 +247,6 @@ func TestManagementAPI(t *testing.T) {
 		t.Fatalf("alice's session after disable: %d, want 401", st)
 	}
 }
+
+// testPassword satisfies the password policy, which rejects passwords containing the user name.
+const testPassword = "Tulip-Granite-Pocket-5512"

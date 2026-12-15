@@ -327,11 +327,11 @@ func TestUserAccessThroughProxy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := adminAPI.SetPassword(ctx, "alice", apitypes.PasswordChange{Password: "alice-passw0rd!"}); err != nil {
+	if err := adminAPI.SetPassword(ctx, "alice", apitypes.PasswordChange{Password: testPassword}); err != nil {
 		t.Fatal(err)
 	}
 
-	alicePaths := s.login(ctx, t, "alice", "alice-passw0rd!")
+	alicePaths := s.login(ctx, t, "alice", testPassword)
 	aliceAPI, aliceCfg, err := cli.NewAPI(alicePaths)
 	if err != nil {
 		t.Fatal(err)
