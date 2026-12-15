@@ -1,7 +1,6 @@
 package main
 
 import (
-	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -218,13 +217,7 @@ func runManager(o managerOptions) error {
 		WebAuthnOrigins:       o.webauthnOrigins,
 		Log:                   ctrl.Log,
 	}
-	if o.tlsCertFile != "" || o.tlsKeyFile != "" {
-		cert, err := tls.LoadX509KeyPair(o.tlsCertFile, o.tlsKeyFile)
-		if err != nil {
-			return fmt.Errorf("load --tls-cert-file/--tls-key-file: %w", err)
-		}
-		appOpts.TLSCert = &cert
-	}
+	appOpts.TLSCertFile, appOpts.TLSKeyFile = o.tlsCertFile, o.tlsKeyFile
 	if o.oidcIssuerURL != "" {
 		if o.oidcClientID == "" {
 			return errors.New("--oidc-client-id is required with --oidc-issuer-url")

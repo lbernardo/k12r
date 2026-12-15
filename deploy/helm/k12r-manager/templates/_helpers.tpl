@@ -53,3 +53,22 @@ Secret (kept across upgrades), else a random one. The result is written back to
 {{- fail "tcpPassthrough.enabled needs tcpPassthrough.apiHost and/or tcpPassthrough.tunnelHost" }}
 {{- end }}
 {{- end }}
+
+{{/* The Secret with the HTTPS certificate: tls.existingSecret, else the one cert-manager fills, else empty. */}}
+{{- define "k12r-manager.tlsSecretName" -}}
+{{- if .Values.tls.existingSecret -}}
+{{- .Values.tls.existingSecret -}}
+{{- else if .Values.tls.certManager.enabled -}}
+{{- default (printf "%s-tls" (include "k12r-manager.fullname" .)) .Values.tls.certManager.secretName -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "k12r-manager.certManagerDNSNames" -}}
+{{- $names := .Values.tls.certManager.dnsNames -}}
+{{- if not $names -}}
+{{- if .Values.tcpPassthrough.apiHost -}}
+{{- $names = list .Values.tcpPassthrough.apiHost -}}
+{{- end -}}
+{{- end -}}
+{{- toJson $names -}}
+{{- end -}}

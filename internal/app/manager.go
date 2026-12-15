@@ -44,9 +44,10 @@ type Options struct {
 	// TunnelExternalAddress is where agents reach the tunnel (host:port);
 	// default: the host of ExternalURL with the tunnel listener's port.
 	TunnelExternalAddress string
-	// TLSCert, when set, replaces the CA-issued server certificate; it is
-	// assumed to be publicly trusted, so no server CA goes into kubeconfigs.
-	TLSCert *tls.Certificate
+	// TLSCertFile and TLSKeyFile, when set, replace the CA-issued server
+	// certificate; it is assumed to be publicly trusted, so no server CA goes
+	// into kubeconfigs. The files are re-read when they change (renewals).
+	TLSCertFile, TLSKeyFile string
 
 	CertTTL         time.Duration
 	SessionTTL      time.Duration
@@ -194,15 +195,20 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 
 	// HTTPS: login pages, API and kube proxy.
 	serverCA := ca.CertPEM
-	serverCert := o.TLSCert
-	if serverCert == nil {
+	var serverTLS tls.Config
+	if o.TLSCertFile != "" || o.TLSKeyFile != "" {
+		reloader, err := newCertReloader(o.TLSCertFile, o.TLSKeyFile, 10*time.Second, log.WithName("tls"))
+		if err != nil {
+			return nil, err
+		}
+		serverTLS.GetCertificate = reloader.GetCertificate
+		serverCA = nil
+	} else {
 		issued, err := ca.IssueServerCert(o.ServerHostnames, 365*24*time.Hour, now)
 		if err != nil {
 			return nil, fmt.Errorf("issue server certificate: %w", err)
 		}
-		serverCert = &issued
-	} else {
-		serverCA = nil
+		serverTLS.Certificates = []tls.Certificate{issued}
 	}
 	var auditHealthy func() bool
 	if o.AuditFailClosed {
@@ -245,13 +251,13 @@ func Setup(ctx context.Context, mgr manager.Manager, setupClient client.Client, 
 		Addr:     o.ListenAddr,
 		Listener: o.Listener,
 		Handler:  handler,
-		TLS: &tls.Config{
-			Certificates: []tls.Certificate{*serverCert},
-			ClientCAs:    ca.CertPool(),
-			ClientAuth:   tls.VerifyClientCertIfGiven,
-			MinVersion:   tls.VersionTLS12,
-			NextProtos:   []string{"h2", "http/1.1"},
-		},
+		TLS: func() *tls.Config {
+			serverTLS.ClientCAs = ca.CertPool()
+			serverTLS.ClientAuth = tls.VerifyClientCertIfGiven
+			serverTLS.MinVersion = tls.VersionTLS12
+			serverTLS.NextProtos = []string{"h2", "http/1.1"}
+			return &serverTLS
+		}(),
 		Log: log.WithName("https"),
 	}); err != nil {
 		return nil, fmt.Errorf("add HTTPS server: %w", err)

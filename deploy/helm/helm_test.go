@@ -742,3 +742,65 @@ func TestManagerPassthroughValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestManagerNoCertificateByDefault(t *testing.T) {
+	docs := render(t, managerChart, dbURL)
+	if find(docs, "Certificate", "") != nil {
+		t.Error("no cert-manager Certificate by default")
+	}
+}
+
+func TestManagerCertManagerCertificate(t *testing.T) {
+	docs := render(t, managerChart, dbURL, "tls.certManager.enabled=true", "tls.certManager.issuerRef.name=letsencrypt-prod",
+		"tcpPassthrough.enabled=true", "tcpPassthrough.apiHost=api.example.com", "tcpPassthrough.tunnelHost=tunnel.example.com")
+	cert := find(docs, "Certificate", "rel-k12r")
+	if cert == nil {
+		t.Fatal("expected a Certificate")
+	}
+	if get(t, cert, "spec.secretName") != "rel-k12r-tls" || get(t, cert, "spec.dnsNames.0") != "api.example.com" ||
+		get(t, cert, "spec.issuerRef.name") != "letsencrypt-prod" || get(t, cert, "spec.issuerRef.kind") != "ClusterIssuer" {
+		t.Errorf("unexpected Certificate: %v", cert["spec"])
+	}
+	dep := find(docs, "Deployment", "rel-k12r")
+	if !hasArg(args(t, dep), "--tls-cert-file=/etc/k12r/tls/tls.crt") {
+		t.Error("the manager must serve the cert-manager Secret")
+	}
+	if get(t, dep, "spec.template.spec.volumes.1.secret.secretName") != "rel-k12r-tls" {
+		t.Errorf("the TLS volume must mount the Certificate's Secret: %v", get(t, dep, "spec.template.spec.volumes"))
+	}
+}
+
+func TestManagerCertManagerExplicitNames(t *testing.T) {
+	docs := render(t, managerChart, dbURL, "tls.certManager.enabled=true", "tls.certManager.issuerRef.name=ca",
+		"tls.certManager.issuerRef.kind=Issuer", "tls.certManager.secretName=my-tls",
+		"tls.certManager.dnsNames[0]=k12r.example.com", "tls.certManager.dnsNames[1]=k12r-api.example.com")
+	cert := find(docs, "Certificate", "rel-k12r")
+	if cert == nil || get(t, cert, "spec.secretName") != "my-tls" || get(t, cert, "spec.dnsNames.1") != "k12r-api.example.com" ||
+		get(t, cert, "spec.issuerRef.kind") != "Issuer" {
+		t.Fatalf("unexpected Certificate: %v", cert)
+	}
+}
+
+func TestManagerCertManagerValidation(t *testing.T) {
+	if _, err := exec.LookPath("helm"); err != nil {
+		t.Skip("helm is not installed")
+	}
+	cases := map[string]struct {
+		sets []string
+		want string
+	}{
+		"no issuer":   {[]string{"tls.certManager.enabled=true", "tls.certManager.dnsNames[0]=a.example.com"}, "issuerRef.name"},
+		"no host":     {[]string{"tls.certManager.enabled=true", "tls.certManager.issuerRef.name=x"}, "dnsNames"},
+		"two secrets": {[]string{"tls.certManager.enabled=true", "tls.certManager.issuerRef.name=x", "tls.certManager.dnsNames[0]=a.example.com", "tls.existingSecret=mine"}, "choose one"},
+	}
+	for name, c := range cases {
+		cmd := []string{"template", "rel", "./" + managerChart, "--set", dbURL}
+		for _, s := range c.sets {
+			cmd = append(cmd, "--set", s)
+		}
+		out, err := exec.Command("helm", cmd...).CombinedOutput()
+		if err == nil || !strings.Contains(string(out), c.want) {
+			t.Errorf("%s: want a failure mentioning %q, got %v\n%s", name, c.want, err, out)
+		}
+	}
+}

@@ -148,11 +148,20 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
     <li>Traefik needs its CRDs; on v2 before 2.10 set <code>tcpPassthrough.apiVersion=traefik.containo.us/v1alpha1</code>, and use <code>tcpPassthrough.entryPoints</code> if the TLS entry point is not <code>websecure</code>.</li>
     <li><code>TLSRoute</code> is in the experimental channel on many Gateway API versions: install those CRDs and check that your controller supports it. <code>tcpPassthrough.gatewayApi.apiVersion</code> sets the version.</li>
     <li>Point the CLI at the API host with the k12r CA: <code>k12r init --server https://k12r-api.example.com --ca-file k12r-ca.crt</code>.</li>
-    <li><code>k12r login</code> opens the sign-in page on the API host, and the manager redirects it to the console address (<code>externalUrl</code>), where you sign in. The certificate exchange then goes to the API host, which is why that host must reach k12r without TLS termination. The redirect needs a manager from 0.3.3; with an older one, open the printed URL with the console host instead.</li>
+    <li><code>k12r login</code> opens the sign-in page on the API host, and the manager redirects it to the console address (<code>externalUrl</code>), where you sign in. The certificate exchange then goes to the API host, which is why that host must reach k12r without TLS termination. The redirect needs a manager from 0.3.2; with an older one, open the printed URL with the console host instead.</li>
   </ul>
 
   <h3 data-id="install-tls">Your own certificate</h3>
   <p>To serve the console with a certificate you own, create a <code>kubernetes.io/tls</code> Secret and set <code>--set tls.existingSecret=NAME</code>. The tunnel keeps using certificates from the k12r CA.</p>
+
+  <p>To have cert-manager issue and renew it, set the issuer; the chart creates the <code>Certificate</code> and serves its Secret. This is what removes the browser's certificate warning on the passthrough host, and the CLI then needs no <code>--ca-file</code> for it. k12r reloads the certificate when it is renewed, with no restart:</p>
+<pre data-lang="bash"><code>--set tls.certManager.enabled=true \
+--set tls.certManager.issuerRef.name=letsencrypt-prod</code></pre>
+  <ul>
+    <li>The certificate covers <code>tcpPassthrough.apiHost</code>, or the names in <code>tls.certManager.dnsNames</code>. <code>issuerRef.kind</code> defaults to <code>ClusterIssuer</code>, and <code>tls.certManager.secretName</code> overrides the Secret name.</li>
+    <li>It replaces the certificate of the HTTPS listener (8443, also behind the passthrough). The agent tunnel keeps the certificate issued by the k12r CA, which is what agents trust.</li>
+    <li>Do not combine it with <code>tls.existingSecret</code>. For HTTP-01 the host must also reach your Ingress controller on port 80; otherwise use a DNS-01 issuer.</li>
+  </ul>
 
   <h3 data-id="install-upgrade">Upgrading</h3>
   <p>Helm does not upgrade the <code>crds/</code> directory, so apply the CRDs first:</p>

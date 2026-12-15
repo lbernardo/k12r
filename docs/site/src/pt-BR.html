@@ -148,11 +148,20 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
     <li>O Traefik precisa dos CRDs dele; no v2 anterior à 2.10, use <code>tcpPassthrough.apiVersion=traefik.containo.us/v1alpha1</code>, e <code>tcpPassthrough.entryPoints</code> se a entrada TLS não for a <code>websecure</code>.</li>
     <li>O <code>TLSRoute</code> está no canal experimental em muitas versões da Gateway API: instale esses CRDs e confira se o seu controller o suporta. <code>tcpPassthrough.gatewayApi.apiVersion</code> define a versão.</li>
     <li>Aponte a CLI para o host da API com a CA do k12r: <code>k12r init --server https://k12r-api.example.com --ca-file k12r-ca.crt</code>.</li>
-    <li>O <code>k12r login</code> abre a tela de login no host da API, e o manager a redireciona para o endereço do console (<code>externalUrl</code>), onde você entra. A troca do certificado vai então para o host da API, e por isso esse host precisa chegar ao k12r sem terminação de TLS. O redirecionamento exige um manager a partir da 0.3.3; com um anterior, abra a URL impressa trocando o host pelo do console.</li>
+    <li>O <code>k12r login</code> abre a tela de login no host da API, e o manager a redireciona para o endereço do console (<code>externalUrl</code>), onde você entra. A troca do certificado vai então para o host da API, e por isso esse host precisa chegar ao k12r sem terminação de TLS. O redirecionamento exige um manager a partir da 0.3.2; com um anterior, abra a URL impressa trocando o host pelo do console.</li>
   </ul>
 
   <h3 data-id="install-tls">Seu próprio certificado</h3>
   <p>Para servir o console com um certificado seu, crie um Secret <code>kubernetes.io/tls</code> e use <code>--set tls.existingSecret=NOME</code>. O túnel continua usando certificados da CA do k12r.</p>
+
+  <p>Para o cert-manager emitir e renovar o certificado, informe o emissor; o chart cria o <code>Certificate</code> e serve o Secret dele. É isso que tira o aviso de certificado do navegador no host do passthrough, e a CLI deixa de precisar do <code>--ca-file</code> para ele. O k12r recarrega o certificado quando ele é renovado, sem reiniciar:</p>
+<pre data-lang="bash"><code>--set tls.certManager.enabled=true \
+--set tls.certManager.issuerRef.name=letsencrypt-prod</code></pre>
+  <ul>
+    <li>O certificado cobre <code>tcpPassthrough.apiHost</code>, ou os nomes de <code>tls.certManager.dnsNames</code>. O <code>issuerRef.kind</code> padrão é <code>ClusterIssuer</code>, e <code>tls.certManager.secretName</code> troca o nome do Secret.</li>
+    <li>Ele substitui o certificado do listener HTTPS (8443, também atrás do passthrough). O túnel dos agentes continua com o certificado emitido pela CA do k12r, em que os agentes confiam.</li>
+    <li>Não combine com <code>tls.existingSecret</code>. Para HTTP-01, o host também precisa chegar ao seu controller de Ingress na porta 80; senão use um emissor DNS-01.</li>
+  </ul>
 
   <h3 data-id="install-upgrade">Atualizando</h3>
   <p>O Helm não atualiza o diretório <code>crds/</code>, então aplique os CRDs primeiro:</p>

@@ -1,0 +1,30 @@
+{{- if .Values.tls.certManager.enabled }}
+{{- $cm := .Values.tls.certManager }}
+{{- if .Values.tls.existingSecret }}
+{{- fail "tls.certManager.enabled and tls.existingSecret are both set: choose one" }}
+{{- end }}
+{{- if not $cm.issuerRef.name }}
+{{- fail "tls.certManager.issuerRef.name is required, for example letsencrypt-prod" }}
+{{- end }}
+{{- $names := include "k12r-manager.certManagerDNSNames" . | fromJsonArray }}
+{{- if not $names }}
+{{- fail "tls.certManager needs a host: set tls.certManager.dnsNames or tcpPassthrough.apiHost" }}
+{{- end }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "k12r-manager.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "k12r-manager.labels" . | nindent 4 }}
+spec:
+  secretName: {{ include "k12r-manager.tlsSecretName" . }}
+  dnsNames:
+  {{- range $names }}
+  - {{ . | quote }}
+  {{- end }}
+  issuerRef:
+    name: {{ $cm.issuerRef.name }}
+    kind: {{ $cm.issuerRef.kind }}
+    group: {{ $cm.issuerRef.group }}
+{{- end }}

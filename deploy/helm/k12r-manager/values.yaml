@@ -16,6 +16,18 @@ serverHostnames: [localhost, 127.0.0.1]
 # Serve HTTPS with your own certificate (a kubernetes.io/tls Secret) instead of one issued by the k12r CA.
 tls:
   existingSecret: ""
+  # Or let cert-manager issue it: a Certificate is created and its Secret is served, and k12r
+  # reloads it on renewal. A publicly trusted certificate means browsers and the CLI no longer
+  # need the k12r CA for this address. It replaces the certificate of the HTTPS listener (8443,
+  # also behind tcpPassthrough); the agent tunnel keeps the certificate issued by the k12r CA.
+  certManager:
+    enabled: false
+    issuerRef:
+      name: ""                      # for example letsencrypt-prod
+      kind: ClusterIssuer           # or Issuer
+      group: cert-manager.io
+    dnsNames: []                    # default: [tcpPassthrough.apiHost]
+    secretName: ""                  # default: <release>-k12r-tls
 
 database:
   url: ""            # postgres://user:pass@host:5432/db?sslmode=require (stored in a Secret)

@@ -25,7 +25,7 @@ direct address (the Service on 8443, or tcpPassthrough) with:
 
 The TLS connection is passed through to k12r ({{ .Values.tcpPassthrough.provider }}) on port ({{ .Values.tcpPassthrough.port }}):
 {{- if .Values.tcpPassthrough.apiHost }}
-  CLI and kubectl: k12r init --server https://{{ .Values.tcpPassthrough.apiHost }}{{ if ne (int .Values.tcpPassthrough.port) 443 }}:{{ .Values.tcpPassthrough.port }}{{ end }} --ca-file k12r-ca.crt
+  CLI and kubectl: k12r init --server https://{{ .Values.tcpPassthrough.apiHost }}{{ if ne (int .Values.tcpPassthrough.port) 443 }}:{{ .Values.tcpPassthrough.port }}{{ end }}{{ if not .Values.tls.certManager.enabled }} --ca-file k12r-ca.crt{{ end }}
 {{- end }}
 {{- if .Values.tcpPassthrough.tunnelHost }}
   Agents: set the tunnel address to {{ .Values.tcpPassthrough.tunnelHost }}:{{ .Values.tcpPassthrough.port }} (the manager already hands it out).

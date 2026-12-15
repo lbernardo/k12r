@@ -70,7 +70,7 @@ spec:
         {{- if .Values.config.webauthnOrigins }}
         - --webauthn-origins={{ join "," .Values.config.webauthnOrigins }}
         {{- end }}
-        {{- if .Values.tls.existingSecret }}
+        {{- if include "k12r-manager.tlsSecretName" . }}
         - --tls-cert-file=/etc/k12r/tls/tls.crt
         - --tls-key-file=/etc/k12r/tls/tls.key
         {{- end }}
@@ -181,7 +181,7 @@ spec:
         volumeMounts:
         - name: tmp
           mountPath: /tmp
-        {{- if .Values.tls.existingSecret }}
+        {{- if include "k12r-manager.tlsSecretName" . }}
         - name: tls
           mountPath: /etc/k12r/tls
           readOnly: true
@@ -189,10 +189,10 @@ spec:
       volumes:
       - name: tmp
         emptyDir: {}
-      {{- if .Values.tls.existingSecret }}
+      {{- if include "k12r-manager.tlsSecretName" . }}
       - name: tls
         secret:
-          secretName: {{ .Values.tls.existingSecret }}
+          secretName: {{ include "k12r-manager.tlsSecretName" . }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
