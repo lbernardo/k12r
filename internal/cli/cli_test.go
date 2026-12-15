@@ -319,3 +319,21 @@ func TestLoginKeepsTheStoredCAWhenItVerifiesTheServer(t *testing.T) {
 		t.Fatalf("the stored CA must be kept: %v", err)
 	}
 }
+
+func TestUseClusterKeepsTheServerTheCLIWasInitWith(t *testing.T) {
+	m := newFakeManager(t)
+	paths, cfg := login(t, m)
+	kubeconfig := filepath.Join(t.TempDir(), "config")
+	// The API reports the console address; kubectl must use the init address.
+	_, err := cli.UseCluster(kubeconfig, paths, cfg, apitypes.Cluster{Name: "dev", Server: "https://console.example.com/k8s/dev"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	kc, err := clientcmd.LoadFromFile(kubeconfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := kc.Clusters["k12r-dev"].Server, m.srv.URL+"/k8s/dev"; got != want {
+		t.Fatalf("server = %q, want %q", got, want)
+	}
+}

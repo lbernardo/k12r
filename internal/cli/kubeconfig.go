@@ -37,6 +37,22 @@ func pathOptions(kubeconfig string) *clientcmd.PathOptions {
 	return po
 }
 
+// proxyServer is the address kubectl uses for the cluster. The API builds it
+// from the console's external URL, which may be an Ingress that drops the
+// client certificate; kubectl has to reach k12r through the same address the
+// CLI was pointed at (`k12r init`), so only the /k8s/<cluster> path is kept.
+func proxyServer(cfg Config, cluster apitypes.Cluster) string {
+	api, err := url.Parse(cluster.Server)
+	if err != nil || api.Path == "" {
+		return cluster.Server
+	}
+	base, err := url.Parse(cfg.Server)
+	if err != nil || base.Host == "" {
+		return cluster.Server
+	}
+	return base.JoinPath(api.Path).String()
+}
+
 // UseCluster adds (or refreshes) the cluster's context and makes it current.
 func UseCluster(kubeconfig string, p Paths, cfg Config, cluster apitypes.Cluster) (string, error) {
 	user, err := userEntry(cfg)
@@ -50,7 +66,7 @@ func UseCluster(kubeconfig string, p Paths, cfg Config, cluster apitypes.Cluster
 	}
 	name := contextPrefix + cluster.Name
 	c := clientcmdapi.NewCluster()
-	c.Server = cluster.Server
+	c.Server = proxyServer(cfg, cluster)
 	if _, err := os.Stat(p.ServerCA()); err == nil {
 		c.CertificateAuthority = p.ServerCA()
 	}
