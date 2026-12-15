@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api } from '@/lib/api'
+import { downloadText } from '@/lib/download'
 import type { Settings } from '@/lib/types'
 import { Button } from '@/ui/Button'
 import { ErrorBanner } from '@/ui/ErrorBanner'
@@ -28,6 +29,7 @@ export function GeneralSettings() {
             <Section title={t('Addresses')}>
               <Properties items={[[t('Console and API'), mono(settings.data.externalURL)], [t('Agent tunnel'), mono(settings.data.tunnelAddress)]]} />
             </Section>
+            <CASection />
             <Section title={t('Credentials')}>
               <Properties
                 items={[
@@ -100,5 +102,34 @@ function CertTTLForm({ settings }: { settings: Settings }) {
         )}
       </div>
     </form>
+  )
+}
+
+// CASection offers the k12r CA certificate, which the manager serves at /ca.crt.
+function CASection() {
+  const [failed, setFailed] = useState<unknown>(null)
+  const download = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/ca.crt')
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+      downloadText('k12r-ca.crt', await res.text(), 'application/x-pem-file')
+    },
+    onError: setFailed,
+    onMutate: () => setFailed(null),
+  })
+  return (
+    <Section title={t('Server certificate')}>
+      <p className="max-w-prose text-muted">
+        {t('The k12r CA certificate. The CLI needs it only when the server uses a certificate issued by k12r, with')} <code className="font-mono">k12r init --ca-file k12r-ca.crt</code>
+        {'. '}
+        {t('Not needed when the address has a publicly trusted certificate.')}
+      </p>
+      {failed != null && <ErrorBanner error={failed} />}
+      <div>
+        <Button disabled={download.isPending} onClick={() => download.mutate()}>
+          {t('Download k12r-ca.crt')}
+        </Button>
+      </div>
+    </Section>
   )
 }

@@ -67,6 +67,7 @@ kubectl -n k12r-system port-forward svc/k12r 8443:8443 7443:7443</code></pre></l
     <li><strong>Crie uma permissão e um usuário</strong>
       <p>Crie o usuário <code>alice</code>, uma permissão que concede o ClusterRole <code>view</code> no namespace <code>default</code> do <code>hub</code>, e um grupo <code>devs</code> com a alice e essa permissão. Veja <a href="#permissions-example">um exemplo completo</a>.</p></li>
     <li><strong>Use como alice</strong>
+      <p>Baixe a CA do k12r em <em>Configurações → Geral → Certificado do servidor</em> (ela também é servida em <code>/ca.crt</code>). A CLI só precisa dela quando o servidor usa um certificado emitido pelo k12r; com um certificado publicamente confiável, omita o <code>--ca-file</code>.</p>
 <pre data-lang="bash"><code>k12r init --server https://localhost:8443 --ca-file k12r-ca.crt
 k12r login
 k12r use hub
@@ -120,7 +121,7 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
     </tbody>
   </table></div>
   <p>O túnel dos agentes usa mTLS, então não passa por um Ingress HTTP. Mantenha o Service como <code>LoadBalancer</code> ou <code>NodePort</code> para o túnel (defina <code>tunnelExternalAddress</code>), ou use um proxy TCP que o repasse sem terminá-lo.</p>
-  <p>O mesmo vale para a CLI e o <code>kubectl</code>: eles entram no proxy com um certificado de cliente, que só chega ao k12r se a conexão TLS não for terminada no caminho. Atrás de um Ingress que termina o TLS (Traefik, ingress-nginx, um balanceador de nuvem), o <code>k12r login</code> funciona, porque usa a sessão do navegador, mas o <code>k12r clusters</code> e o <code>kubectl</code> respondem <code>401 authentication required</code>. Aponte a CLI para um endereço que chegue direto ao k12r: o Service como <code>LoadBalancer</code> ou <code>NodePort</code> (porta 8443), ou um passthrough TCP no controller do Ingress. Esse endereço serve o certificado da CA do k12r, então salve a CA com <code>k12r init --server https://k12r.example.com:8443 --ca-file k12r-ca.crt</code>.</p>
+  <p>O mesmo vale para a CLI e o <code>kubectl</code>: eles entram no proxy com um certificado de cliente, que só chega ao k12r se a conexão TLS não for terminada no caminho. Atrás de um Ingress que termina o TLS (Traefik, ingress-nginx, um balanceador de nuvem), o <code>k12r login</code> funciona, porque usa a sessão do navegador, mas o <code>k12r clusters</code> e o <code>kubectl</code> respondem <code>401 authentication required</code>. Aponte a CLI para um endereço que chegue direto ao k12r: o Service como <code>LoadBalancer</code> ou <code>NodePort</code> (porta 8443), ou um passthrough TCP no controller do Ingress. Esse endereço serve o certificado da CA do k12r, então salve a CA com <code>k12r init --server https://k12r.example.com:8443 --ca-file k12r-ca.crt</code>. Se você der a esse endereço um certificado publicamente confiável (<code>tls.certManager</code> ou <code>tls.existingSecret</code>), não precisa de arquivo de CA: <code>k12r init --server https://k12r.example.com:8443</code>.</p>
   <p>Console atrás de um Ingress e túnel em um LoadBalancer. O k12r serve HTTPS, então diga ao controller para falar HTTPS com o backend (exemplo com ingress-nginx):</p>
 <pre data-lang="bash"><code>helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager --version 0.5.0 \
   --namespace k12r-system --create-namespace \
@@ -147,7 +148,7 @@ helm upgrade --install k12r oci://registry-1.docker.io/lbernardo12/k12r-manager 
     <li>Crie um registro DNS para cada host apontando para o gateway. Os dois entram nos certificados do k12r, e o endereço do túnel assume <code>k12r-tunnel.example.com:443</code> (<code>tcpPassthrough.port</code>).</li>
     <li>O Traefik precisa dos CRDs dele; no v2 anterior à 2.10, use <code>tcpPassthrough.apiVersion=traefik.containo.us/v1alpha1</code>, e <code>tcpPassthrough.entryPoints</code> se a entrada TLS não for a <code>websecure</code>.</li>
     <li>O <code>TLSRoute</code> está no canal experimental em muitas versões da Gateway API: instale esses CRDs e confira se o seu controller o suporta. <code>tcpPassthrough.gatewayApi.apiVersion</code> define a versão.</li>
-    <li>Aponte a CLI para o host da API com a CA do k12r: <code>k12r init --server https://k12r-api.example.com --ca-file k12r-ca.crt</code>.</li>
+    <li>Aponte a CLI para o host da API com a CA do k12r: <code>k12r init --server https://k12r-api.example.com --ca-file k12r-ca.crt</code>. Se esse host tiver um certificado publicamente confiável (<code>tls.certManager</code>, abaixo, ou <code>tls.existingSecret</code>), omita o <code>--ca-file</code>: <code>k12r init --server https://k12r-api.example.com</code>.</li>
     <li>O <code>k12r login</code> abre a tela de login no host da API, e o manager a redireciona para o endereço do console (<code>externalUrl</code>), onde você entra. A troca do certificado vai então para o host da API, e por isso esse host precisa chegar ao k12r sem terminação de TLS. O redirecionamento exige um manager a partir da 0.3.2; com um anterior, abra a URL impressa trocando o host pelo do console.</li>
   </ul>
 
@@ -363,6 +364,8 @@ sudo install -m 0755 k12r /usr/local/bin/k12r</code></pre>
 
   <h3 data-id="cli-use">Comandos do dia a dia</h3>
 <pre data-lang="bash"><code>k12r init --server https://k12r.example.com --ca-file k12r-ca.crt   # uma vez: salva o servidor e a CA
+# com certificado publicamente confiável (Let's Encrypt, cert-manager, sua CA no repositório do sistema), sem arquivo de CA:
+# k12r init --server https://k12r.example.com
 k12r login               # abre o navegador
 k12r clusters            # clusters que você alcança
 k12r use prod-us         # cria o contexto k12r-prod-us e troca para ele
@@ -370,7 +373,8 @@ kubectl get pods -n team-a
 k12r passwd              # troca sua senha local
 k12r logout</code></pre>
   <ul>
-    <li><code>k12r init</code> sem flags pergunta o servidor e o arquivo da CA, mostrando os valores atuais. A CA é copiada para o diretório de estado da CLI, então você pode apagar o original. Rodar de novo atualiza os valores; apontar para outro servidor esquece o login anterior. O <code>k12r logout</code> mantém essas configurações. <code>login --server</code> e <code>--ca-file</code> continuam sobrescrevendo.</li>
+    <li>O <code>--ca-file</code> é só para servidores cujo certificado foi emitido pela CA do k12r (a instalação padrão na 8443). Se o certificado for publicamente confiável, como um do Let's Encrypt emitido pelo cert-manager (<code>tls.certManager</code>), rode <code>k12r init --server URL</code> sem arquivo de CA: o <code>k12r login</code> então verifica o servidor com as raízes confiáveis do seu sistema.</li>
+    <li><code>k12r init</code> sem flags pergunta o servidor e o arquivo da CA (deixe vazio para um certificado publicamente confiável), mostrando os valores atuais. A CA é copiada para o diretório de estado da CLI, então você pode apagar o original. Rodar de novo atualiza os valores; apontar para outro servidor esquece o login anterior. O <code>k12r logout</code> mantém essas configurações. <code>login --server</code> e <code>--ca-file</code> continuam sobrescrevendo.</li>
     <li><code>k12r login --no-browser</code> apenas imprime a URL de login.</li>
     <li>Um administrador define a senha de outro usuário local com <code>k12r admin set-password alice</code> (é preciso estar logado).</li>
     <li>O estado (certificado, CA, chave) fica em <code>~/.k12r</code>, ou no diretório indicado por <code>K12R_HOME</code>.</li>

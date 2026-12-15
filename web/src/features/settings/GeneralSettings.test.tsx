@@ -71,3 +71,24 @@ test('is read-only when the manager has no settings storage', async () => {
   await screen.findByText('Required for admins')
   expect(screen.queryByLabelText('Certificate lifetime')).not.toBeInTheDocument()
 })
+
+test('downloads the k12r CA certificate', async () => {
+  const pem = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n'
+  const { user, api } = renderGeneral(base, { 'GET /ca.crt': () => new Response(pem, { status: 200 }) })
+  const created: Blob[] = []
+  URL.createObjectURL = vi.fn((b: Blob | MediaSource) => {
+    created.push(b as Blob)
+    return 'blob:ca'
+  })
+  URL.revokeObjectURL = vi.fn()
+  await user.click(await screen.findByRole('button', { name: 'Download k12r-ca.crt' }))
+  await waitFor(() => expect(created).toHaveLength(1))
+  expect(api.calls.some((c) => c.path === '/ca.crt')).toBe(true)
+  expect(await created[0]!.text()).toBe(pem)
+})
+
+test('shows an error when the CA cannot be downloaded', async () => {
+  const { user } = renderGeneral(base, { 'GET /ca.crt': () => new Response('nope', { status: 500, statusText: 'Server Error' }) })
+  await user.click(await screen.findByRole('button', { name: 'Download k12r-ca.crt' }))
+  expect(await screen.findByText(/500/)).toBeInTheDocument()
+})

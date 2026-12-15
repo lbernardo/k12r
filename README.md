@@ -163,6 +163,7 @@ The manager serves HTTPS on `:8443` (`--listen-address`) with a certificate from
 
 ```bash
 k12r init --server https://localhost:8443 --ca-file /tmp/k12r-ca.crt   # saves the server and the CA (asks when run without flags)
+# with a publicly trusted certificate (Let's Encrypt, cert-manager), no CA file: k12r init --server https://k12r.example.com
 k12r login                          # opens the browser; --no-browser only prints the URL
 k12r clusters                       # clusters you can access
 k12r use dev-br                     # creates the k12r-dev-br kubeconfig context and switches to it
