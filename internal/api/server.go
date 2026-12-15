@@ -180,6 +180,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/accessrequests/{name}/deny", s.authenticated(s.decide(verbDeny)))
 	s.mux.HandleFunc("POST /api/v1/accessrequests/{name}/revoke", s.authenticated(s.decide(verbRevoke)))
 	s.mux.HandleFunc("GET /api/v1/settings", s.admin(s.handleSettings))
+	s.mux.HandleFunc("PUT /api/v1/settings/cert-ttl", s.admin(s.handlePutCertTTL))
+	s.mux.HandleFunc("DELETE /api/v1/settings/cert-ttl", s.admin(s.handleDeleteCertTTL))
 	s.mux.HandleFunc("GET /api/v1/settings/oidc", s.admin(s.handleGetOIDCSettings))
 	s.mux.HandleFunc("PUT /api/v1/settings/oidc", s.admin(s.handlePutOIDCSettings))
 	s.mux.HandleFunc("DELETE /api/v1/settings/oidc", s.admin(s.handleDeleteOIDCSettings))

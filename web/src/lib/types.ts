@@ -183,6 +183,9 @@ export interface Settings {
   externalURL: string
   tunnelAddress: string
   certTTL: string
+  /** The deployment's value (--cert-ttl); certTTL is the one in effect. */
+  certTTLDefault?: string
+  certTTLEditable: boolean
   sessionTTL: string
   auditRetention: string
   auditFailClosed: boolean

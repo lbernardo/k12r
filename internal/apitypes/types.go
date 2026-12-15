@@ -261,6 +261,12 @@ type OIDCSettings struct {
 	RedirectURL   string   `json:"redirectURL,omitempty"`
 }
 
+// CertTTLRequest is the body of PUT /api/v1/settings/cert-ttl: a Go duration
+// such as "8h" or "3m".
+type CertTTLRequest struct {
+	TTL string `json:"ttl"`
+}
+
 // OIDCConfigRequest is the body of PUT /api/v1/settings/oidc and of the test
 // action. An empty ClientSecret keeps the stored one.
 type OIDCConfigRequest struct {
@@ -283,9 +289,13 @@ type OIDCTestResult struct {
 // Settings is the read-only manager configuration shown to admins. Durations
 // use Go syntax ("8h0m0s").
 type Settings struct {
-	ExternalURL     string       `json:"externalURL"`
-	TunnelAddress   string       `json:"tunnelAddress"`
-	CertTTL         string       `json:"certTTL"`
+	ExternalURL   string `json:"externalURL"`
+	TunnelAddress string `json:"tunnelAddress"`
+	CertTTL       string `json:"certTTL"`
+	// CertTTLDefault is the deployment's value (--cert-ttl); CertTTL is the
+	// one in effect, which an admin may have changed in the console.
+	CertTTLDefault  string       `json:"certTTLDefault,omitempty"`
+	CertTTLEditable bool         `json:"certTTLEditable"`
 	SessionTTL      string       `json:"sessionTTL"`
 	AuditRetention  string       `json:"auditRetention"`
 	AuditFailClosed bool         `json:"auditFailClosed"`

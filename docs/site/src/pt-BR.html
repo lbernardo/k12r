@@ -377,7 +377,7 @@ k12r logout</code></pre>
   </ul>
 
   <h3 data-id="cli-cert">Como o certificado funciona</h3>
-  <p>No login a CLI cria um par de chaves <strong>na sua máquina</strong> e envia só um pedido de certificado. O manager assina um certificado de cliente (<code>CN=&lt;usuário&gt;</code>) válido por <code>config.certTtl</code> (8 horas por padrão). O kubeconfig aponta para <code>https://&lt;manager&gt;/k8s/&lt;cluster&gt;</code>, então renovar é só rodar <code>k12r login</code> de novo: o kubeconfig não muda.</p>
+  <p>No login a CLI cria um par de chaves <strong>na sua máquina</strong> e envia só um pedido de certificado. O manager assina um certificado de cliente (<code>CN=&lt;usuário&gt;</code>) válido por <code>config.certTtl</code> (8 horas por padrão). O kubeconfig aponta para <code>https://&lt;manager&gt;/k8s/&lt;cluster&gt;</code>, então renovar é só rodar <code>k12r login</code> de novo: o kubeconfig não muda. Um admin pode mudar a duração em <em>Configurações → Geral</em> (de 1 minuto a 30 dias) sem reiniciar: vale a partir do próximo login, os certificados já emitidos mantêm a validade, e a mudança fica registrada como evento de auditoria <code>config.cert_ttl_updated</code>. Um valor curto também é a forma de ver o que acontece quando um certificado expira.</p>
   <p>O manager reavalia o usuário a cada requisição, então desativar uma conta corta o acesso na hora, mesmo que o certificado ainda não tenha expirado.</p>
 </section>
 

@@ -129,7 +129,7 @@ func (s *Server) handleCertificate(w http.ResponseWriter, r *http.Request, id *a
 }
 
 func (s *Server) issueCertificate(w http.ResponseWriter, r *http.Request, user *v1alpha1.User, csrPEM, via string) {
-	certPEM, notAfter, err := s.cfg.CA.IssueClientCert([]byte(csrPEM), user.Name, s.cfg.CertTTL, s.cfg.Now())
+	certPEM, notAfter, err := s.cfg.CA.IssueClientCert([]byte(csrPEM), user.Name, s.certTTL(r.Context()), s.cfg.Now())
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_csr", err.Error())
 		return

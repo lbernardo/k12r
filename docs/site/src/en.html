@@ -377,7 +377,7 @@ k12r logout</code></pre>
   </ul>
 
   <h3 data-id="cli-cert">How the certificate works</h3>
-  <p>During login the CLI creates a key pair <strong>on your machine</strong> and sends only a certificate request. The manager signs a client certificate (<code>CN=&lt;user&gt;</code>) valid for <code>config.certTtl</code> (8 hours by default). The kubeconfig points at <code>https://&lt;manager&gt;/k8s/&lt;cluster&gt;</code>, so renewing is just <code>k12r login</code> again: the kubeconfig does not change.</p>
+  <p>During login the CLI creates a key pair <strong>on your machine</strong> and sends only a certificate request. The manager signs a client certificate (<code>CN=&lt;user&gt;</code>) valid for <code>config.certTtl</code> (8 hours by default). The kubeconfig points at <code>https://&lt;manager&gt;/k8s/&lt;cluster&gt;</code>, so renewing is just <code>k12r login</code> again: the kubeconfig does not change. An admin can change the lifetime in <em>Settings → General</em> (from 1 minute to 30 days) with no restart: it applies to the next login, certificates already issued keep their expiry, and the change is recorded as a <code>config.cert_ttl_updated</code> audit event. A short value is also the way to see what happens when a certificate expires.</p>
   <p>The manager re-checks the user on every request, so disabling an account cuts access at once even if the certificate has not expired.</p>
 </section>
 

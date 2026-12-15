@@ -27,6 +27,7 @@ const (
 	TypeCRDDelete         = "crd.delete"
 	TypeAgentTokenViewed  = "cluster.agent_token_viewed"
 	TypeConfigOIDCUpdated = "config.oidc_updated"
+	TypeConfigCertTTL     = "config.cert_ttl_updated"
 
 	TypeBackupCompleted  = "backup.completed"
 	TypeBackupFailed     = "backup.failed"
