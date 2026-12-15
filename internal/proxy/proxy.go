@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httputil"
 	"strings"
@@ -270,9 +271,7 @@ func mergeDetails(base, extra map[string]any) map[string]any {
 	if base == nil {
 		base = map[string]any{}
 	}
-	for k, v := range extra {
-		base[k] = v
-	}
+	maps.Copy(base, extra)
 	return base
 }
 

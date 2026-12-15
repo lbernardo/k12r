@@ -66,13 +66,13 @@ K12R_BACKUP_PASSPHRASE. The Kubernetes API is reached through the usual kubeconf
 			if err != nil {
 				return err
 			}
-			defer in.Close()
+			defer func() { _ = in.Close() }()
 			a, err := backup.Open(in, creds.Passphrase)
 			if err != nil {
 				return err
 			}
-			defer a.Close()
-			fmt.Fprintf(cmd.OutOrStdout(), "Archive of %s: %d tables, objects %v\n", a.Manifest.CreatedAt.Format("2006-01-02 15:04:05Z"), len(a.Manifest.Tables), a.Manifest.Objects)
+			defer func() { _ = a.Close() }()
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Archive of %s: %d tables, objects %v\n", a.Manifest.CreatedAt.Format("2006-01-02 15:04:05Z"), len(a.Manifest.Tables), a.Manifest.Objects)
 
 			opts := backup.RestoreOptions{Namespace: namespace, Force: force}
 			var pool *pgxpool.Pool
@@ -104,7 +104,7 @@ K12R_BACKUP_PASSPHRASE. The Kubernetes API is reached through the usual kubeconf
 			if err := backup.Restore(ctx, a, opts); err != nil {
 				return err
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), "Restore completed. Start the manager again.")
+			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "Restore completed. Start the manager again.")
 			return nil
 		},
 	}

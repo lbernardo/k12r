@@ -207,7 +207,7 @@ func (s *Server) recordCRD(r *http.Request, id *auth.Identity, typ, resource, na
 	s.cfg.Audit.Record(audit.Event{
 		Time: s.cfg.Now(), Type: typ, Username: id.User.Name, Resource: resource, Name: name,
 		StatusCode: status, SourceIP: audit.SourceIP(r), UserAgent: r.UserAgent(),
-		Details: map[string]any{"method": string(id.Method)},
+		Details: map[string]any{detailMethod: string(id.Method)},
 	})
 }
 
@@ -237,3 +237,9 @@ func (s *Server) kubeError(w http.ResponseWriter, err error, resource, name stri
 		writeError(w, http.StatusInternalServerError, "internal", "the Kubernetes API request failed")
 	}
 }
+
+// Audit event detail keys shared by several handlers.
+const (
+	detailMethod = "method"
+	detailTarget = "target"
+)

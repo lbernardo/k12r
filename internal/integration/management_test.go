@@ -2,7 +2,6 @@ package integration
 
 import (
 	"bytes"
-	"context"
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
@@ -65,7 +64,7 @@ func (w *web) call(method, path string, in, out any) int {
 	if err != nil {
 		w.t.Fatalf("%s %s: %v", method, path, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode >= 300 {
 		w.t.Logf("%s %s -> %d %s", method, path, resp.StatusCode, raw)
@@ -105,8 +104,7 @@ func (w *web) signIn(username, password string) {
 }
 
 func TestManagementAPI(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	s := startManager(ctx, t, func(o *app.Options) { o.RequireAdminMFA = true })
 
 	// Unique names keep the test repeatable (-count=N) against one API server.

@@ -122,7 +122,7 @@ func (m *fakeManager) browser(t *testing.T) func(string) error {
 				t.Errorf("browser: %v", err)
 				return
 			}
-			resp.Body.Close()
+			_ = resp.Body.Close()
 		}()
 		return nil
 	}
@@ -175,7 +175,7 @@ func TestLoginRejectsMismatchedState(t *testing.T) {
 		go func() {
 			resp, err := http.Get("http://127.0.0.1:" + port + "/callback?code=x&state=forged")
 			if err == nil {
-				resp.Body.Close()
+				_ = resp.Body.Close()
 			}
 		}()
 		return nil

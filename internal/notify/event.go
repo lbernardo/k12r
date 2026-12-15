@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/url"
+	"slices"
 	"time"
 
 	v1alpha1 "github.com/lbernardo/k12r/api/v1alpha1"
@@ -30,12 +31,7 @@ const (
 var AllEvents = []EventType{EventCreated, EventApproved, EventDenied, EventRevoked, EventExpired}
 
 func validEvent(e EventType) bool {
-	for _, v := range AllEvents {
-		if v == e {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(AllEvents, e)
 }
 
 // Event is what happened, in the shape of the generic webhook's JSON body.

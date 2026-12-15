@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/go-logr/logr"
 	"github.com/spf13/cobra"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
@@ -127,10 +128,10 @@ func runAgent(o agentOptions) error {
 	handler := agent.NewHandler(&agent.Applier{Client: c, FieldOwner: "k12r-agent"}, info, agent.WithKubeProxy(kubeProxy))
 
 	log.Info("starting agent", "cluster", o.cluster, "manager", o.managerAddress, "version", version)
-	return tunnel.Serve(ctx, tunnel.ClientConfig{
+	return tunnel.Serve(logr.NewContext(ctx, log), tunnel.ClientConfig{
 		Address: o.managerAddress,
 		Cluster: o.cluster,
 		Token:   token,
 		TLS:     &tls.Config{RootCAs: roots, ServerName: o.serverName, MinVersion: tls.VersionTLS13},
-	}, handler, log)
+	}, handler)
 }

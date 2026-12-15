@@ -93,7 +93,7 @@ func doJSON(ctx context.Context, c *http.Client, method, u string, in, out any) 
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 {
 		apiErr := &APIError{Status: resp.StatusCode}
 		_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&apiErr.Body)

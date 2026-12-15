@@ -43,7 +43,7 @@ func do(ctx context.Context, hc *http.Client, method, path string, body, out any
 	if err != nil {
 		return fmt.Errorf("agent %s %s: %w", method, path, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return fmt.Errorf("agent %s %s: %s: %s", method, path, resp.Status, bytes.TrimSpace(msg))

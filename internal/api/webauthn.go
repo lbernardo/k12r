@@ -107,7 +107,7 @@ func (s *Server) registerSecurityKey(r *http.Request, user *v1alpha1.User, sd we
 		return nil, err
 	}
 	s.record(r, audit.TypeMFAEnabled, user.Name, http.StatusOK, map[string]any{
-		"target": user.Name, "method": apitypes.MFAMethodWebAuthn, "key": key.Name,
+		detailTarget: user.Name, detailMethod: apitypes.MFAMethodWebAuthn, "key": key.Name,
 	})
 	return &key, nil
 }
@@ -366,7 +366,7 @@ func (s *Server) handleSecurityKeyRemove(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	s.record(r, audit.TypeMFADisabled, name, http.StatusNoContent, map[string]any{
-		"target": name, "method": apitypes.MFAMethodWebAuthn, "key": removed.Name,
+		detailTarget: name, detailMethod: apitypes.MFAMethodWebAuthn, "key": removed.Name,
 	})
 	w.WriteHeader(http.StatusNoContent)
 }

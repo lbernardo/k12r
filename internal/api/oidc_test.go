@@ -54,7 +54,7 @@ func ssoLogin(t *testing.T, base string) (*http.Client, *url.URL) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("landed on %s with %d", resp.Request.URL, resp.StatusCode)
 	}
@@ -67,7 +67,7 @@ func whoAmI(t *testing.T, browser *http.Client, base string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var me apitypes.Me
 	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&me) != nil {
 		t.Fatalf("GET /api/v1/me: %d", resp.StatusCode)
@@ -140,7 +140,7 @@ func TestOIDCRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/login?error=sso_expired" {
 		t.Fatalf("callback without flow cookie: %d %q", resp.StatusCode, resp.Header.Get("Location"))
 	}

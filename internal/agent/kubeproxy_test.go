@@ -36,7 +36,7 @@ func TestKubeProxyForwardsWithImpersonation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		body, _ := io.ReadAll(resp.Body)
 		return resp.StatusCode, string(body)
 	}
@@ -63,7 +63,7 @@ func echoUpgradeServer(t *testing.T) *httptest.Server {
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		_, _ = brw.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: k12r-echo\r\n\r\n")
 		_ = brw.Flush()
 		_, _ = io.Copy(conn, brw)
@@ -85,14 +85,14 @@ func TestKubeProxyCarriesUpgrades(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
-	fmt.Fprint(conn, "GET /kube/api/v1/namespaces/a/pods/p/exec?command=sh HTTP/1.1\r\nHost: agent\r\nConnection: Upgrade\r\nUpgrade: k12r-echo\r\n\r\n")
+	defer func() { _ = conn.Close() }()
+	_, _ = fmt.Fprint(conn, "GET /kube/api/v1/namespaces/a/pods/p/exec?command=sh HTTP/1.1\r\nHost: agent\r\nConnection: Upgrade\r\nUpgrade: k12r-echo\r\n\r\n")
 	br := bufio.NewReader(conn)
 	resp, err := http.ReadResponse(br, nil)
 	if err != nil || resp.StatusCode != http.StatusSwitchingProtocols {
 		t.Fatalf("upgrade response: %v %v", resp, err)
 	}
-	fmt.Fprint(conn, "ping\n")
+	_, _ = fmt.Fprint(conn, "ping\n")
 	if line, err := br.ReadString('\n'); err != nil || line != "ping\n" {
 		t.Fatalf("echo = %q, %v", line, err)
 	}

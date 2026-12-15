@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"syscall"
 	"time"
 )
@@ -46,10 +47,8 @@ func forbiddenWith(ip net.IP, allowPrivate, allowLoopback bool) string {
 	case a.IsUnspecified() || a.IsMulticast() || thisNet.Contains(a) || reserved.Contains(a):
 		return "unspecified, multicast or reserved"
 	}
-	for _, m := range metadataIPs {
-		if a == m {
-			return "cloud metadata"
-		}
+	if slices.Contains(metadataIPs, a) {
+		return "cloud metadata"
 	}
 	if !allowPrivate && (a.IsPrivate() || cgnat.Contains(a)) {
 		return "private network; enable \"Allow private network\" on the channel if this is intended"

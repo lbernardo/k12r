@@ -174,7 +174,7 @@ func (s *stack) startAgent(ctx context.Context, t *testing.T, cluster string, ku
 			Address: s.tunnel, Cluster: cluster, Token: string(token.Data["token"]),
 			TLS:        &tls.Config{RootCAs: s.comps.CA.CertPool(), MinVersion: tls.VersionTLS13},
 			MinBackoff: 100 * time.Millisecond,
-		}, handler, logr.Discard())
+		}, handler)
 	}()
 	waitUntil(t, 15*time.Second, cluster+" connected", func() error {
 		var c v1alpha1.Cluster
@@ -204,7 +204,7 @@ func (s *stack) login(ctx context.Context, t *testing.T, username, password stri
 				t.Errorf("open login page: %v", err)
 				return
 			}
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			next, err := url.Parse(resp.Request.URL.Query().Get("next"))
 			if err != nil || next.Path != "/cli/login" {
 				t.Errorf("login page next = %q", resp.Request.URL.Query().Get("next"))
@@ -219,14 +219,14 @@ func (s *stack) login(ctx context.Context, t *testing.T, username, password stri
 				t.Errorf("sign in: %v %v", err, resp)
 				return
 			}
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			// …and opens next: /cli/login → 303 http://127.0.0.1:<port>/callback.
 			resp, err = browser.Get(s.url.ResolveReference(next).String())
 			if err != nil {
 				t.Errorf("finish CLI login: %v", err)
 				return
 			}
-			resp.Body.Close()
+			_ = resp.Body.Close()
 		}()
 		return nil
 	}
@@ -266,7 +266,7 @@ func echoUpgrades(t *testing.T) *httptest.Server {
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		_, _ = brw.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: k12r-echo\r\n\r\n")
 		_ = brw.Flush()
 		line, err := brw.ReadString('\n')
@@ -288,8 +288,7 @@ func countAudit(ctx context.Context, t *testing.T, where string, args ...any) in
 }
 
 func TestUserAccessThroughProxy(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	s := startManager(ctx, t)
 	s.startAgent(ctx, t, "dev", restCfg)
 	s.startAgent(ctx, t, "echo", &rest.Config{Host: echoUpgrades(t).URL})
@@ -419,17 +418,17 @@ func TestUserAccessThroughProxy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fmt.Fprintf(conn, "GET /k8s/echo/api/v1/namespaces/team-a/pods/p/exec?container=c&command=sh HTTP/1.1\r\nHost: %s\r\nConnection: Upgrade\r\nUpgrade: k12r-echo\r\n\r\n", s.url.Host)
+	_, _ = fmt.Fprintf(conn, "GET /k8s/echo/api/v1/namespaces/team-a/pods/p/exec?container=c&command=sh HTTP/1.1\r\nHost: %s\r\nConnection: Upgrade\r\nUpgrade: k12r-echo\r\n\r\n", s.url.Host)
 	br := bufio.NewReader(conn)
 	resp, err := http.ReadResponse(br, nil)
 	if err != nil || resp.StatusCode != http.StatusSwitchingProtocols {
 		t.Fatalf("upgrade: %v %v", resp, err)
 	}
-	fmt.Fprint(conn, "hello\n")
+	_, _ = fmt.Fprint(conn, "hello\n")
 	if line, err := br.ReadString('\n'); err != nil || line != "hello\n" {
 		t.Fatalf("echo = %q, %v", line, err)
 	}
-	conn.Close()
+	_ = conn.Close()
 
 	// Audit trail.
 	waitUntil(t, 15*time.Second, "audit events", func() error {

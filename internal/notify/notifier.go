@@ -90,9 +90,7 @@ func (n *Notifier) NeedLeaderElection() bool { return false }
 // Start runs the workers until ctx ends, then lets them finish what they hold.
 func (n *Notifier) Start(ctx context.Context) error {
 	for range n.opts.Workers {
-		n.wg.Add(1)
-		go func() {
-			defer n.wg.Done()
+		n.wg.Go(func() {
 			for {
 				select {
 				case <-ctx.Done():
@@ -101,7 +99,7 @@ func (n *Notifier) Start(ctx context.Context) error {
 					n.process(ctx, ev)
 				}
 			}
-		}()
+		})
 	}
 	<-ctx.Done()
 	n.wg.Wait()
@@ -145,11 +143,9 @@ func (n *Notifier) process(ctx context.Context, ev Event) {
 		if !ch.subscribed(EventType(ev.Type)) {
 			continue
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			n.deliverWithRetry(ctx, ch, ev)
-		}()
+		})
 	}
 	wg.Wait()
 }

@@ -71,7 +71,7 @@ func (n *Notifier) post(ctx context.Context, ch Channel, target string, body []b
 	}
 	res, err := n.httpClient(ch.Config.AllowPrivate).Do(req)
 	if err != nil {
-		var cause error = err
+		var cause = err
 		for {
 			u, ok := cause.(interface{ Unwrap() error })
 			if !ok || u.Unwrap() == nil {
@@ -84,7 +84,7 @@ func (n *Notifier) post(ctx context.Context, ch Channel, target string, body []b
 		}
 		return errors.New("request failed: " + cause.Error())
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
 	switch {
 	case res.StatusCode < 300:
@@ -128,39 +128,41 @@ func slackPayload(ev Event) map[string]any {
 	for _, f := range ev.fields() {
 		b.WriteString("\n*" + f[0] + ":* " + slackEscape(f[1]))
 	}
-	blocks := []any{map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": b.String()}}}
+	blocks := []any{map[string]any{keyType: "section", keyText: map[string]any{keyType: "mrkdwn", keyText: b.String()}}}
 	if ev.URL != "" {
-		blocks = append(blocks, map[string]any{"type": "actions", "elements": []any{map[string]any{
-			"type": "button", "text": map[string]any{"type": "plain_text", "text": "Open in k12r"}, "url": ev.URL,
+		blocks = append(blocks, map[string]any{keyType: "actions", "elements": []any{map[string]any{
+			keyType: "button", keyText: map[string]any{keyType: "plain_text", keyText: "Open in k12r"}, "url": ev.URL,
 		}}})
 	}
-	return map[string]any{"text": ev.Title(), "blocks": blocks}
+	return map[string]any{keyText: ev.Title(), "blocks": blocks}
 }
 
 func teamsPayload(ev Event) map[string]any {
-	facts := []any{}
-	for _, f := range ev.fields() {
+	evFields := ev.fields()
+	facts := make([]any, 0, len(evFields))
+	for _, f := range evFields {
 		facts = append(facts, map[string]any{"title": f[0], "value": f[1]})
 	}
 	card := map[string]any{
-		"$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "type": "AdaptiveCard", "version": "1.4",
+		"$schema": "http://adaptivecards.io/schemas/adaptive-card.json", keyType: "AdaptiveCard", "version": "1.4",
 		"body": []any{
-			map[string]any{"type": "TextBlock", "text": ev.Title(), "weight": "Bolder", "size": "Medium", "wrap": true},
-			map[string]any{"type": "FactSet", "facts": facts},
+			map[string]any{keyType: "TextBlock", keyText: ev.Title(), "weight": "Bolder", "size": "Medium", "wrap": true},
+			map[string]any{keyType: "FactSet", "facts": facts},
 		},
 	}
 	if ev.URL != "" {
-		card["actions"] = []any{map[string]any{"type": "Action.OpenUrl", "title": "Open in k12r", "url": ev.URL}}
+		card["actions"] = []any{map[string]any{keyType: "Action.OpenUrl", "title": "Open in k12r", "url": ev.URL}}
 	}
-	return map[string]any{"type": "message", "attachments": []any{map[string]any{
+	return map[string]any{keyType: "message", "attachments": []any{map[string]any{
 		"contentType": "application/vnd.microsoft.card.adaptive", "content": card,
 	}}}
 }
 
 func discordPayload(ev Event) map[string]any {
 	colors := map[EventType]int{EventCreated: 0xf0ad4e, EventApproved: 0x2ea043, EventDenied: 0xd1242f, EventRevoked: 0x6e7781, EventExpired: 0x6e7781}
-	fields := []any{}
-	for _, f := range ev.fields() {
+	evFields := ev.fields()
+	fields := make([]any, 0, len(evFields))
+	for _, f := range evFields {
 		fields = append(fields, map[string]any{"name": f[0], "value": truncate(f[1], 1000), "inline": len(f[1]) < 30})
 	}
 	embed := map[string]any{"title": truncate(ev.Title(), 250), "fields": fields, "color": colors[EventType(ev.Type)], "timestamp": ev.Time.UTC().Format(time.RFC3339)}
@@ -177,3 +179,9 @@ func truncate(s string, n int) string {
 	}
 	return s
 }
+
+// JSON keys shared by the chat webhook payloads.
+const (
+	keyText = "text"
+	keyType = "type"
+)

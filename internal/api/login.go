@@ -148,7 +148,7 @@ func (s *Server) enableTOTP(r *http.Request, user *v1alpha1.User, secret, code s
 	if err := s.cfg.Credentials.EnableTOTP(r.Context(), user, secret, step); err != nil {
 		return err
 	}
-	s.record(r, audit.TypeMFAEnabled, user.Name, http.StatusOK, map[string]any{"target": user.Name, "method": apitypes.MFAMethodTOTP})
+	s.record(r, audit.TypeMFAEnabled, user.Name, http.StatusOK, map[string]any{detailTarget: user.Name, detailMethod: apitypes.MFAMethodTOTP})
 	return nil
 }
 
@@ -169,7 +169,7 @@ func (s *Server) failLogin(r *http.Request, username, method string, err error) 
 		s.cfg.Log.Error(err, "Failed to process sign-in", "user", username)
 		status, code, message = http.StatusInternalServerError, "internal", "Sign-in failed, try again."
 	}
-	s.record(r, audit.TypeLoginFailed, username, status, map[string]any{"method": method, "reason": err.Error()})
+	s.record(r, audit.TypeLoginFailed, username, status, map[string]any{detailMethod: method, "reason": err.Error()})
 	return status, code, message
 }
 
@@ -354,6 +354,6 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user *v1al
 	if err := s.cfg.Client.Status().Patch(r.Context(), user, client.MergeFrom(orig)); err != nil {
 		s.cfg.Log.Error(err, "Failed to record last login", "user", user.Name)
 	}
-	s.record(r, audit.TypeLogin, user.Name, http.StatusOK, map[string]any{"method": method})
+	s.record(r, audit.TypeLogin, user.Name, http.StatusOK, map[string]any{detailMethod: method})
 	return nil
 }

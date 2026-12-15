@@ -195,7 +195,7 @@ func serverTrusted(ctx context.Context, base *url.URL, cfg *tls.Config) bool {
 		var invalid x509.CertificateInvalidError
 		var hostErr x509.HostnameError
 		var verr *tls.CertificateVerificationError
-		return !(errors.As(err, &unknown) || errors.As(err, &invalid) || errors.As(err, &hostErr) || errors.As(err, &verr))
+		return !errors.As(err, &unknown) && !errors.As(err, &invalid) && !errors.As(err, &hostErr) && !errors.As(err, &verr)
 	}
 	_ = conn.Close()
 	return true

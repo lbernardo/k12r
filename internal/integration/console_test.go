@@ -1,7 +1,6 @@
 package integration
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -18,8 +17,7 @@ import (
 // TestConsoleKubeAccess reads a cluster the way the web console does: with the
 // browser session, through /api/v1/clusters/<cluster>/kube/….
 func TestConsoleKubeAccess(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	s := startManager(ctx, t)
 
 	sfx := strconv.FormatInt(time.Now().UnixNano()%1_000_000_000, 36)

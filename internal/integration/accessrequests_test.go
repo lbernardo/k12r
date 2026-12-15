@@ -1,7 +1,6 @@
 package integration
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -20,8 +19,7 @@ import (
 )
 
 func TestAccessRequestLifecycle(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	s := startManager(ctx, t)
 
 	sfx := strconv.FormatInt(time.Now().UnixNano()%1_000_000_000, 36)

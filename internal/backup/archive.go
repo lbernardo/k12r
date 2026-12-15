@@ -85,7 +85,7 @@ func Build(ctx context.Context, src Source, passphrase string, now time.Time, ds
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	sp := spool{dir}
 
 	w := dst
@@ -104,7 +104,7 @@ func Build(ctx context.Context, src Source, passphrase string, now time.Time, ds
 		if err != nil {
 			return err
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		if err := fill(f); err != nil {
 			return err
 		}

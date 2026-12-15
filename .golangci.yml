@@ -29,6 +29,12 @@ linters:
       logcheck:
         type: "module"
         description: Checks Go logging calls for Kubernetes logging conventions.
+    goconst:
+      min-len: 4
+      min-occurrences: 5
+      ignore-calls: true
+    gocyclo:
+      min-complexity: 40
     depguard:
       rules:
         forbid-sort-pkg:
@@ -53,6 +59,15 @@ linters:
           - dupl
           - lll
         path: internal/*
+      - linters:
+          - lll
+        path: (cmd|deploy)/
+      - linters:
+          - goconst
+          - gocyclo
+          - unparam
+          - prealloc
+        path: _test\.go
     paths:
       - third_party$
       - builtin$

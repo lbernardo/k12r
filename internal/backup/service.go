@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -197,7 +196,7 @@ func (s *Service) List(ctx context.Context) ([]apitypes.BackupObject, error) {
 		out = append(out, apitypes.BackupObject{Key: o.Key, Size: o.Size, CreatedAt: t,
 			Encrypted: strings.HasSuffix(o.Key, ".enc"), Status: "complete"})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	slices.SortFunc(out, func(a, b apitypes.BackupObject) int { return b.CreatedAt.Compare(a.CreatedAt) })
 	return out, nil
 }
 
@@ -281,7 +280,7 @@ func (s *Service) run(ctx context.Context, start time.Time) (key string, size in
 	if err != nil {
 		return "", 0, 0, err
 	}
-	defer func() { f.Close(); os.Remove(f.Name()) }()
+	defer func() { _ = f.Close(); _ = os.Remove(f.Name()) }()
 	if _, err := Build(ctx, Source{DB: s.DB, Reader: s.Reader, Namespace: s.Namespace}, st.Credentials.Passphrase, start, f); err != nil {
 		return "", 0, 0, fmt.Errorf("build archive: %w", err)
 	}

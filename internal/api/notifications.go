@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -93,10 +94,8 @@ func writeNotifyError(w http.ResponseWriter, err error) {
 }
 
 func (s *Server) recordChannel(r *http.Request, id *auth.Identity, typ string, ch notify.Channel, status int, extra map[string]any) {
-	d := map[string]any{"method": string(id.Method), "channel": ch.ID, "kind": string(ch.Kind)}
-	for k, v := range extra {
-		d[k] = v
-	}
+	d := map[string]any{detailMethod: string(id.Method), "channel": ch.ID, "kind": string(ch.Kind)}
+	maps.Copy(d, extra)
 	s.cfg.Audit.Record(audit.Event{
 		Time: s.cfg.Now(), Type: typ, Username: id.User.Name, Resource: "notifications", Name: ch.Name,
 		StatusCode: status, SourceIP: audit.SourceIP(r), UserAgent: r.UserAgent(), Details: d,

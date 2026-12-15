@@ -90,7 +90,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	s.setFlowCookie(w, "", -1)
 
 	fail := func(status int, username, reason string) {
-		s.record(r, audit.TypeLoginFailed, username, status, map[string]any{"method": "oidc", "reason": reason})
+		s.record(r, audit.TypeLoginFailed, username, status, map[string]any{detailMethod: "oidc", "reason": reason})
 		code := "sso_failed"
 		if status == http.StatusForbidden {
 			code = "sso_denied"

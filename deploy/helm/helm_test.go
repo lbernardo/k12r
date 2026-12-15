@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -39,7 +40,7 @@ func render(t *testing.T, chart string, sets ...string) []map[string]any {
 		t.Fatalf("helm %v: %v\n%s", args, err, errb.String())
 	}
 	var docs []map[string]any
-	for _, part := range strings.Split(out.String(), "\n---") {
+	for part := range strings.SplitSeq(out.String(), "\n---") {
 		var m map[string]any
 		if err := yaml.Unmarshal([]byte(part), &m); err != nil || len(m) == 0 {
 			continue
@@ -63,7 +64,7 @@ func find(docs []map[string]any, kind, name string) map[string]any {
 func get(t *testing.T, doc map[string]any, path string) any {
 	t.Helper()
 	var cur any = doc
-	for _, p := range strings.Split(path, ".") {
+	for p := range strings.SplitSeq(path, ".") {
 		switch v := cur.(type) {
 		case map[string]any:
 			cur = v[p]
@@ -94,12 +95,7 @@ func args(t *testing.T, dep map[string]any) []string {
 }
 
 func hasArg(list []string, want string) bool {
-	for _, a := range list {
-		if a == want {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(list, want)
 }
 
 func hasPrefix(list []string, prefix string) bool {

@@ -3,6 +3,7 @@ package api
 import (
 	"cmp"
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -131,10 +132,8 @@ func (v *requestView) dto(ar *v1alpha1.AccessRequest) apitypes.AccessRequest {
 
 // recordRequest audits an access request event. details may be nil.
 func (s *Server) recordRequest(r *http.Request, id *auth.Identity, typ string, status int, ar *v1alpha1.AccessRequest, details map[string]any) {
-	d := map[string]any{"method": string(id.Method), "user": ar.Spec.User, "rolePermission": ar.Spec.RolePermission}
-	for k, v := range details {
-		d[k] = v
-	}
+	d := map[string]any{detailMethod: string(id.Method), "user": ar.Spec.User, "rolePermission": ar.Spec.RolePermission}
+	maps.Copy(d, details)
 	s.cfg.Audit.Record(audit.Event{
 		Time: s.cfg.Now(), Type: typ, Username: id.User.Name, Resource: "accessrequests", Name: ar.Name,
 		StatusCode: status, SourceIP: audit.SourceIP(r), UserAgent: r.UserAgent(), Details: d,
@@ -364,7 +363,7 @@ func (s *Server) decide(verb string) identityHandler {
 				writeError(w, http.StatusConflict, "not_revocable", "only pending or active requests can be revoked; this one is "+strings.ToLower(v.state(&ar)))
 				return
 			}
-			if !reviewer && !(mine && pending) {
+			if !reviewer && (!mine || !pending) {
 				writeError(w, http.StatusForbidden, "forbidden", "only approvers and admins can revoke an approved request")
 				return
 			}

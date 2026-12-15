@@ -251,7 +251,7 @@ func TestKubeExportRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Close()
+	defer func() { _ = a.Close() }()
 
 	dst := fake.NewClientBuilder().WithScheme(scheme()).
 		WithStatusSubresource(&v1alpha1.AccessRequest{}, &v1alpha1.Cluster{}, &v1alpha1.User{}, &v1alpha1.RolePermission{}).Build()
@@ -340,7 +340,7 @@ func TestServiceRunStoresAuditsAndPrunes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.Close()
+	_ = a.Close()
 
 	// A failing run is audited without leaking secrets.
 	ms.st.S3.Bucket = "missing"

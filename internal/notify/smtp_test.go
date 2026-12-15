@@ -42,7 +42,7 @@ func startSMTP(t *testing.T, tlsCfg *tls.Config, implicit bool) *fakeSMTP {
 		t.Fatal(err)
 	}
 	s := &fakeSMTP{ln: ln, tlsCfg: tlsCfg, implicit: implicit}
-	t.Cleanup(func() { ln.Close() })
+	t.Cleanup(func() { _ = ln.Close() })
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -58,12 +58,12 @@ func startSMTP(t *testing.T, tlsCfg *tls.Config, implicit bool) *fakeSMTP {
 func (s *fakeSMTP) port() int { return s.ln.Addr().(*net.TCPAddr).Port }
 
 func (s *fakeSMTP) serve(c net.Conn) {
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	if s.implicit {
 		c = tls.Server(c, s.tlsCfg)
 	}
 	r, w := bufio.NewReader(c), c
-	say := func(f string, a ...any) { fmt.Fprintf(w, f+"\r\n", a...) }
+	say := func(f string, a ...any) { _, _ = fmt.Fprintf(w, f+"\r\n", a...) }
 	say("220 fake ESMTP")
 	for {
 		line, err := r.ReadString('\n')

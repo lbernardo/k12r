@@ -57,11 +57,11 @@ func TestCheckURL(t *testing.T) {
 		"not a url":                          false,
 		"":                                   false,
 	} {
-		if err := checkURL("url", raw, false, false); (err == nil) != ok {
+		if err := checkURL(raw, false, false); (err == nil) != ok {
 			t.Errorf("%q: err=%v, want ok=%v", raw, err, ok)
 		}
 	}
-	if checkURL("url", "http://example.com", true, false) == nil {
+	if checkURL("http://example.com", true, false) == nil {
 		t.Error("chat channels require https")
 	}
 }

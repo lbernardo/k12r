@@ -54,7 +54,7 @@ func TestHTTPServerServesTLSAndStops(t *testing.T) {
 		t.Fatal(err)
 	}
 	body, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if string(body) != "ok" {
 		t.Fatalf("body = %q", body)
 	}

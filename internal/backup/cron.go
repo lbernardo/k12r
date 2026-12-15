@@ -40,7 +40,7 @@ func ParseSchedule(expr string) (*Schedule, error) {
 
 func parseField(field string, lo, hi int) (uint64, error) {
 	var out uint64
-	for _, part := range strings.Split(field, ",") {
+	for part := range strings.SplitSeq(field, ",") {
 		rng, stepStr, hasStep := strings.Cut(part, "/")
 		step := 1
 		if hasStep {

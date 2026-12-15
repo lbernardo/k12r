@@ -118,7 +118,7 @@ func (s *Server) handleMFADisable(w http.ResponseWriter, r *http.Request, id *au
 		writeError(w, http.StatusInternalServerError, "internal", "could not disable two-factor authentication")
 		return
 	}
-	s.record(r, audit.TypeMFADisabled, name, http.StatusNoContent, map[string]any{"target": name, "method": apitypes.MFAMethodTOTP})
+	s.record(r, audit.TypeMFADisabled, name, http.StatusNoContent, map[string]any{detailTarget: name, detailMethod: apitypes.MFAMethodTOTP})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -155,7 +155,7 @@ func (s *Server) handleRevokeMySession(w http.ResponseWriter, r *http.Request, i
 		writeError(w, http.StatusNotFound, "not_found", "session not found")
 		return
 	}
-	s.record(r, audit.TypeSessionsRevoked, id.User.Name, http.StatusNoContent, map[string]any{"target": id.User.Name, "count": 1})
+	s.record(r, audit.TypeSessionsRevoked, id.User.Name, http.StatusNoContent, map[string]any{detailTarget: id.User.Name, "count": 1})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -186,7 +186,7 @@ func (s *Server) handleResetUserMFA(w http.ResponseWriter, r *http.Request, id *
 		writeError(w, http.StatusInternalServerError, "internal", "could not reset two-factor authentication")
 		return
 	}
-	s.record(r, audit.TypeMFADisabled, id.User.Name, http.StatusNoContent, map[string]any{"target": target.Name, "reset": true})
+	s.record(r, audit.TypeMFADisabled, id.User.Name, http.StatusNoContent, map[string]any{detailTarget: target.Name, "reset": true})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -198,7 +198,7 @@ func (s *Server) handleRevokeUserSessions(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusInternalServerError, "internal", "could not revoke the sessions")
 		return
 	}
-	s.record(r, audit.TypeSessionsRevoked, id.User.Name, http.StatusNoContent, map[string]any{"target": name, "count": n})
+	s.record(r, audit.TypeSessionsRevoked, id.User.Name, http.StatusNoContent, map[string]any{detailTarget: name, "count": n})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -211,6 +211,6 @@ func (s *Server) revokeSessions(r *http.Request, actor, username string) {
 		return
 	}
 	if n > 0 {
-		s.record(r, audit.TypeSessionsRevoked, actor, http.StatusOK, map[string]any{"target": username, "count": n})
+		s.record(r, audit.TypeSessionsRevoked, actor, http.StatusOK, map[string]any{detailTarget: username, "count": n})
 	}
 }

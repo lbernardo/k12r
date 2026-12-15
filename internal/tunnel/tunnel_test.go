@@ -90,7 +90,7 @@ func pong() http.Handler {
 func TestAgentHandlerIsReachableThroughTunnel(t *testing.T) {
 	ctx := t.Context()
 	e := startServer(t, ctx)
-	go func() { _ = tunnel.Serve(ctx, e.client, pong(), logr.Discard()) }()
+	go func() { _ = tunnel.Serve(ctx, e.client, pong()) }()
 
 	var hc *http.Client
 	waitFor(t, "session", func() bool {
@@ -102,7 +102,7 @@ func TestAgentHandlerIsReachableThroughTunnel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(resp.Body)
 	if string(body) != "pong /ping" {
 		t.Fatalf("body = %q", body)
@@ -135,7 +135,7 @@ func TestHooksAndReconnect(t *testing.T) {
 		func(c string) { connected <- c },
 		func(c string) { disconnected <- c },
 	)
-	go func() { _ = tunnel.Serve(ctx, e.client, pong(), logr.Discard()) }()
+	go func() { _ = tunnel.Serve(ctx, e.client, pong()) }()
 
 	expect := func(ch chan string, what string) {
 		t.Helper()
@@ -159,7 +159,7 @@ func TestTransportOnlyForConnectedClusters(t *testing.T) {
 	if _, ok := e.registry.Transport("dev"); ok {
 		t.Fatal("transport for a disconnected cluster")
 	}
-	go func() { _ = tunnel.Serve(ctx, e.client, pong(), logr.Discard()) }()
+	go func() { _ = tunnel.Serve(ctx, e.client, pong()) }()
 	var rt http.RoundTripper
 	waitFor(t, "session", func() bool {
 		var ok bool
@@ -170,7 +170,7 @@ func TestTransportOnlyForConnectedClusters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status %d", resp.StatusCode)
 	}

@@ -129,14 +129,14 @@ func (c *Channel) validate(allowLoopback bool) error {
 	}
 	switch c.Kind {
 	case KindWebhook:
-		if err := checkURL("url", c.Config.URL, false, allowLoopback); err != nil {
+		if err := checkURL(c.Config.URL, false, allowLoopback); err != nil {
 			return err
 		}
 		if c.Secrets.Secret == "" {
 			return invalid("secret", "the signing secret is required")
 		}
 	case KindSlack, KindTeams, KindDiscord:
-		if err := checkURL("url", c.Secrets.URL, true, allowLoopback); err != nil {
+		if err := checkURL(c.Secrets.URL, true, allowLoopback); err != nil {
 			return err
 		}
 	case KindEmail:
@@ -195,27 +195,27 @@ var blockedHosts = []string{"localhost", "metadata.google.internal", "metadata"}
 
 // checkURL is the static half of the SSRF defence: scheme, no user info and no
 // forbidden literal host. The dialer enforces the rest on the resolved address.
-func checkURL(field, raw string, httpsOnly, allowLoopback bool) error {
+func checkURL(raw string, httpsOnly, allowLoopback bool) error {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Host == "" || u.Hostname() == "" {
-		return invalid(field, "enter a valid URL")
+		return invalid("url", "enter a valid URL")
 	}
 	if u.Scheme != "https" && (httpsOnly || u.Scheme != "http") {
 		if httpsOnly {
-			return invalid(field, "the URL must start with https://")
+			return invalid("url", "the URL must start with https://")
 		}
-		return invalid(field, "the URL must start with http:// or https://")
+		return invalid("url", "the URL must start with http:// or https://")
 	}
 	if u.User != nil {
-		return invalid(field, "the URL must not contain a user name or password")
+		return invalid("url", "the URL must not contain a user name or password")
 	}
 	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 	if !allowLoopback && (slices.Contains(blockedHosts, host) || strings.HasSuffix(host, ".localhost")) {
-		return invalid(field, "this address is not allowed")
+		return invalid("url", "this address is not allowed")
 	}
 	if ip := net.ParseIP(host); ip != nil {
 		if reason := forbiddenWith(ip, true, allowLoopback); reason != "" {
-			return invalid(field, "this address is not allowed (%s)", reason)
+			return invalid("url", "this address is not allowed (%s)", reason)
 		}
 	}
 	return nil

@@ -48,7 +48,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, id *auth.I
 		}
 		s.clearSessionCookie(w)
 	}
-	s.record(r, audit.TypeLogout, id.User.Name, http.StatusNoContent, map[string]any{"method": string(id.Method)})
+	s.record(r, audit.TypeLogout, id.User.Name, http.StatusNoContent, map[string]any{detailMethod: string(id.Method)})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -95,6 +95,6 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request, id *auth
 	if !self {
 		s.revokeSessions(r, id.User.Name, name)
 	}
-	s.record(r, audit.TypePasswordChanged, id.User.Name, http.StatusNoContent, map[string]any{"target": name})
+	s.record(r, audit.TypePasswordChanged, id.User.Name, http.StatusNoContent, map[string]any{detailTarget: name})
 	w.WriteHeader(http.StatusNoContent)
 }

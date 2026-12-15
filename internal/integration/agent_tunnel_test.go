@@ -142,7 +142,7 @@ func TestAgentSyncsRBACThroughTunnel(t *testing.T) {
 			Token:      "s3cret",
 			TLS:        &tls.Config{RootCAs: ca.CertPool(), MinVersion: tls.VersionTLS13},
 			MinBackoff: 100 * time.Millisecond,
-		}, handler, logr.Discard())
+		}, handler)
 	}()
 
 	clusterStatus := func() (v1alpha1.ClusterStatus, error) {

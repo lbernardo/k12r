@@ -24,7 +24,7 @@ func consoleRefusal(info RequestInfo, upgrade bool, rest string) string {
 		return "secrets_hidden"
 	case info.IsResourceRequest && (info.Subresource == "proxy" || strings.HasPrefix(info.Subresource, "proxy/")):
 		return "proxy_denied"
-	case upgrade && !(info.IsResourceRequest && info.Resource == "pods" && info.Subresource == "exec"):
+	case upgrade && (!info.IsResourceRequest || info.Resource != "pods" || info.Subresource != "exec"):
 		return "upgrade_denied"
 	case !info.IsResourceRequest && !isDiscoveryPath(rest):
 		return "path_denied"

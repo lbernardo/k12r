@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/smtp"
 	"net/textproto"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -41,7 +42,7 @@ func (n *Notifier) sendEmail(ctx context.Context, ch Channel, ev Event, recipien
 		}
 		return fmt.Errorf("connect to the SMTP server: %w", unwrapAll(err))
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
 	go func() { // abort a blocked read when the context ends
 		<-ctx.Done()
@@ -58,7 +59,7 @@ func (n *Notifier) sendEmail(ctx context.Context, ch Channel, ev Event, recipien
 	if err != nil {
 		return fmt.Errorf("SMTP greeting: %w", unwrapAll(err))
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	if cfg.TLS == TLSStartTLS {
 		if ok, _ := c.Extension("STARTTLS"); !ok {
 			return permanent{errors.New("the server does not offer STARTTLS")}
@@ -116,12 +117,7 @@ func unwrapAll(err error) error {
 }
 
 func contains(xs []string, v string) bool {
-	for _, x := range xs {
-		if x == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(xs, v)
 }
 
 func oneLine(s string) string {

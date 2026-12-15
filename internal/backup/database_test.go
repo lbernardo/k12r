@@ -53,7 +53,7 @@ func TestDatabaseRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Close()
+	defer func() { _ = a.Close() }()
 	if err := backup.Restore(ctx, a, backup.RestoreOptions{DB: db.Pool}); err != nil {
 		t.Fatal(err)
 	}

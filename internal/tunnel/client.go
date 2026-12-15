@@ -88,8 +88,9 @@ func Dial(ctx context.Context, cfg ClientConfig) (*yamux.Session, error) {
 }
 
 // Serve keeps a tunnel to the manager open, serving handler on it, and reconnects
-// with exponential backoff until ctx is done.
-func Serve(ctx context.Context, cfg ClientConfig, handler http.Handler, log logr.Logger) error {
+// with exponential backoff until ctx is done. It logs to the logger carried by ctx.
+func Serve(ctx context.Context, cfg ClientConfig, handler http.Handler) error {
+	log := logr.FromContextOrDiscard(ctx)
 	minBackoff, maxBackoff := cfg.backoffBounds()
 	backoff := minBackoff
 	wait := func(d time.Duration) bool {
